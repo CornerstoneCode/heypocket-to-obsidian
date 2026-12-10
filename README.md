@@ -202,7 +202,7 @@ npm run build
 
 `src/core` does not import Obsidian. `src/main.ts`, `src/settings.ts`, and `src/vault-sync.ts` are the Obsidian adapter.
 
-A static page lives in `docs/index.html`. Publishing it means turning on GitHub Pages for the `/docs` folder. This repository does not enable that.
+The docs site is [cornerstonecode.github.io/heypocket-to-obsidian](https://cornerstonecode.github.io/heypocket-to-obsidian/). Source is `docs/index.html`.
 
 ## Contributing
 
