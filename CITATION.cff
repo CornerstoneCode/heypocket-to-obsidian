@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it using this metadata.
+title: HeyPocket Sync
+abstract: >-
+  Copies summaries, action items, and optional transcripts from HeyPocket
+  (Pocket AI) voice recordings into an Obsidian vault as Markdown notes.
+type: software
+authors:
+  - family-names: Gotfryd
+    given-names: Mike
+repository-code: https://github.com/CornerstoneCode/heypocket-to-obsidian
+url: https://github.com/CornerstoneCode/heypocket-to-obsidian
+license: MIT
+version: 1.0.0
+date-released: 2026-12-10
+keywords:
+  - obsidian
+  - heypocket
+  - pocket-ai
+  - voice-notes
+  - transcription
+  - meeting-notes

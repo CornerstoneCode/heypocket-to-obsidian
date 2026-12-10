@@ -3,7 +3,7 @@
 	"name": "HeyPocket Sync",
 	"version": "1.0.0",
 	"minAppVersion": "1.5.0",
-	"description": "Sync HeyPocket recording summaries into Markdown notes.",
+	"description": "Sync HeyPocket and Pocket AI voice recordings into Markdown notes with summaries, transcripts, and action items.",
 	"author": "Mike Gotfryd",
 	"authorUrl": "https://github.com/CornerstoneCode/heypocket-to-obsidian",
 	"isDesktopOnly": false
