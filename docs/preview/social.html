@@ -5,37 +5,38 @@
   <style>
     html, body { margin: 0; width: 1280px; height: 640px; }
     body {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 48px;
-      padding: 72px 80px;
-      box-sizing: border-box;
-      background: #f6f4ef;
-      color: #1c1915;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 72px 80px; box-sizing: border-box; color: #f4f1ea;
       font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+      background:
+        radial-gradient(700px 420px at 80% 20%, rgba(168, 139, 250, 0.28), transparent 60%),
+        radial-gradient(500px 360px at 10% 80%, rgba(26, 107, 94, 0.35), transparent 55%),
+        #0e1014;
     }
-    .copy { max-width: 640px; }
+    h1 { font-size: 68px; line-height: 0.98; letter-spacing: -0.035em; margin: 22px 0 18px; font-weight: 600; max-width: 640px; }
+    p { font-size: 26px; line-height: 1.35; color: #b7b3ae; margin: 0; max-width: 560px; }
     .mark { width: 64px; height: 64px; }
-    h1 { font-size: 64px; line-height: 1.05; margin: 28px 0 18px; letter-spacing: -0.03em; font-weight: 640; }
-    p { font-size: 28px; line-height: 1.35; margin: 0; color: #3f3c37; }
-    .note { width: 420px; background: #fffcf8; border: 1px solid #e4dfd6; border-radius: 12px; padding: 28px 28px 32px; }
-    .note h2 { font-size: 18px; margin: 18px 0 8px; }
-    .note h2:first-child { margin-top: 0; }
-    .note p, .note li { font-size: 16px; color: #3f3c37; margin: 0; }
-    ul { padding-left: 1.1rem; margin: 0; }
+    .note {
+      width: 420px; background: linear-gradient(180deg, #242833, #1a1e2a);
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 28px;
+      box-shadow: 0 30px 70px rgba(0,0,0,0.45);
+    }
+    .kicker { color: #A88BFA; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; }
+    .note h2 { font-size: 26px; margin: 8px 0 14px; }
+    .note p, .note li { font-size: 16px; color: #d5d0c8; }
+    ul { margin: 8px 0 0; padding-left: 1.1rem; }
   </style>
 </head>
 <body>
-  <div class="copy">
+  <div>
     <img class="mark" src="../logo.svg" alt="">
-    <h1>HeyPocket Sync</h1>
-    <p>Summaries, action items, and optional transcripts from HeyPocket recordings, written into your Obsidian vault as Markdown.</p>
+    <h1>Every conversation, already in your notes.</h1>
+    <p>HeyPocket Sync writes each Pocket recording into your Obsidian vault.</p>
   </div>
   <article class="note">
-    <h2>Summary</h2>
-    <p>Ship the notes. Review open questions before Friday.</p>
-    <h2>Action items</h2>
+    <div class="kicker">Summary</div>
+    <h2>Team Standup</h2>
+    <p>Ship Friday's build. Review the open questions first.</p>
     <ul>
       <li>Ship v2 by Friday</li>
       <li>Send the recap</li>

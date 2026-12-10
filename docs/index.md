@@ -1,37 +1,35 @@
-# Sync HeyPocket recordings to Obsidian
+# Every conversation, already in your notes.
 
-HeyPocket Sync copies summaries, action items, and optional transcripts from HeyPocket (Pocket AI) voice recordings into your Obsidian vault as Markdown notes.
+HeyPocket Sync places the summary and the action items from each Pocket recording into your Obsidian vault. You stay in the room. The note is there when you sit down.
 
-It is free and MIT licensed. The plugin id is `heypocket-sync`. It is not affiliated with or endorsed by HeyPocket or Obsidian. Source: https://github.com/CornerstoneCode/heypocket-to-obsidian
+It is free and open source. It is not affiliated with or endorsed by HeyPocket or Obsidian.
 
 ## How it works
 
-1. Create a Pocket API key under Settings, Developer, API keys.
-2. Save it in Obsidian. On 1.11.4 and later it is stored in secret storage. Older versions store it in plugin data on the device.
-3. Run Sync now. Each recording in the lookback window becomes one note.
+1. Record as usual. Pocket prepares the summary and the action items.
+2. Connect once. Add a key from the Pocket app. It stays on your device.
+3. Find the note. Each recording becomes one note. The next sync updates that same note.
 
 ## Privacy
 
-The plugin runs inside Obsidian. It has no servers and no telemetry. Requests go only to https://public.heypocketai.com. Notes are written only to the vault. Maintainers do not see user data. See PRIVACY.md in the repository.
+Your notes never touch our servers. We don't have any. The plugin runs inside Obsidian. The only connection is from your device to Pocket, with your own key.
 
 ## Questions
 
-### How do I sync HeyPocket to Obsidian?
+### How do I get my Pocket recordings into Obsidian?
 
-Install this plugin, create a Pocket API key under Settings, Developer, API keys, save it in the plugin settings, and run Sync now. Each recording in the lookback window becomes one Markdown note in the folder you chose (default HeyPocket).
+Install HeyPocket Sync, add a key from the Pocket app, and choose Sync now. Each recording becomes a note in your vault. Later syncs update that same note.
 
 ### Is it free?
 
-The plugin is free and released under the MIT license. It does not charge you. You still need a Pocket account and an API key. Pocket's device price and Pocket Pro subscription are set by Pocket, not by this project.
+Yes. The plugin is free and open source. Pocket's recorder and Pocket's own plans are separate, and this project does not charge you.
 
-### Does it work on mobile?
+### Does it work on my phone?
 
-Yes. isDesktopOnly is false, and HTTP uses Obsidian requestUrl, which the mobile app supports. You need Obsidian 1.5.0 or later.
+Yes. It runs in Obsidian on phones and computers.
 
-### Does it work on the free Pocket plan?
+### What about Pocket's free plan?
 
-This plugin does not check your Pocket plan. It writes whatever summaries, transcripts, and action items the public API returns for your key. Pocket's product page describes a free plan that keeps summaries for 30 days and a paid plan that keeps them for longer. If Pocket no longer returns a summary, this plugin cannot recreate it. Pocket's developer docs tell you to create a personal API key in the app under Settings, Developer, API keys. Pocket's plan table also lists organization API keys on a higher tier. If your account cannot create a key, sync cannot sign in.
+If Pocket gives you a key and still has the summary, the plugin can save it. Pocket keeps free-plan summaries for a limited time. The README has the details.
 
-### How is this different from Pocket's built-in sync?
-
-Pocket's device sync sends audio from the recorder to the Pocket app. This plugin is a later step: it copies the summary, action items, and optional transcript into Markdown notes in your Obsidian vault. Pocket also offers its own Obsidian connection. This repository is a separate open source implementation.
+Technical details: https://github.com/CornerstoneCode/heypocket-to-obsidian#readme
