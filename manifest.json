@@ -1,0 +1,10 @@
+{
+	"id": "heypocket-sync",
+	"name": "HeyPocket Sync",
+	"version": "1.0.0",
+	"minAppVersion": "1.5.0",
+	"description": "Sync HeyPocket recording summaries into Markdown notes.",
+	"author": "Mike Gotfryd",
+	"authorUrl": "https://github.com/CornerstoneCode/heypocket-to-obsidian",
+	"isDesktopOnly": false
+}
