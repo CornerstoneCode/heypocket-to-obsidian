@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>README</title>
+<style>
+body { margin: 0; background: #fff; color: #1f2328; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+main { max-width: 900px; margin: 0 auto; padding: 32px 28px 64px; line-height: 1.55; }
+img { max-width: 100%; }
+code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; }
+pre { background: #f6f8fa; padding: 12px; overflow: auto; }
+table { border-collapse: collapse; }
+td, th { border: 1px solid #d0d7de; padding: 6px 10px; }
+a { color: #0969da; }
+</style></head><body><main>
+<p>
+  <img src="docs/logo.svg" width="48" height="48" alt="HeyPocket Sync mark: a green square with a small note">
+</p>
+
+<h1>HeyPocket Sync</h1>
+<p>HeyPocket Sync copies summaries, action items, and optional transcripts from HeyPocket (Pocket AI) voice recordings into your Obsidian vault as Markdown notes.</p>
+<p>The plugin id is <code>heypocket-sync</code>. It is free, MIT licensed, and not in the Obsidian community directory yet.</p>
+<p>HeyPocket Sync is not affiliated with or endorsed by HeyPocket or Obsidian. HeyPocket, Pocket, and Obsidian are trademarks of their respective owners.</p>
+<p><a href="https://github.com/CornerstoneCode/heypocket-to-obsidian/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/CornerstoneCode/heypocket-to-obsidian/actions/workflows/ci.yml/badge.svg" /></a>
+<a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/CornerstoneCode/heypocket-to-obsidian" /></a>
+<a href="https://github.com/CornerstoneCode/heypocket-to-obsidian/releases"><img alt="GitHub release" src="https://img.shields.io/github/v/release/CornerstoneCode/heypocket-to-obsidian?display_name=tag" /></a></p>
+<h2>Install</h2>
+<p>Obsidian 1.5.0 or later. Desktop and mobile.</p>
+<h3>Manual</h3>
+<ol>
+<li>Download <code>main.js</code>, <code>manifest.json</code>, and <code>styles.css</code> from the latest GitHub release.</li>
+<li>Create <code>&lt;vault&gt;/.obsidian/plugins/heypocket-sync/</code>.</li>
+<li>Copy the three files into that folder.</li>
+<li>Reload Obsidian and enable HeyPocket Sync under Settings, Community plugins.</li>
+</ol>
+<p>PowerShell, after the three files are in the current directory:</p>
+<pre><code class="language-powershell">$pluginDir = &quot;C:\path\to\vault\.obsidian\plugins\heypocket-sync&quot;
+New-Item -ItemType Directory -Force -Path $pluginDir
+Copy-Item main.js, manifest.json, styles.css -Destination $pluginDir
+</code></pre>
+<p>A manual install does not update itself.</p>
+<h3>BRAT</h3>
+<ol>
+<li>Install BRAT from community plugins.</li>
+<li>Run <strong>BRAT: Add a beta plugin</strong> and enter <code>https://github.com/CornerstoneCode/heypocket-to-obsidian</code>.</li>
+<li>Enable HeyPocket Sync.</li>
+</ol>
+<p>BRAT installs from GitHub releases, so a published release tag has to exist first. To try the plugin before that, clone the repo, run <code>npm run build</code>, and copy the three files into the plugin folder.</p>
+<h3>Community directory</h3>
+<p>Not listed yet. After it is accepted, install it from Settings, Community plugins. The directory entry uses the manifest name and description, which cannot contain the words Obsidian or plugin. This README is where that wording lives.</p>
+<p>The downloads badge stays out of the header until <code>heypocket-sync</code> exists in <code>community-plugin-stats.json</code>. Paste this after listing:</p>
+<pre><code class="language-markdown">[![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&amp;query=%24%5B%27heypocket-sync%27%5D.downloads&amp;label=downloads)](https://community.obsidian.md/plugins/heypocket-sync)
+</code></pre>
+<h2>API key</h2>
+<ol>
+<li>Open the Pocket app.</li>
+<li>Go to Settings, Developer, API keys.</li>
+<li>Create a key. It starts with <code>pk_</code>.</li>
+<li>In Obsidian, open Settings, HeyPocket Sync, and save the key.</li>
+</ol>
+<p>On Obsidian 1.11.4 and later the key is stored in Obsidian secret storage and is not written to <code>data.json</code>. On older versions it is saved in this plugin's <code>data.json</code> in plaintext. The settings page says which one is in use.</p>
+<h2>Privacy</h2>
+<p>The plugin runs entirely inside Obsidian. It has no servers and no backend. It collects no telemetry or analytics. The only network requests go from your device to <code>https://public.heypocketai.com</code> with your key. Synced notes are written only to your vault. The maintainers never see or store your recordings, notes, or key.</p>
+<p>Details, with the code that implements each claim: <a href="PRIVACY.md">PRIVACY.md</a>.</p>
+<p>To report a vulnerability, use GitHub private security advisories. See <a href="SECURITY.md">SECURITY.md</a>. Do not include your API key.</p>
+<h2>How a sync works</h2>
+<ol>
+<li>The plugin lists recordings from <code>GET /api/v1/public/recordings</code>, optionally limited by a UTC start date.</li>
+<li>It fetches details for recordings that are new or whose <code>updated_at</code> changed.</li>
+<li>It creates or updates one Markdown note. Existing notes are matched by <code>heypocket_id</code> anywhere in the vault.</li>
+</ol>
+<p><strong>Sync now</strong> skips notes whose <code>heypocket_updated</code> is unchanged. <strong>Resync all</strong> rewrites the managed block even when the timestamp matches. If two notes share an id, both are left unchanged and the duplicate is reported.</p>
+<h2>Example note</h2>
+<p><img src="docs/images/example-note.png" alt="Rendered Markdown note with frontmatter, a summary, action items, and a short transcript. This is a static render of the note format, not a screenshot of Obsidian."></p>
+<p>The image is a static render of the note format below. It is not a screenshot from Obsidian.</p>
+<pre><code class="language-markdown">---
+title: &quot;Team Standup&quot;
+date: &quot;2026-02-17&quot;
+duration: 1800
+tags:
+  - &quot;heypocket&quot;
+  - &quot;meeting&quot;
+heypocket_id: &quot;rec_abc123&quot;
+heypocket_updated: &quot;2026-02-18T12:00:05.000Z&quot;
+source: heypocket
+---
+
+&lt;!-- heypocket:start --&gt;
+## Summary
+
+Summary markdown from Pocket.
+
+## Action items
+
+- [ ] Ship v2 by Friday (due 2026-02-20)
+- [x] Send the recap
+
+## Transcript
+
+**Alice:** Let's go over this week's priorities.
+&lt;!-- heypocket:end --&gt;
+
+Write anything you want here. The plugin will not change it.
+</code></pre>
+<ul>
+<li><code>date</code> is the UTC calendar date of <code>recording_at</code>, or <code>created_at</code> if the recording time is missing.</li>
+<li><code>duration</code> is the number returned by the API. Pocket's webhook docs describe that number as seconds. The public recording schema does not label the unit.</li>
+<li><code>tags</code> always includes <code>heypocket</code>, plus the recording's tag names. Tags already on the note are kept.</li>
+<li>These properties are rewritten: <code>title</code>, <code>date</code>, <code>duration</code>, <code>tags</code>, <code>heypocket_id</code>, <code>heypocket_updated</code>, and <code>source</code>. Other properties are left as they are.</li>
+<li>Transcript and action items are omitted when those settings are off.</li>
+</ul>
+<p>File names drop characters that are illegal on Windows. If the target name is already used by a different note, the recording id is appended. An existing note is not renamed.</p>
+<h2>Settings</h2>
+<p><img src="docs/images/settings.png" alt="Static render of the HeyPocket Sync settings rows: API key, folder, filename pattern, sync on startup, auto-sync interval, include transcript, include action items, how far back, Sync now, and Resync all."></p>
+<p>The image shows the settings rows defined in <code>src/settings.ts</code>, with the default values. The API key control in the image is the password field used when Obsidian secret storage is unavailable. On Obsidian 1.11.4 and later that row is Obsidian's secret picker, and the description says the key is not written to <code>data.json</code>. The purple button is how Obsidian draws a call-to-action button. This is not a screenshot of the Obsidian app.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>API key</td>
+<td>empty</td>
+<td>Bearer token for the Pocket public API.</td>
+</tr>
+<tr>
+<td>Folder</td>
+<td><code>HeyPocket</code></td>
+<td>Folder for new notes. Existing notes are not moved.</td>
+</tr>
+<tr>
+<td>Filename pattern</td>
+<td><code>YYYY-MM-DD Title</code></td>
+<td>Tokens: <code>YYYY</code>, <code>MM</code>, <code>DD</code>, <code>HH</code>, <code>mm</code>, <code>Title</code>. <code>HH</code> and <code>mm</code> are UTC.</td>
+</tr>
+<tr>
+<td>Sync on startup</td>
+<td>off</td>
+<td>Sync once when the plugin loads.</td>
+</tr>
+<tr>
+<td>Auto-sync interval (minutes)</td>
+<td><code>0</code></td>
+<td><code>0</code> turns the timer off.</td>
+</tr>
+<tr>
+<td>Include transcript</td>
+<td>off</td>
+<td>Adds a Transcript section. Run <strong>Resync all</strong> after changing this.</td>
+</tr>
+<tr>
+<td>Include action items</td>
+<td>on</td>
+<td>Adds checklist tasks. Run <strong>Resync all</strong> after changing this.</td>
+</tr>
+<tr>
+<td>How far back (days)</td>
+<td><code>30</code></td>
+<td>Passed as <code>start_date</code> on every sync. <code>0</code> fetches all history.</td>
+</tr>
+</tbody>
+</table>
+<p>Commands: <strong>Sync now</strong> and <strong>Resync all</strong>. A microphone ribbon icon runs Sync now.</p>
+<p>The list API filters by recording date, not by "changed since last sync". Notes already in the vault are left alone when their recording falls outside the window.</p>
+<h2>Questions</h2>
+<h3>How do I sync HeyPocket to Obsidian?</h3>
+<p>Install the plugin, create a Pocket API key under Settings, Developer, API keys, save it in the plugin settings, and run Sync now. Each recording in the lookback window becomes one Markdown note in the folder you chose (default HeyPocket).</p>
+<h3>Is it free?</h3>
+<p>The plugin is free and released under the MIT license. It does not charge you. You still need a Pocket account and an API key. Pocket's device price and Pocket Pro subscription are set by Pocket, not by this project.</p>
+<h3>Does it work on mobile?</h3>
+<p>Yes. <code>isDesktopOnly</code> is false, and HTTP uses Obsidian <code>requestUrl</code>, which the mobile app supports. You need Obsidian 1.5.0 or later.</p>
+<h3>Does it work on the free Pocket plan?</h3>
+<p>This plugin does not check your Pocket plan. It writes whatever summaries, transcripts, and action items the public API returns for your key. Pocket's product page describes a free plan that keeps summaries for 30 days and a paid plan that keeps them for longer. If Pocket no longer returns a summary, this plugin cannot recreate it. Creating a personal API key is documented in the Pocket app under Settings, Developer, API keys. Pocket's plan table also lists organization API keys on a higher tier. If your account cannot create a key, sync cannot sign in.</p>
+<h3>How is this different from Pocket's built-in sync?</h3>
+<p>Pocket's device sync sends audio from the recorder to the Pocket app. This plugin copies the summary, action items, and optional transcript into Markdown notes in your vault. Pocket also offers its own Obsidian connection. This repository is a separate implementation.</p>
+<h2>Other ways to get Pocket notes into Obsidian</h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What the public page says</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pocket device sync</td>
+<td>Sends audio from the recorder to the Pocket app, which produces transcripts, summaries, and action items. <a href="https://heypocket.com/pages/home">Product page</a></td>
+</tr>
+<tr>
+<td>Pocket Sync</td>
+<td>Community plugin that syncs Pocket AI conversations and daily highlights into Markdown notes. A Pocket moderator wrote in April 2026 that an official connection could be added from Pocket Settings, Connections, or from Obsidian. <a href="https://community.heypocket.com/t/pocket-dictations-to-obsidian-plugin/1680">Thread</a>, <a href="https://community.obsidian.md/plugins/pocket-sync">listing</a></td>
+</tr>
+<tr>
+<td>Pocket Recordings</td>
+<td>Community listing: recordings as notes, with transcripts, summaries, action items, and mind maps. <a href="https://community.obsidian.md/plugins/pocket-recordings">Listing</a></td>
+</tr>
+<tr>
+<td>Manual export or Web Clipper</td>
+<td>Community members have described exporting one summary at a time, or clipping a shared Pocket page. <a href="https://community.heypocket.com/t/automating-export-summary-in-pocket-to-obsidian/764">Export</a>, <a href="https://community.heypocket.com/t/obsidian-web-clipper-share-template/534">clipper</a></td>
+</tr>
+</tbody>
+</table>
+<h2>Network</h2>
+<p>Requests go only to <code>https://public.heypocketai.com</code>:</p>
+<ul>
+<li><code>GET /api/v1/public/recordings</code></li>
+<li><code>GET /api/v1/public/recordings/{id}</code></li>
+</ul>
+<p>The header is <code>Authorization: Bearer</code> and your key. No other host. No telemetry.</p>
+<h2>Development</h2>
+<p>Node.js 22 and npm. Run each command on its own. Windows PowerShell 5.1 does not support <code>&amp;&amp;</code>.</p>
+<pre><code class="language-powershell">npm install
+npm run lint
+npm run typecheck
+npm test
+npm run build
+</code></pre>
+<p><code>npm run dev</code> rebuilds <code>main.js</code> while you edit. Stop it with Ctrl+C.</p>
+<p><code>npm run build</code> typechecks, then writes <code>main.js</code>. That file is gitignored. A tag triggers the release workflow, which attaches <code>main.js</code>, <code>manifest.json</code>, and <code>styles.css</code>.</p>
+<p><code>src/core</code> does not import Obsidian. <code>src/main.ts</code>, <code>src/settings.ts</code>, and <code>src/vault-sync.ts</code> are the Obsidian adapter.</p>
+<p>A static page lives in <code>docs/index.html</code>. Publishing it means turning on GitHub Pages for the <code>/docs</code> folder. This repository does not enable that.</p>
+<h2>Contributing</h2>
+<p>See <a href="CONTRIBUTING.md">CONTRIBUTING.md</a>. Do not include API keys, <code>.env</code> files, or <code>data.json</code>.</p>
+<h2>License</h2>
+<p><a href="LICENSE">MIT</a>. Copyright (c) 2026 Mike Gotfryd.</p>
+</main></body></html>

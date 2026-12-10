@@ -2,16 +2,19 @@
 
 HeyPocket Sync copies summaries, action items, and optional transcripts from HeyPocket (Pocket AI) voice recordings into your Obsidian vault as Markdown notes.
 
-It is free and MIT licensed. The plugin id is `heypocket-sync`. It is not in the Obsidian community directory yet. Source and install steps: https://github.com/CornerstoneCode/heypocket-to-obsidian
+It is free and MIT licensed. The plugin id is `heypocket-sync`. It is not affiliated with or endorsed by HeyPocket or Obsidian. Source: https://github.com/CornerstoneCode/heypocket-to-obsidian
 
-## What it does
+## How it works
 
-- Syncs HeyPocket recordings, also called Pocket AI voice notes, through the public API.
-- Writes one Markdown note per recording with a summary, action items, and an optional transcript.
-- Keeps text you write outside the managed block.
-- Works on Obsidian desktop and mobile (1.5.0 or later).
+1. Create a Pocket API key under Settings, Developer, API keys.
+2. Save it in Obsidian. On 1.11.4 and later it is stored in secret storage. Older versions store it in plugin data on the device.
+3. Run Sync now. Each recording in the lookback window becomes one note.
 
-## FAQ
+## Privacy
+
+The plugin runs inside Obsidian. It has no servers and no telemetry. Requests go only to https://public.heypocketai.com. Notes are written only to the vault. Maintainers do not see user data. See PRIVACY.md in the repository.
+
+## Questions
 
 ### How do I sync HeyPocket to Obsidian?
 

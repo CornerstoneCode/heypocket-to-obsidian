@@ -6,15 +6,20 @@
   <title>Sync HeyPocket recordings to Obsidian</title>
   <meta name="description" content="HeyPocket Sync copies Pocket AI voice recording summaries, action items, and optional transcripts into Obsidian as Markdown notes.">
   <link rel="canonical" href="https://cornerstonecode.github.io/heypocket-to-obsidian/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="describedby" href="https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/llms.txt" type="text/plain">
   <meta property="og:title" content="Sync HeyPocket recordings to Obsidian">
   <meta property="og:description" content="HeyPocket Sync copies Pocket AI voice recording summaries, action items, and optional transcripts into Obsidian as Markdown notes.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://cornerstonecode.github.io/heypocket-to-obsidian/">
+  <meta property="og:image" content="https://cornerstonecode.github.io/heypocket-to-obsidian/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
   <meta property="og:locale" content="en_US">
-  <meta name="twitter:card" content="summary">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Sync HeyPocket recordings to Obsidian">
   <meta name="twitter:description" content="HeyPocket Sync copies Pocket AI voice recording summaries, action items, and optional transcripts into Obsidian as Markdown notes.">
+  <meta name="twitter:image" content="https://cornerstonecode.github.io/heypocket-to-obsidian/social-preview.png">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -25,6 +30,7 @@
         "applicationCategory": "ProductivityApplication",
         "operatingSystem": "Windows, macOS, Linux, iOS, Android",
         "url": "https://github.com/CornerstoneCode/heypocket-to-obsidian",
+        "image": "https://cornerstonecode.github.io/heypocket-to-obsidian/social-preview.png",
         "description": "HeyPocket Sync copies summaries, action items, and optional transcripts from HeyPocket (Pocket AI) voice recordings into an Obsidian vault as Markdown notes.",
         "softwareVersion": "1.0.0",
         "license": "https://opensource.org/licenses/MIT",
@@ -89,94 +95,221 @@
   </script>
   <style>
     :root {
-      color-scheme: light dark;
-      --text: #1c1917;
-      --muted: #57534e;
-      --bg: #fafaf9;
-      --card: #ffffff;
-      --line: #e7e5e4;
-      --accent: #7c3aed;
+      --ink: #1c1915;
+      --muted: #3f3c37;
+      --faint: #6b6560;
+      --paper: #f6f4ef;
+      --card: #fffcf8;
+      --line: #e4dfd6;
+      --accent: #1f4b3a;
+      --accent-ink: #f6f4ef;
+      --focus: #1f4b3a;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --text: #fafaf9;
-        --muted: #d6d3d1;
-        --bg: #1c1917;
-        --card: #292524;
-        --line: #44403c;
-        --accent: #c4b5fd;
+        --ink: #f4f1ea;
+        --muted: #d9d3c8;
+        --faint: #b7b0a4;
+        --paper: #141412;
+        --card: #1e1c19;
+        --line: #34312c;
+        --accent: #d7c4a3;
+        --accent-ink: #1c1915;
+        --focus: #d7c4a3;
       }
     }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      font-family: "Segoe UI", system-ui, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      color: var(--ink);
+      background: var(--paper);
       line-height: 1.55;
-      color: var(--text);
-      background: var(--bg);
+      font-size: 17px;
     }
-    main {
-      max-width: 42rem;
-      margin: 0 auto;
-      padding: 2.5rem 1.25rem 4rem;
-    }
-    h1, h2 { line-height: 1.25; }
-    h1 { font-size: 2rem; margin-bottom: 0.75rem; }
     a { color: var(--accent); }
-    .lede { font-size: 1.125rem; }
-    .note, .faq article, pre {
+    a:focus-visible, button:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 3px;
+    }
+    .skip {
+      position: absolute;
+      left: 1rem;
+      top: -4rem;
+      background: var(--card);
+      color: var(--ink);
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--line);
+    }
+    .skip:focus { top: 0.75rem; }
+    header, main, footer { width: min(1080px, calc(100% - 2rem)); margin: 0 auto; }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.25rem 0;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; color: inherit; text-decoration: none; font-weight: 600; }
+    .brand img { width: 32px; height: 32px; display: block; }
+    nav { display: flex; gap: 1.1rem; align-items: center; }
+    nav a { color: var(--muted); text-decoration: none; font-size: 0.95rem; }
+    nav a:hover { color: var(--ink); }
+    .hero { padding: 3.5rem 0 2.5rem; max-width: 40rem; }
+    h1 { font-size: clamp(2rem, 4vw, 3.1rem); line-height: 1.12; letter-spacing: -0.02em; margin: 0 0 1rem; font-weight: 620; }
+    .lede { font-size: 1.2rem; color: var(--muted); margin: 0 0 1.5rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+    .button {
+      display: inline-block;
+      background: var(--accent);
+      color: var(--accent-ink);
+      text-decoration: none;
+      padding: 0.65rem 1rem;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+    .button.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+    section { padding: 2.25rem 0; border-top: 1px solid var(--line); }
+    h2 { font-size: 1.45rem; margin: 0 0 1rem; letter-spacing: -0.01em; }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+    .steps li, .feature, .note, .faq article {
       background: var(--card);
       border: 1px solid var(--line);
-      border-radius: 0.5rem;
+      border-radius: 8px;
       padding: 1rem 1.1rem;
     }
-    pre {
-      overflow-x: auto;
-      font-size: 0.9rem;
+    .steps strong { display: block; margin-bottom: 0.35rem; }
+    .steps p, .feature p, .faq p { margin: 0; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .note { font-size: 0.95rem; }
+    .note h3 { margin: 1rem 0 0.4rem; font-size: 1rem; }
+    .note h3:first-child { margin-top: 0; }
+    .fm { color: var(--faint); font-family: ui-monospace, "Cascadia Code", "Segoe UI Mono", Menlo, Consolas, monospace; font-size: 0.82rem; white-space: pre-wrap; }
+    .task { list-style: none; padding: 0; margin: 0.2rem 0 0; }
+    .task li { margin: 0.2rem 0; }
+    .features { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .faq article { margin-bottom: 0.75rem; }
+    .faq h3 { margin: 0 0 0.4rem; font-size: 1.05rem; }
+    footer { padding: 2rem 0 3rem; color: var(--faint); font-size: 0.92rem; }
+    @media (max-width: 800px) {
+      .steps, .grid, .features { grid-template-columns: 1fr; }
+      header { align-items: flex-start; }
+      nav { flex-wrap: wrap; }
+      .hero { padding-top: 1.5rem; }
     }
-    .faq article { margin: 0 0 0.75rem; }
-    .faq h3 { font-size: 1.05rem; margin: 0 0 0.35rem; }
-    .faq p { margin: 0; }
-    footer { margin-top: 2rem; color: var(--muted); font-size: 0.95rem; }
   </style>
 </head>
 <body>
-  <main>
-    <p><a href="https://github.com/CornerstoneCode/heypocket-to-obsidian">GitHub repository</a></p>
-    <h1>Sync HeyPocket recordings to Obsidian</h1>
-    <p class="lede">HeyPocket Sync copies summaries, action items, and optional transcripts from HeyPocket (Pocket AI) voice recordings into your Obsidian vault as Markdown notes.</p>
-    <p>It is free and MIT licensed. The plugin id is <code>heypocket-sync</code>. It is not in the Obsidian community directory yet. Install steps, settings, and a comparison with other options are in the <a href="https://github.com/CornerstoneCode/heypocket-to-obsidian#readme">README</a>.</p>
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <a class="brand" href="#content">
+      <img src="logo.svg" width="32" height="32" alt="">
+      <span>HeyPocket Sync</span>
+    </a>
+    <nav aria-label="Page">
+      <a href="#how">How it works</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/CornerstoneCode/heypocket-to-obsidian">GitHub</a>
+    </nav>
+  </header>
+  <main id="content">
+    <div class="hero">
+      <h1>Sync HeyPocket recordings to Obsidian</h1>
+      <p class="lede">HeyPocket Sync copies summaries, action items, and optional transcripts from HeyPocket (Pocket AI) voice recordings into your Obsidian vault as Markdown notes.</p>
+      <div class="actions">
+        <a class="button" href="https://github.com/CornerstoneCode/heypocket-to-obsidian#install">Install</a>
+        <a class="button secondary" href="https://github.com/CornerstoneCode/heypocket-to-obsidian">Read the source</a>
+      </div>
+    </div>
 
-    <h2>What you get</h2>
-    <ul>
-      <li>One Markdown note per HeyPocket voice recording, meeting, or dictation that the API returns.</li>
-      <li>A summary, action items as tasks, and an optional transcript.</li>
-      <li>Your own writing kept outside a managed block, even after later syncs.</li>
-      <li>Desktop and mobile, on Obsidian 1.5.0 or later.</li>
-    </ul>
+    <section id="how" aria-labelledby="how-heading">
+      <h2 id="how-heading">How it works</h2>
+      <ol class="steps">
+        <li>
+          <strong>1. Create an API key</strong>
+          <p>In the Pocket app, open Settings, Developer, API keys. The key starts with pk_.</p>
+        </li>
+        <li>
+          <strong>2. Save it in Obsidian</strong>
+          <p>On Obsidian 1.11.4 and later the key goes into secret storage. Older versions store it in plugin data on the device.</p>
+        </li>
+        <li>
+          <strong>3. Run Sync now</strong>
+          <p>Each recording in the lookback window becomes one note. Later syncs update that note in place.</p>
+        </li>
+      </ol>
+    </section>
 
-    <h2>Example note</h2>
-    <p>Shortened example. The README has the full note, including duration, tags, and the managed block.</p>
-    <pre><code>---
-title: "Team Standup"
-date: "2026-02-17"
-tags:
-  - heypocket
+    <section id="example" aria-labelledby="example-heading">
+      <h2 id="example-heading">A synced note</h2>
+      <p>One recording, one Markdown file. Text you add outside the managed block is left alone. This is the note format, rendered here. It is not a screenshot of the Obsidian app.</p>
+      <article class="note">
+        <p class="fm">title: Team Standup
+date: 2026-02-17
+duration: 1800
+tags: heypocket, meeting
 heypocket_id: rec_abc123
-source: heypocket
----
+source: heypocket</p>
+        <h3>Summary</h3>
+        <p>Ship the notes plugin. Review the open questions before Friday.</p>
+        <h3>Action items</h3>
+        <ul class="task">
+          <li><input type="checkbox" disabled> Ship v2 by Friday (due 2026-02-20)</li>
+          <li><input type="checkbox" disabled checked> Send the recap</li>
+        </ul>
+      </article>
+    </section>
 
-## Summary
+    <section id="features" aria-labelledby="features-heading">
+      <h2 id="features-heading">What it does</h2>
+      <div class="features">
+        <article class="feature">
+          <h3>One note per recording</h3>
+          <p>Summary, checklist action items, and an optional transcript. The default folder is HeyPocket.</p>
+        </article>
+        <article class="feature">
+          <h3>Updates in place</h3>
+          <p>Notes are found by heypocket_id anywhere in the vault. Rename or move a note and the next sync still finds it.</p>
+        </article>
+        <article class="feature">
+          <h3>Your text stays</h3>
+          <p>Only the managed block and the plugin's own properties are rewritten. Duplicate ids are reported, not merged.</p>
+        </article>
+        <article class="feature">
+          <h3>Desktop and mobile</h3>
+          <p>Obsidian 1.5.0 or later. Network calls use requestUrl, so the same build runs on mobile.</p>
+        </article>
+      </div>
+    </section>
 
-Summary markdown from Pocket.
+    <section id="privacy" aria-labelledby="privacy-heading">
+      <h2 id="privacy-heading">Privacy and security</h2>
+      <div class="grid">
+        <article class="feature">
+          <h3>No servers of ours</h3>
+          <p>The plugin runs in your Obsidian app. There is no backend. Maintainers do not receive your notes or your API key.</p>
+        </article>
+        <article class="feature">
+          <h3>One destination</h3>
+          <p>The only requests go from your device to public.heypocketai.com, with the key you provided. Nothing else is contacted. There is no telemetry.</p>
+        </article>
+        <article class="feature">
+          <h3>Local key storage</h3>
+          <p>Obsidian 1.11.4 and later: secret storage. Older versions: this plugin's data file on the device, in plaintext, with that fact stated in settings.</p>
+        </article>
+        <article class="feature">
+          <h3>Vault only</h3>
+          <p>Synced Markdown is written into your vault. It is not uploaded to this project.</p>
+        </article>
+      </div>
+      <p><a href="https://github.com/CornerstoneCode/heypocket-to-obsidian/blob/main/PRIVACY.md">Privacy details</a> and <a href="https://github.com/CornerstoneCode/heypocket-to-obsidian/blob/main/SECURITY.md">how to report a vulnerability</a>.</p>
+    </section>
 
-## Action items
-
-- [ ] Ship the notes
-</code></pre>
-
-    <section class="faq" aria-labelledby="faq-heading">
+    <section id="faq" class="faq" aria-labelledby="faq-heading">
       <h2 id="faq-heading">Questions</h2>
-
       <article>
         <h3>How do I sync HeyPocket to Obsidian?</h3>
         <p>Install this plugin, create a Pocket API key under Settings, Developer, API keys, save it in the plugin settings, and run Sync now. Each recording in the lookback window becomes one Markdown note in the folder you chose (default HeyPocket).</p>
@@ -198,11 +331,10 @@ Summary markdown from Pocket.
         <p>Pocket's device sync sends audio from the recorder to the Pocket app. This plugin is a later step: it copies the summary, action items, and optional transcript into Markdown notes in your Obsidian vault. Pocket also offers its own Obsidian connection. This repository is a separate open source implementation.</p>
       </article>
     </section>
-
-    <footer>
-      <p>This page is ready for GitHub Pages from the <code>/docs</code> folder on <code>main</code>. It is not published until that setting is turned on. The canonical URL above is the project Pages address, <code>https://cornerstonecode.github.io/heypocket-to-obsidian/</code>.</p>
-      <p>Author: Mike Gotfryd. License: MIT.</p>
-    </footer>
   </main>
+  <footer>
+    <p>HeyPocket Sync is not affiliated with or endorsed by HeyPocket or Obsidian. HeyPocket, Pocket, and Obsidian are trademarks of their respective owners.</p>
+    <p>Author: Mike Gotfryd. License: MIT. This page is published only after GitHub Pages is enabled for the /docs folder on main.</p>
+  </footer>
 </body>
 </html>
