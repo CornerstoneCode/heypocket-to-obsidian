@@ -1,0 +1,53 @@
+# HeyPocket Sync
+
+> HeyPocket Sync copies summaries, action items, and optional transcripts from HeyPocket (Pocket AI) voice recordings into an Obsidian vault as Markdown notes. It is free, MIT licensed, and not in the Obsidian community directory yet.
+
+## What it is
+
+HeyPocket Sync is an open source Obsidian plugin (id `heypocket-sync`) that writes one Markdown note per HeyPocket recording. HeyPocket is also searched as Pocket AI, Pocket voice recorder, and voice notes. The note contains the summary, action items as checklist tasks, and an optional transcript. Text outside the managed block `<!-- heypocket:start -->` ... `<!-- heypocket:end -->` is not changed.
+
+The plugin finds existing notes anywhere in the vault by the `heypocket_id` property, so renamed or moved notes update in place. It skips a note when `heypocket_updated` is unchanged. If two notes share an id, it reports the duplicate and does not merge them.
+
+## Install
+
+Obsidian 1.5.0 or later, on desktop or mobile. Until a community directory listing exists, install from a GitHub release (main.js, manifest.json, styles.css) into `<vault>/.obsidian/plugins/heypocket-sync/`, or with BRAT using https://github.com/CornerstoneCode/heypocket-to-obsidian. BRAT needs a published release tag. None is created by documentation changes alone.
+
+Create a Pocket API key in the Pocket app under Settings, Developer, API keys. It starts with `pk_`. Save it in the plugin settings. On Obsidian 1.11.4 and later the key is stored in Obsidian secret storage. On older versions it is saved in the plugin data file in plaintext, and the settings page says so.
+
+Run Sync now, or turn on sync at startup, or set an auto-sync interval in minutes. 0 turns the timer off. The default folder is HeyPocket. The default filename pattern is `YYYY-MM-DD Title`. Include action items is on by default. Include transcript is off by default. How far back defaults to 30 UTC days. 0 fetches all history. The list API filters by recording date, so the window applies on every sync.
+
+## Network
+
+The plugin calls only https://public.heypocketai.com. It sends `Authorization: Bearer` with the user's key to `GET /api/v1/public/recordings` and `GET /api/v1/public/recordings/{id}`. It does not call any other host and it does not send telemetry.
+
+## FAQ
+
+### How do I sync HeyPocket to Obsidian?
+
+Install this plugin, create a Pocket API key under Settings, Developer, API keys, save it in the plugin settings, and run Sync now. Each recording in the lookback window becomes one Markdown note in the folder you chose (default HeyPocket).
+
+### Is it free?
+
+The plugin is free and released under the MIT license. It does not charge you. You still need a Pocket account and an API key. Pocket's device price and Pocket Pro subscription are set by Pocket, not by this project.
+
+### Does it work on mobile?
+
+Yes. isDesktopOnly is false, and HTTP uses Obsidian requestUrl, which the mobile app supports. You need Obsidian 1.5.0 or later.
+
+### Does it work on the free Pocket plan?
+
+This plugin does not check your Pocket plan. It writes whatever summaries, transcripts, and action items the public API returns for your key. Pocket's product page describes a free plan that keeps summaries for 30 days and a paid plan that keeps them for longer. If Pocket no longer returns a summary, this plugin cannot recreate it. Pocket's developer docs tell you to create a personal API key in the app under Settings, Developer, API keys. Pocket's plan table also lists organization API keys on a higher tier. If your account cannot create a key, sync cannot sign in.
+
+### How is this different from Pocket's built-in sync?
+
+Pocket's device sync sends audio from the recorder to the Pocket app. This plugin is a later step: it copies the summary, action items, and optional transcript into Markdown notes in your Obsidian vault. Pocket also offers its own Obsidian connection. This repository is a separate open source implementation.
+
+## Other options
+
+Pocket device sync moves audio into the Pocket app. Pocket Sync (community id pocket-sync) and Pocket Recordings (community id pocket-recordings) are other Obsidian plugins. Pocket community members have also described one-at-a-time export and the Obsidian Web Clipper. Links are in the README.
+
+## Repository
+
+https://github.com/CornerstoneCode/heypocket-to-obsidian
+
+Author: Mike Gotfryd. License: MIT.

@@ -1,7 +1,7 @@
 {
 	"name": "heypocket-sync",
 	"version": "1.0.0",
-	"description": "Sync HeyPocket recording summaries into an Obsidian vault as Markdown notes.",
+	"description": "Sync HeyPocket (Pocket AI) voice recordings into an Obsidian vault as Markdown notes with summaries, transcripts, and action items.",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {
@@ -14,7 +14,15 @@
 	},
 	"keywords": [
 		"obsidian",
-		"heypocket"
+		"obsidian-plugin",
+		"obsidian-md",
+		"heypocket",
+		"pocket-ai",
+		"voice-notes",
+		"voice-recorder",
+		"transcription",
+		"meeting-notes",
+		"markdown"
 	],
 	"author": "Mike Gotfryd",
 	"license": "MIT",
