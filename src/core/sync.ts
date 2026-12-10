@@ -1,0 +1,187 @@
+import { allocatePath, renderFilename } from "./filename";
+import { recordingTimestamp, recordingTitle } from "./note";
+import type { Recording } from "./types";
+
+export interface ExistingNote {
+	path: string;
+	heypocketId: string;
+	heypocketUpdated: string | null;
+}
+
+export interface SyncPlanInput {
+	recordings: Recording[];
+	existing: ExistingNote[];
+	folder: string;
+	filenamePattern: string;
+	force: boolean;
+	isPathTaken?: (path: string) => boolean;
+}
+
+export interface PlannedCreate {
+	kind: "create";
+	id: string;
+	path: string;
+	recording: Recording;
+}
+
+export interface PlannedUpdate {
+	kind: "update";
+	id: string;
+	path: string;
+	recording: Recording;
+}
+
+export interface PlannedSkip {
+	kind: "skip";
+	id: string;
+	path: string;
+}
+
+export interface PlannedDuplicate {
+	kind: "duplicate";
+	id: string;
+	paths: string[];
+}
+
+export interface SyncPlan {
+	creates: PlannedCreate[];
+	updates: PlannedUpdate[];
+	skips: PlannedSkip[];
+	duplicates: PlannedDuplicate[];
+}
+
+export interface FetchSelection {
+	fetch: Recording[];
+	unchanged: { id: string; path: string }[];
+	duplicates: { id: string; paths: string[] }[];
+}
+
+/**
+ * UTC calendar date for the list endpoint `start_date` filter.
+ * `days <= 0` means no filter (all history). Otherwise the date is today UTC minus `days`.
+ * The list API filters by recording date, so this window applies on every sync.
+ */
+export function lookbackStartDate(days: number, now: Date): string | undefined {
+	if (!Number.isFinite(days) || days <= 0) return undefined;
+	const utc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+	utc.setUTCDate(utc.getUTCDate() - Math.floor(days));
+	return utc.toISOString().slice(0, 10);
+}
+
+/**
+ * Decide which listed recordings need a detail request.
+ * Unchanged `updated_at` values are skipped. Duplicate vault notes are reported
+ * and not fetched.
+ */
+export function selectForFetch(listed: Recording[], existing: ExistingNote[], force: boolean): FetchSelection {
+	const grouped = groupExisting(existing);
+	const fetch: Recording[] = [];
+	const unchanged: { id: string; path: string }[] = [];
+	const duplicates: { id: string; paths: string[] }[] = [];
+
+	for (const recording of dedupeRecordings(listed)) {
+		const id = recording.id.trim();
+		if (!id) continue;
+		const notes = grouped.get(id) ?? [];
+		if (notes.length > 1) {
+			duplicates.push({ id, paths: notes.map((note) => note.path).sort() });
+			continue;
+		}
+		const note = notes[0];
+		if (
+			!force &&
+			note &&
+			note.heypocketUpdated &&
+			recording.updated_at &&
+			note.heypocketUpdated === recording.updated_at
+		) {
+			unchanged.push({ id, path: note.path });
+			continue;
+		}
+		fetch.push(recording);
+	}
+
+	return { fetch, unchanged, duplicates };
+}
+
+/**
+ * Plan creates, in-place updates, skips, and duplicate reports.
+ * Existing notes are matched by `heypocket_id` anywhere in the vault index,
+ * so a renamed or moved note is updated at its current path.
+ */
+export function planSync(input: SyncPlanInput): SyncPlan {
+	const grouped = groupExisting(input.existing);
+	const taken = new Set(input.existing.map((note) => note.path));
+	const isTaken = (path: string) => taken.has(path) || (input.isPathTaken?.(path) ?? false);
+	const creates: PlannedCreate[] = [];
+	const updates: PlannedUpdate[] = [];
+	const skips: PlannedSkip[] = [];
+	const duplicates: PlannedDuplicate[] = [];
+	const seen = new Set<string>();
+
+	for (const recording of dedupeRecordings(input.recordings)) {
+		const id = recording.id.trim();
+		if (!id || seen.has(id)) continue;
+		seen.add(id);
+		const notes = grouped.get(id) ?? [];
+		if (notes.length > 1) {
+			duplicates.push({ kind: "duplicate", id, paths: notes.map((note) => note.path).sort() });
+			continue;
+		}
+		const note = notes[0];
+		if (
+			!input.force &&
+			note &&
+			note.heypocketUpdated &&
+			recording.updated_at &&
+			note.heypocketUpdated === recording.updated_at
+		) {
+			skips.push({ kind: "skip", id, path: note.path });
+			continue;
+		}
+		if (note) {
+			updates.push({ kind: "update", id, path: note.path, recording });
+			continue;
+		}
+		const filename = renderFilename(input.filenamePattern, {
+			title: recordingTitle(recording),
+			iso: recordingTimestamp(recording),
+		});
+		const path = allocatePath(input.folder, filename, id, isTaken);
+		taken.add(path);
+		creates.push({ kind: "create", id, path, recording });
+	}
+
+	return { creates, updates, skips, duplicates };
+}
+
+function groupExisting(existing: ExistingNote[]): Map<string, ExistingNote[]> {
+	const grouped = new Map<string, ExistingNote[]>();
+	for (const note of existing) {
+		const id = note.heypocketId.trim();
+		if (!id) continue;
+		const list = grouped.get(id) ?? [];
+		list.push(note);
+		grouped.set(id, list);
+	}
+	return grouped;
+}
+
+function dedupeRecordings(listed: Recording[]): Recording[] {
+	const byId = new Map<string, Recording>();
+	const order: string[] = [];
+	for (const recording of listed) {
+		const id = recording.id?.trim();
+		if (!id) continue;
+		const previous = byId.get(id);
+		if (!previous) {
+			byId.set(id, { ...recording, id });
+			order.push(id);
+			continue;
+		}
+		const prevTime = previous.updated_at ?? "";
+		const nextTime = recording.updated_at ?? "";
+		if (nextTime >= prevTime) byId.set(id, { ...recording, id });
+	}
+	return order.map((id) => byId.get(id)).filter((item): item is Recording => item !== undefined);
+}
