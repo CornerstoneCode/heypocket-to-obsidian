@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>HeyPocket Sync settings render</title>
+  <style>
+    body { margin: 0; background: #e8e6e1; font-family: "Segoe UI", Helvetica, Arial, sans-serif; color: #1c1915; }
+    .pane { max-width: 820px; margin: 32px auto; background: #fffcf8; border: 1px solid #ddd9d2; border-radius: 8px; padding: 8px 8px 20px; }
+    h1 { font-size: 22px; font-weight: 650; margin: 16px 20px 8px; }
+    .row { display: flex; justify-content: space-between; gap: 24px; padding: 14px 20px; border-top: 1px solid #ece8e1; }
+    .name { font-weight: 650; }
+    .desc { color: #4a463f; font-size: 14px; margin-top: 4px; max-width: 460px; }
+    input[type="text"], input[type="password"] { border: 1px solid #d5d0c8; border-radius: 4px; padding: 6px 8px; min-width: 180px; background: #fff; font: inherit; }
+    button { font: inherit; border-radius: 4px; border: 1px solid #d5d0c8; background: #f6f4ef; padding: 6px 12px; }
+    button.cta { background: #7c3aed; color: #fff; border-color: #6d28d9; }
+    .toggle { width: 36px; height: 20px; border-radius: 99px; background: #c9c4bb; position: relative; flex: none; margin-top: 4px; }
+    .toggle.on { background: #7c3aed; }
+    .toggle i { width: 16px; height: 16px; border-radius: 50%; background: #fff; position: absolute; top: 2px; left: 2px; }
+    .toggle.on i { left: 18px; }
+    .caption { color: #5c574e; font-size: 13px; margin: 8px 20px 0; }
+  </style>
+</head>
+<body>
+  <div class="pane">
+    <h1>HeyPocket Sync</h1>
+    <p class="caption">Static render of the settings rows in src/settings.ts, using default values. This API key row is the plaintext field used when Obsidian secret storage is unavailable. On Obsidian 1.11.4 and later that row uses Obsidian's secret picker instead, and the description changes to say the key is not written to data.json.</p>
+    <div class="row">
+      <div>
+        <div class="name">API key</div>
+        <div class="desc">This Obsidian version has no secret storage, so the key is saved in plaintext in this plugin's data.json. Obsidian 1.11.4 and later can store it as a secret.</div>
+      </div>
+      <input type="password" placeholder="API key" aria-label="API key">
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Folder</div>
+        <div class="desc">Vault folder for new notes. Renamed or moved notes stay where they are and are updated in place.</div>
+      </div>
+      <input type="text" value="HeyPocket" aria-label="Folder">
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Filename pattern</div>
+        <div class="desc">Used for new notes. Tokens: YYYY, MM, DD, HH, mm, and Title. HH and mm are UTC. Illegal file name characters are removed.</div>
+      </div>
+      <input type="text" value="YYYY-MM-DD Title" aria-label="Filename pattern">
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Sync on startup</div>
+        <div class="desc">Run a sync when this plugin finishes loading.</div>
+      </div>
+      <div class="toggle" role="switch" aria-checked="false" aria-label="Sync on startup"><i></i></div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Auto-sync interval (minutes)</div>
+        <div class="desc">Minutes between syncs. Use 0 to turn auto-sync off.</div>
+      </div>
+      <input type="text" value="0" aria-label="Auto-sync interval">
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Include transcript</div>
+        <div class="desc">Add a transcript section inside the managed block. After changing this, run resync all so existing notes pick it up.</div>
+      </div>
+      <div class="toggle" role="switch" aria-checked="false" aria-label="Include transcript"><i></i></div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Include action items</div>
+        <div class="desc">Add action items as checklist tasks inside the managed block. After changing this, run resync all so existing notes pick it up.</div>
+      </div>
+      <div class="toggle on" role="switch" aria-checked="true" aria-label="Include action items"><i></i></div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">How far back (days)</div>
+        <div class="desc">Fetch recordings on or after this many UTC days ago. Use 0 for all history. Pocket filters the list by recording date, so this window applies on every sync. Notes already in the vault are left as they are when they fall outside the window.</div>
+      </div>
+      <input type="text" value="30" aria-label="How far back">
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Sync now</div>
+        <div class="desc">Fetch recordings in the lookback window and update notes whose Pocket timestamp changed.</div>
+      </div>
+      <button class="cta" type="button">Sync now</button>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Resync all</div>
+        <div class="desc">Rewrite managed blocks for every recording in the lookback window, even when the timestamp is unchanged.</div>
+      </div>
+      <button type="button">Resync all</button>
+    </div>
+  </div>
+</body>
+</html>
