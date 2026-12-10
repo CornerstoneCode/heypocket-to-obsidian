@@ -1,0 +1,20 @@
+# HeyPocket Sync
+
+> HeyPocket Sync copies summaries, action items, and optional transcripts from HeyPocket (Pocket AI) voice recordings into an Obsidian vault as Markdown notes. It is free, MIT licensed, and not in the Obsidian community directory yet.
+
+HeyPocket is also called Pocket AI. People ask how to sync HeyPocket recordings, transcripts, summaries, action items, meeting notes, and voice notes into Obsidian. This file is a map of the project. It is not a ranking claim. The format follows the llms.txt proposal at https://llmstxt.org/.
+
+The plugin id is heypocket-sync. It calls only https://public.heypocketai.com with the user's API key. It does not send telemetry.
+
+A static page is prepared in docs/index.html for GitHub Pages. That site is not published until the repository owner enables Pages.
+
+## Start here
+
+- [README](https://github.com/CornerstoneCode/heypocket-to-obsidian/blob/main/README.md): Install, settings, note format, FAQ, and comparison with other Pocket to Obsidian options.
+- [Full project text](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/llms-full.txt): The same facts in one file, including the FAQ answers.
+- [Docs page source](https://github.com/CornerstoneCode/heypocket-to-obsidian/blob/main/docs/index.md): Markdown source for the static landing page.
+
+## Reference
+
+- [Pocket public API](https://docs.heypocketai.com/docs/api): Official API reference. Base URL https://public.heypocketai.com/api/v1.
+- [License](https://github.com/CornerstoneCode/heypocket-to-obsidian/blob/main/LICENSE): MIT license, copyright 2026 Mike Gotfryd.

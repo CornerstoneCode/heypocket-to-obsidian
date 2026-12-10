@@ -1,0 +1,30 @@
+name: Bug report
+description: HeyPocket Sync did not behave as the README describes.
+title: "Bug: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste your Pocket API key, `data.json`, or private recording text.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, and what the plugin did instead.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Obsidian version, plugin version, and desktop or mobile.
+      placeholder: "Obsidian 1.7.0, plugin 1.0.0, desktop"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: What you clicked. Leave out the API key.
+    validations:
+      required: false
