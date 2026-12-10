@@ -1,0 +1,256 @@
+import { API_BASE_URL, type ApiEnvelope, type Recording } from "./types";
+
+export interface HttpRequest {
+	url: string;
+	method: "GET";
+	headers: Record<string, string>;
+}
+
+export interface HttpResponse {
+	status: number;
+	headers: Record<string, string>;
+	body: string;
+}
+
+export type HttpRequester = (request: HttpRequest) => Promise<HttpResponse>;
+
+export interface PocketClientOptions {
+	apiKey: string;
+	request: HttpRequester;
+	sleep?: (ms: number) => Promise<void>;
+	now?: () => number;
+	maxAttempts?: number;
+}
+
+export interface ListRecordingsQuery {
+	startDate?: string;
+	endDate?: string;
+	tagIds?: string;
+	limit?: number;
+}
+
+export interface GetRecordingOptions {
+	includeTranscript: boolean;
+	includeSummarizations?: boolean;
+}
+
+export class PocketApiError extends Error {
+	readonly status: number | undefined;
+	readonly errorCode: string | undefined;
+	readonly retryable: boolean;
+
+	constructor(message: string, status?: number, errorCode?: string, retryable = false) {
+		super(message);
+		this.name = "PocketApiError";
+		this.status = status;
+		this.errorCode = errorCode;
+		this.retryable = retryable;
+	}
+}
+
+const DEFAULT_MAX_ATTEMPTS = 5;
+const MAX_PAGES = 1000;
+
+/**
+ * Pocket public API client.
+ *
+ * Uses only documented paths:
+ * - GET /public/recordings
+ * - GET /public/recordings/{id}
+ *
+ * 429 handling: the list endpoint documents a 429 response, and the MCP docs
+ * say a per-key limit returns X-RateLimit-* headers. Those header names are
+ * not listed individually, so backoff uses the standard Retry-After header
+ * when it is present, then an exponential delay. The same backoff is applied
+ * to detail requests if they return 429.
+ */
+export class PocketClient {
+	private readonly apiKey: string;
+	private readonly request: HttpRequester;
+	private readonly sleep: (ms: number) => Promise<void>;
+	private readonly now: () => number;
+	private readonly maxAttempts: number;
+
+	constructor(options: PocketClientOptions) {
+		this.apiKey = options.apiKey.trim();
+		this.request = options.request;
+		this.sleep = options.sleep ?? defaultSleep;
+		this.now = options.now ?? Date.now;
+		this.maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
+	}
+
+	async listRecordings(query: ListRecordingsQuery = {}): Promise<Recording[]> {
+		const limit = clampLimit(query.limit ?? 100);
+		const recordings: Recording[] = [];
+		let page = 1;
+
+		while (page <= MAX_PAGES) {
+			const params = new URLSearchParams();
+			params.set("page", String(page));
+			params.set("limit", String(limit));
+			if (query.startDate) params.set("start_date", query.startDate);
+			if (query.endDate) params.set("end_date", query.endDate);
+			if (query.tagIds) params.set("tag_ids", query.tagIds);
+
+			const body = await this.getJson<Recording[]>(`/public/recordings?${params.toString()}`);
+			const pageItems = body.data ?? [];
+			recordings.push(...pageItems);
+
+			if (!shouldFetchNextPage(body.pagination, pageItems.length, limit)) break;
+			page += 1;
+		}
+
+		return recordings;
+	}
+
+	async getRecording(id: string, options: GetRecordingOptions): Promise<Recording> {
+		const trimmed = id.trim();
+		if (!trimmed) {
+			throw new PocketApiError("Recording id is empty.");
+		}
+		const params = new URLSearchParams();
+		params.set("include_transcript", options.includeTranscript ? "true" : "false");
+		params.set("include_summarizations", options.includeSummarizations === false ? "false" : "true");
+		const body = await this.getJson<Recording>(
+			`/public/recordings/${encodeURIComponent(trimmed)}?${params.toString()}`,
+		);
+		if (!body.data) {
+			throw new PocketApiError(`Recording ${trimmed} did not include a data object.`, 200);
+		}
+		if (!body.data.id) body.data.id = trimmed;
+		return body.data;
+	}
+
+	private async getJson<T>(path: string): Promise<ApiEnvelope<T>> {
+		if (!this.apiKey) {
+			throw new PocketApiError("API key is empty.");
+		}
+		const url = `${API_BASE_URL}${path}`;
+		let lastError: PocketApiError | undefined;
+
+		for (let attempt = 0; attempt < this.maxAttempts; attempt++) {
+			let response: HttpResponse;
+			try {
+				response = await this.request({
+					url,
+					method: "GET",
+					headers: {
+						Authorization: `Bearer ${this.apiKey}`,
+						Accept: "application/json",
+					},
+				});
+			} catch (error) {
+				lastError = new PocketApiError(networkMessage(error), undefined, undefined, true);
+				if (attempt < this.maxAttempts - 1) {
+					await this.sleep(retryDelayMs({}, attempt, this.now()));
+					continue;
+				}
+				throw lastError;
+			}
+
+			if (response.status === 429 && attempt < this.maxAttempts - 1) {
+				await this.sleep(retryDelayMs(response.headers, attempt, this.now()));
+				continue;
+			}
+
+			return parseEnvelope<T>(response);
+		}
+
+		throw lastError ?? new PocketApiError("Pocket rate limit reached.", 429, undefined, true);
+	}
+}
+
+export function retryDelayMs(headers: Record<string, string>, attempt: number, now: number): number {
+	const retryAfter = headerValue(headers, "retry-after");
+	if (retryAfter !== undefined) {
+		const seconds = Number(retryAfter);
+		if (Number.isFinite(seconds) && seconds >= 0) {
+			return Math.min(seconds * 1000, 60_000);
+		}
+		const parsed = Date.parse(retryAfter);
+		if (!Number.isNaN(parsed)) {
+			return Math.min(Math.max(parsed - now, 0), 60_000);
+		}
+	}
+	return Math.min(1000 * 2 ** attempt, 30_000);
+}
+
+export function headerValue(headers: Record<string, string>, name: string): string | undefined {
+	const target = name.toLowerCase();
+	for (const [key, value] of Object.entries(headers)) {
+		if (key.toLowerCase() === target) return value;
+	}
+	return undefined;
+}
+
+function parseEnvelope<T>(response: HttpResponse): ApiEnvelope<T> {
+	let parsed: ApiEnvelope<T> | null = null;
+	if (response.body.trim()) {
+		try {
+			parsed = JSON.parse(response.body) as ApiEnvelope<T>;
+		} catch {
+			throw new PocketApiError(`Pocket returned a non-JSON response (${response.status}).`, response.status);
+		}
+	}
+
+	if (response.status === 401) {
+		throw new PocketApiError(apiMessage(parsed, "Pocket rejected the API key."), 401, parsed?.error_code);
+	}
+	if (response.status === 404) {
+		throw new PocketApiError(apiMessage(parsed, "Recording was not found."), 404, parsed?.error_code);
+	}
+	if (response.status === 429) {
+		throw new PocketApiError(apiMessage(parsed, "Pocket rate limit reached."), 429, parsed?.error_code, true);
+	}
+	if (response.status < 200 || response.status >= 300) {
+		throw new PocketApiError(
+			apiMessage(parsed, `Pocket request failed (${response.status}).`),
+			response.status,
+			parsed?.error_code,
+		);
+	}
+	if (!parsed) {
+		throw new PocketApiError("Pocket returned an empty response.", response.status);
+	}
+	if (parsed.success === false) {
+		throw new PocketApiError(apiMessage(parsed, "Pocket request failed."), response.status, parsed.error_code);
+	}
+	return parsed;
+}
+
+function apiMessage(parsed: ApiEnvelope<unknown> | null, fallback: string): string {
+	const error = parsed?.error?.trim();
+	if (!error) return fallback;
+	const code = parsed?.error_code?.trim();
+	return code ? `${error} (${code})` : error;
+}
+
+function networkMessage(error: unknown): string {
+	if (error instanceof Error && error.message.trim()) {
+		return `Network error: ${error.message}`;
+	}
+	return "Network error while calling Pocket.";
+}
+
+function clampLimit(limit: number): number {
+	if (!Number.isFinite(limit) || limit < 1) return 20;
+	return Math.min(Math.floor(limit), 100);
+}
+
+function shouldFetchNextPage(
+	pagination: ApiEnvelope<unknown>["pagination"],
+	pageCount: number,
+	limit: number,
+): boolean {
+	if (pageCount === 0) return false;
+	if (pagination?.has_more === true) return true;
+	if (pagination?.has_more === false) return false;
+	if (pagination?.total_pages && pagination.page && pagination.page >= pagination.total_pages) return false;
+	return pageCount >= limit;
+}
+
+function defaultSleep(ms: number): Promise<void> {
+	return new Promise((resolve) => {
+		setTimeout(resolve, ms);
+	});
+}

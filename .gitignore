@@ -1,0 +1,28 @@
+# vscode
+.vscode
+
+# Intellij
+*.iml
+.idea
+
+# npm
+node_modules
+
+# Compiled plugin. Release builds upload this to GitHub releases.
+main.js
+
+# Exclude sourcemaps
+*.map
+
+# obsidian
+data.json
+
+# secrets and local env
+.env
+.env.*
+
+# test output
+coverage
+
+# macOS Finder
+.DS_Store
