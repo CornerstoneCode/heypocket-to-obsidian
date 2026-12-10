@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sync HeyPocket recordings to Obsidian</title>
+  <meta name="description" content="HeyPocket Sync copies Pocket AI voice recording summaries, action items, and optional transcripts into Obsidian as Markdown notes.">
+  <link rel="canonical" href="https://cornerstonecode.github.io/heypocket-to-obsidian/">
+  <link rel="describedby" href="https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/llms.txt" type="text/plain">
+  <meta property="og:title" content="Sync HeyPocket recordings to Obsidian">
+  <meta property="og:description" content="HeyPocket Sync copies Pocket AI voice recording summaries, action items, and optional transcripts into Obsidian as Markdown notes.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://cornerstonecode.github.io/heypocket-to-obsidian/">
+  <meta property="og:locale" content="en_US">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Sync HeyPocket recordings to Obsidian">
+  <meta name="twitter:description" content="HeyPocket Sync copies Pocket AI voice recording summaries, action items, and optional transcripts into Obsidian as Markdown notes.">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "HeyPocket Sync",
+        "applicationCategory": "ProductivityApplication",
+        "operatingSystem": "Windows, macOS, Linux, iOS, Android",
+        "url": "https://github.com/CornerstoneCode/heypocket-to-obsidian",
+        "description": "HeyPocket Sync copies summaries, action items, and optional transcripts from HeyPocket (Pocket AI) voice recordings into an Obsidian vault as Markdown notes.",
+        "softwareVersion": "1.0.0",
+        "license": "https://opensource.org/licenses/MIT",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "author": {
+          "@type": "Person",
+          "name": "Mike Gotfryd"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How do I sync HeyPocket to Obsidian?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Install this plugin, create a Pocket API key under Settings, Developer, API keys, save it in the plugin settings, and run Sync now. Each recording in the lookback window becomes one Markdown note in the folder you chose (default HeyPocket)."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is it free?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The plugin is free and released under the MIT license. It does not charge you. You still need a Pocket account and an API key. Pocket's device price and Pocket Pro subscription are set by Pocket, not by this project."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does it work on mobile?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. isDesktopOnly is false, and HTTP uses Obsidian requestUrl, which the mobile app supports. You need Obsidian 1.5.0 or later."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does it work on the free Pocket plan?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "This plugin does not check your Pocket plan. It writes whatever summaries, transcripts, and action items the public API returns for your key. Pocket's product page describes a free plan that keeps summaries for 30 days and a paid plan that keeps them for longer. If Pocket no longer returns a summary, this plugin cannot recreate it. Pocket's developer docs tell you to create a personal API key in the app under Settings, Developer, API keys. Pocket's plan table also lists organization API keys on a higher tier. If your account cannot create a key, sync cannot sign in."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How is this different from Pocket's built-in sync?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Pocket's device sync sends audio from the recorder to the Pocket app. This plugin is a later step: it copies the summary, action items, and optional transcript into Markdown notes in your Obsidian vault. Pocket also offers its own Obsidian connection. This repository is a separate open source implementation."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --text: #1c1917;
+      --muted: #57534e;
+      --bg: #fafaf9;
+      --card: #ffffff;
+      --line: #e7e5e4;
+      --accent: #7c3aed;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --text: #fafaf9;
+        --muted: #d6d3d1;
+        --bg: #1c1917;
+        --card: #292524;
+        --line: #44403c;
+        --accent: #c4b5fd;
+      }
+    }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      line-height: 1.55;
+      color: var(--text);
+      background: var(--bg);
+    }
+    main {
+      max-width: 42rem;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 4rem;
+    }
+    h1, h2 { line-height: 1.25; }
+    h1 { font-size: 2rem; margin-bottom: 0.75rem; }
+    a { color: var(--accent); }
+    .lede { font-size: 1.125rem; }
+    .note, .faq article, pre {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 0.5rem;
+      padding: 1rem 1.1rem;
+    }
+    pre {
+      overflow-x: auto;
+      font-size: 0.9rem;
+    }
+    .faq article { margin: 0 0 0.75rem; }
+    .faq h3 { font-size: 1.05rem; margin: 0 0 0.35rem; }
+    .faq p { margin: 0; }
+    footer { margin-top: 2rem; color: var(--muted); font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <p><a href="https://github.com/CornerstoneCode/heypocket-to-obsidian">GitHub repository</a></p>
+    <h1>Sync HeyPocket recordings to Obsidian</h1>
+    <p class="lede">HeyPocket Sync copies summaries, action items, and optional transcripts from HeyPocket (Pocket AI) voice recordings into your Obsidian vault as Markdown notes.</p>
+    <p>It is free and MIT licensed. The plugin id is <code>heypocket-sync</code>. It is not in the Obsidian community directory yet. Install steps, settings, and a comparison with other options are in the <a href="https://github.com/CornerstoneCode/heypocket-to-obsidian#readme">README</a>.</p>
+
+    <h2>What you get</h2>
+    <ul>
+      <li>One Markdown note per HeyPocket voice recording, meeting, or dictation that the API returns.</li>
+      <li>A summary, action items as tasks, and an optional transcript.</li>
+      <li>Your own writing kept outside a managed block, even after later syncs.</li>
+      <li>Desktop and mobile, on Obsidian 1.5.0 or later.</li>
+    </ul>
+
+    <h2>Example note</h2>
+    <p>Shortened example. The README has the full note, including duration, tags, and the managed block.</p>
+    <pre><code>---
+title: "Team Standup"
+date: "2026-02-17"
+tags:
+  - heypocket
+heypocket_id: rec_abc123
+source: heypocket
+---
+
+## Summary
+
+Summary markdown from Pocket.
+
+## Action items
+
+- [ ] Ship the notes
+</code></pre>
+
+    <section class="faq" aria-labelledby="faq-heading">
+      <h2 id="faq-heading">Questions</h2>
+
+      <article>
+        <h3>How do I sync HeyPocket to Obsidian?</h3>
+        <p>Install this plugin, create a Pocket API key under Settings, Developer, API keys, save it in the plugin settings, and run Sync now. Each recording in the lookback window becomes one Markdown note in the folder you chose (default HeyPocket).</p>
+      </article>
+      <article>
+        <h3>Is it free?</h3>
+        <p>The plugin is free and released under the MIT license. It does not charge you. You still need a Pocket account and an API key. Pocket's device price and Pocket Pro subscription are set by Pocket, not by this project.</p>
+      </article>
+      <article>
+        <h3>Does it work on mobile?</h3>
+        <p>Yes. isDesktopOnly is false, and HTTP uses Obsidian requestUrl, which the mobile app supports. You need Obsidian 1.5.0 or later.</p>
+      </article>
+      <article>
+        <h3>Does it work on the free Pocket plan?</h3>
+        <p>This plugin does not check your Pocket plan. It writes whatever summaries, transcripts, and action items the public API returns for your key. Pocket's product page describes a free plan that keeps summaries for 30 days and a paid plan that keeps them for longer. If Pocket no longer returns a summary, this plugin cannot recreate it. Pocket's developer docs tell you to create a personal API key in the app under Settings, Developer, API keys. Pocket's plan table also lists organization API keys on a higher tier. If your account cannot create a key, sync cannot sign in.</p>
+      </article>
+      <article>
+        <h3>How is this different from Pocket's built-in sync?</h3>
+        <p>Pocket's device sync sends audio from the recorder to the Pocket app. This plugin is a later step: it copies the summary, action items, and optional transcript into Markdown notes in your Obsidian vault. Pocket also offers its own Obsidian connection. This repository is a separate open source implementation.</p>
+      </article>
+    </section>
+
+    <footer>
+      <p>This page is ready for GitHub Pages from the <code>/docs</code> folder on <code>main</code>. It is not published until that setting is turned on. The canonical URL above is the project Pages address, <code>https://cornerstonecode.github.io/heypocket-to-obsidian/</code>.</p>
+      <p>Author: Mike Gotfryd. License: MIT.</p>
+    </footer>
+  </main>
+</body>
+</html>
