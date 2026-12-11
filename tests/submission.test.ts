@@ -30,9 +30,10 @@ describe("community plugin manifest", () => {
 		isDesktopOnly: boolean;
 	};
 
-	it("points authorUrl at the GitHub profile and keeps release versions aligned", () => {
+	it("points authorUrl at the GitHub profile and keeps the 1.2.0 release fields aligned", () => {
 		expect(manifest.id).toBe("heypocket-sync");
 		expect(manifest.name).toBe("HeyPocket Sync");
+		expect(manifest.version).toBe("1.2.0");
 		expect(manifest.version).toMatch(SEMVER);
 		expect(manifest.minAppVersion).toBe("1.5.0");
 		expect(manifest.minAppVersion).toMatch(SEMVER);

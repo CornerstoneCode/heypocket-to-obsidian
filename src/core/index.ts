@@ -23,8 +23,20 @@ export type {
 export { PocketApiError, PocketClient, headerValue, retryDelayMs } from "./client";
 export type { GetRecordingOptions, HttpRequest, HttpRequester, HttpResponse, ListRecordingsQuery, PocketClientOptions } from "./client";
 
-export { allocatePath, notePath, parseUtcParts, renderFilename, sanitizeFilename, sanitizePathSegment } from "./filename";
-export type { FilenameParts, UtcParts } from "./filename";
+export {
+	allocatePath,
+	allocateRenderedPath,
+	filenamePatternToTemplate,
+	joinVaultPath,
+	sanitizeVaultFilePath,
+	notePath,
+	parseUtcParts,
+	renderFilename,
+	renderNotePathTemplate,
+	sanitizeFilename,
+	sanitizePathSegment,
+} from "./filename";
+export type { FilenameParts, NotePathParts, UtcParts } from "./filename";
 
 export {
 	extractActionItems,
@@ -43,7 +55,44 @@ export {
 	selectSummarization,
 	yamlString,
 } from "./note";
-export type { FrontmatterValues, NoteRenderOptions } from "./note";
+export type { ActionItemFormatOptions, FrontmatterValues, NoteRenderOptions } from "./note";
+
+export {
+	PEOPLE_HUB_ROOT,
+	formatRawSpeakerLabel,
+	parseSpeakerAliases,
+	resolveSpeaker,
+	resolveTranscriptSpeaker,
+	speakerWikilink,
+} from "./speakers";
+export type { ResolvedSpeaker, SpeakerAlias, TranscriptSpeakerInput } from "./speakers";
+
+export {
+	appendDailyNoteLink,
+	dailyNoteAlreadyLinked,
+	dailyNoteFilePath,
+	dailyNoteLinkLine,
+	formatDailyNoteName,
+	normalizeDailyHeading,
+	resolveDailyNoteLocation,
+	wikiLabel,
+} from "./daily-note";
+export type { DailyNoteLocation, DailyNoteLocationInput } from "./daily-note";
+
+export { BASES_FILE_NAME, renderRecordingsBase } from "./bases";
+
+export { extractOpenActionItems, renderActionItemsRollup } from "./action-rollup";
+export type { ActionRollupNote } from "./action-rollup";
+
+export { parseTagFilter, recordingMatchesTagFilter } from "./tags";
+
+export { extractChangelogSection } from "./changelog";
+
+export { formatClock, formatStatusBar } from "./status";
+export type { SyncStatusKind } from "./status";
+
+export { connectionFailureMessage, connectionSuccessMessage } from "./connection";
+export type { ConnectionProbe } from "./connection";
 
 export {
 	DEFAULT_MIND_MAP_FOLDER,

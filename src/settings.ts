@@ -4,10 +4,6 @@ import type HeyPocketSyncPlugin from "./main";
 
 const FALLBACK_SECRET_ID = "heypocket-api-key";
 
-const FILENAME_DESC =
-	"Used for new notes. Tokens: YYYY, MM, DD, HH, mm, and Title. HH and mm are UTC. Illegal file name characters are removed.";
-const FILENAME_PLACEHOLDER = "YYYY-MM-DD Title";
-
 interface SettingRow {
 	id: string;
 	name: string;
@@ -102,7 +98,14 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 				id: "api-key",
 				name: "API key",
 				desc: apiKeyDescription(this.app),
-				apply: (setting) => this.applyApiKey(setting),
+				apply: (setting) => {
+					this.applyApiKey(setting);
+					setting.addButton((button) =>
+						button.setButtonText("Test connection").onClick(() => {
+							void this.plugin.testConnection();
+						}),
+					);
+				},
 			},
 			{
 				id: "folder",
@@ -121,16 +124,48 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 				},
 			},
 			{
-				id: "filename-pattern",
-				name: "Filename pattern",
-				desc: FILENAME_DESC,
+				id: "note-path-template",
+				name: "Note path template",
+				desc: "Path inside the notes folder for new notes. Tokens: {{year}}, {{month}}, {{day}}, {{date}}, {{title}}, and {{id}}. Slashes add folders, for example {{year}}/{{month}}/{{date}} {{title}}.",
 				apply: (setting) => {
 					setting.addText((text) =>
 						text
-							.setPlaceholder(FILENAME_PLACEHOLDER)
-							.setValue(this.plugin.settings.filenamePattern)
+							.setPlaceholder("{{year}}/{{month}}/{{date}} {{title}}")
+							.setValue(this.plugin.settings.notePathTemplate)
 							.onChange(async (value) => {
-								this.plugin.settings.filenamePattern = value;
+								this.plugin.settings.notePathTemplate = value;
+								await this.plugin.saveSettings();
+							}),
+					);
+				},
+			},
+			{
+				id: "include-tags",
+				name: "Include tags",
+				desc: "Comma-separated Pocket tags. When this is set, only recordings with one of these tags sync. Leave it empty to sync every tag.",
+				apply: (setting) => {
+					setting.addText((text) =>
+						text
+							.setPlaceholder("Meeting, product")
+							.setValue(this.plugin.settings.includeTags)
+							.onChange(async (value) => {
+								this.plugin.settings.includeTags = value;
+								await this.plugin.saveSettings();
+							}),
+					);
+				},
+			},
+			{
+				id: "exclude-tags",
+				name: "Exclude tags",
+				desc: "Comma-separated Pocket tags to skip. A recording with one of these tags does not sync, even if it also matches include tags.",
+				apply: (setting) => {
+					setting.addText((text) =>
+						text
+							.setPlaceholder("private")
+							.setValue(this.plugin.settings.excludeTags)
+							.onChange(async (value) => {
+								this.plugin.settings.excludeTags = value;
 								await this.plugin.saveSettings();
 							}),
 					);
@@ -208,6 +243,154 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 								this.plugin.settings.lookbackDays = parsed;
 								await this.plugin.saveSettings();
 							}),
+					);
+				},
+			},
+			{
+				id: "daily-notes",
+				name: "Daily Notes",
+				desc: "Optional links from a daily note back to the recordings from that day.",
+				apply: (setting) => {
+					setting.setHeading();
+				},
+			},
+			{
+				id: "link-daily-notes",
+				name: "Link recordings in Daily Notes",
+				desc: "After a sync, add a link under the heading in that recording's daily note. A link that is already there is left as it is.",
+				apply: (setting) => {
+					setting.addToggle((toggle) =>
+						toggle.setValue(this.plugin.settings.linkDailyNotes).onChange(async (value) => {
+							this.plugin.settings.linkDailyNotes = value;
+							await this.plugin.saveSettings();
+						}),
+					);
+				},
+			},
+			{
+				id: "daily-notes-heading",
+				name: "Daily Notes heading",
+				desc: "Heading that receives the links. The default is ## Conversations.",
+				apply: (setting) => {
+					setting.addText((text) =>
+						text
+							.setPlaceholder("e.g. ## Conversations")
+							.setValue(this.plugin.settings.dailyNotesHeading)
+							.onChange(async (value) => {
+								this.plugin.settings.dailyNotesHeading = value;
+								await this.plugin.saveSettings();
+							}),
+					);
+				},
+			},
+			{
+				id: "daily-notes-folder",
+				name: "Daily Notes folder",
+				desc: "Optional folder for daily notes. Leave it blank to use the core Daily Notes folder and format. If those are unavailable, notes go in the vault root as YYYY-MM-DD.",
+				apply: (setting) => {
+					setting.addText((text) =>
+						text
+							.setPlaceholder("Daily Notes")
+							.setValue(this.plugin.settings.dailyNotesFolder)
+							.onChange(async (value) => {
+								this.plugin.settings.dailyNotesFolder = value.trim();
+								await this.plugin.saveSettings();
+							}),
+					);
+				},
+			},
+			{
+				id: "action-items",
+				name: "Action items",
+				desc: "One note that lists open tasks from synced recordings.",
+				apply: (setting) => {
+					setting.setHeading();
+				},
+			},
+			{
+				id: "action-items-rollup",
+				name: "Maintain action items rollup note",
+				desc: "Rewrite the rollup on each sync. Open tasks are grouped by recording, newest first, with a link back to the note.",
+				apply: (setting) => {
+					setting.addToggle((toggle) =>
+						toggle.setValue(this.plugin.settings.enableActionItemsRollup).onChange(async (value) => {
+							this.plugin.settings.enableActionItemsRollup = value;
+							await this.plugin.saveSettings();
+						}),
+					);
+				},
+			},
+			{
+				id: "action-items-rollup-path",
+				name: "Action items rollup path",
+				desc: "Vault path of the rollup note. It is replaced when the rollup is rebuilt.",
+				apply: (setting) => {
+					setting.addText((text) =>
+						text
+							.setPlaceholder("e.g. HeyPocket/HeyPocket Action Items.md")
+							.setValue(this.plugin.settings.actionItemsRollupPath)
+							.onChange(async (value) => {
+								this.plugin.settings.actionItemsRollupPath = value;
+								await this.plugin.saveSettings();
+							}),
+					);
+				},
+			},
+			{
+				id: "tasks-due-date",
+				name: "Use Obsidian Tasks due-date format",
+				desc: "Write a due date as a calendar emoji and YYYY-MM-DD, which Obsidian Tasks can read. Otherwise the due date stays in parentheses.",
+				apply: (setting) => {
+					setting.addToggle((toggle) =>
+						toggle.setValue(this.plugin.settings.useTasksDueDateFormat).onChange(async (value) => {
+							this.plugin.settings.useTasksDueDateFormat = value;
+							await this.plugin.saveSettings();
+						}),
+					);
+				},
+			},
+			{
+				id: "speakers",
+				name: "Speakers",
+				desc: "Map a Pocket speaker to a note that already exists in the vault.",
+				apply: (setting) => {
+					setting.setHeading();
+				},
+			},
+			{
+				id: "speaker-aliases",
+				name: "Speaker aliases",
+				desc: "One mapping per line: Pocket name, an equals sign, then the vault note. The transcript links to that note. A mind map link uses it too, instead of a new note under HeyPocket/Mind Map/People.",
+				apply: (setting) => {
+					setting.addTextArea((text) => {
+						text.setPlaceholder("e.g. Mike G = People/Mike Gotfryd")
+							.setValue(this.plugin.settings.speakerAliases)
+							.onChange(async (value) => {
+								this.plugin.settings.speakerAliases = value;
+								await this.plugin.saveSettings();
+							});
+						text.inputEl.rows = 5;
+					});
+				},
+			},
+			{
+				id: "bases",
+				name: "Bases",
+				desc: "A table of synced recordings.",
+				apply: (setting) => {
+					setting.setHeading();
+				},
+			},
+			{
+				id: "enable-bases-view",
+				name: "Generate Obsidian Bases view",
+				desc: "Write HeyPocket Recordings.base in the notes folder. It lists notes whose source is heypocket. Turn this off to leave an existing base file alone.",
+				apply: (setting) => {
+					setting.addToggle((toggle) =>
+						toggle.setValue(this.plugin.settings.enableBasesView).onChange(async (value) => {
+							this.plugin.settings.enableBasesView = value;
+							await this.plugin.saveSettings();
+						}),
 					);
 				},
 			},

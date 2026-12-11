@@ -123,34 +123,49 @@ Write anything you want here. The plugin will not change it.
 - These properties are rewritten: `title`, `date`, `duration`, `tags`, `heypocket_id`, `heypocket_updated`, and `source`. Other properties are left as they are.
 - Transcript and action items are omitted when those settings are off.
 - Current recordings use Pocket's `actions` list (`label`, assignee, due date, and completion). Older recordings use `actionItems` with `title` and optional subtasks. A completed item is `- [x]`. Incomplete is `- [ ]`. Completion is `isCompleted`, `is_completed`, or a status of `DONE` or `COMPLETED`.
-- An assignee or due date is appended when Pocket sends one, for example `(Dana, due 2026-03-01)`.
+- An assignee or due date is appended when Pocket sends one, for example `(Dana, due 2026-03-01)`. With **Use Obsidian Tasks due-date format** on, that due date is written as `📅 2026-03-01` instead.
 - A transcript speaker name from Pocket is kept. A raw label such as `SPEAKER_00` or `SPEAKER_01` is written as `Speaker 1` or `Speaker 2`.
+- A speaker alias such as `Mike G = People/Mike Gotfryd` links that speaker to the note you already have. The transcript uses a wikilink. Without an alias, the name stays plain text. A mind map link for an unmapped speaker points at `HeyPocket/Mind Map/People/` instead of copying a mapped person into a second note.
 
-File names drop characters that are illegal on Windows. If the target name is already used by a different note, the recording id is appended. An existing note is not renamed.
+File names drop characters that are illegal on Windows. New notes use the note path template inside the folder you chose. If the target name is already used by a different note, the recording id is appended. An existing note is not renamed.
 
 ## Settings
 
-<img src="docs/images/settings.png" alt="Static render of the HeyPocket Sync settings rows: API key, folder, filename pattern, sync on startup, auto-sync interval, include transcript, include action items, how far back, Sync now, and Resync all.">
+<img src="docs/images/settings.png" alt="Static render of the original HeyPocket Sync settings rows: API key, folder, filename pattern, sync on startup, auto-sync interval, include transcript, include action items, how far back, Sync now, and Resync all.">
 
-The image shows the sync settings rows. HeyPocket Mind Map is a separate section below them, listed in the table. The API key control in the image is the password field used when Obsidian secret storage is unavailable. On Obsidian 1.11.4 and later that row is Obsidian's secret picker, and the description says the key is not written to `data.json`. The purple button is how Obsidian draws a call-to-action button. This is not a screenshot of the Obsidian app.
+The image is an earlier static render of the main settings rows. HeyPocket Mind Map and the 1.2.0 rows are in the table below. The API key control in the image is the password field used when Obsidian secret storage is unavailable. On Obsidian 1.11.4 and later that row is Obsidian's secret picker, and the description says the key is not written to `data.json`. The purple button is how Obsidian draws a call-to-action button. This is not a screenshot of the Obsidian app.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | API key | empty | Bearer token for the Pocket public API. |
 | Folder | `HeyPocket` | Folder for new notes. Existing notes are not moved. |
-| Filename pattern | `YYYY-MM-DD Title` | Tokens: `YYYY`, `MM`, `DD`, `HH`, `mm`, `Title`. `HH` and `mm` are UTC. |
+| Note path template | `{{date}} {{title}}` | Tokens: `{{year}}`, `{{month}}`, `{{day}}`, `{{date}}`, `{{title}}`, `{{id}}`. Slashes add folders. A saved `YYYY-MM-DD Title` pattern is copied here on upgrade. |
+| Include tags | empty | Comma-separated. When set, only recordings with one of these tags sync. |
+| Exclude tags | empty | Comma-separated. A matching tag skips the recording, even if it is also included. |
 | Sync on startup | on | Sync once after the workspace is ready. |
 | Auto-sync interval (minutes) | `30` | `0` turns the timer off. |
 | Include transcript | off | Adds a Transcript section. Run **Resync all** after changing this. |
 | Include action items | on | Adds checklist tasks. Run **Resync all** after changing this. |
 | How far back (days) | `30` | Passed as `start_date` on every sync. `0` fetches all history. |
+| Link recordings in Daily Notes | off | Adds `- [[note\|title]]` under the heading in that day's daily note. Existing links stay put. |
+| Daily Notes heading | `## Conversations` | Heading that receives those links. |
+| Daily Notes folder | empty | Overrides the core Daily Notes folder. Blank uses that plugin's folder and format, or the vault root and `YYYY-MM-DD`. |
+| Maintain action items rollup note | off | Rewrites the rollup with open tasks, grouped by recording, newest first. |
+| Action items rollup path | `HeyPocket/HeyPocket Action Items.md` | Replaced on each rebuild. |
+| Use Obsidian Tasks due-date format | off | Due dates use `📅 YYYY-MM-DD`. |
+| Speaker aliases | empty | One `Pocket name = vault note` mapping per line. Mapped people link to that note instead of a new people hub. |
+| Generate Obsidian Bases view | off | Writes `HeyPocket Recordings.base` in the notes folder. Turning it off leaves an existing file alone. |
 | Enable HeyPocket Mind Map | off | Local links for people, tags, and topics, plus an optional canvas. Existing notes stay unchanged until you turn it on. |
 | Mind map folder | `HeyPocket/Mind Map` | Folder for hub notes and the canvas file. |
 | Add Graph View links to notes | on | Adds a Connections section when the mind map is on. Run **Resync all** after changing this. |
 | Generate Obsidian Canvas | on | Writes the canvas after each sync when the mind map is on. The file is replaced on the next sync or rebuild. |
 | Canvas max recordings | `40` | How many of the most recent recordings to place on the canvas. |
 
-Commands: **Sync now**, **Resync all**, and **Rebuild HeyPocket Mind Map**. A microphone ribbon icon runs Sync now.
+**Test connection** sits on the API key row. It calls the list endpoint with `limit=1` and reports the connection, `pagination.total`, and `x-ratelimit-remaining` / `x-ratelimit-limit` when Pocket sends them.
+
+Commands: **Sync now**, **Resync all**, **Rebuild HeyPocket Bases view**, **Rebuild HeyPocket action items**, and **Rebuild HeyPocket Mind Map**. A microphone ribbon icon runs Sync now. The status bar shows `HeyPocket: syncing...`, `HeyPocket: synced 8:30 AM`, or `HeyPocket: sync failed`. Click it to sync. Obsidian hides that item on mobile.
+
+The Bases file has two tables, All Recordings and Recordings with Tags, sorted by date descending. Columns are the file name, date, duration, tags, and `heypocket_updated`. The filter is `source == "heypocket"`.
 
 The list API filters by recording date, not by "changed since last sync". Notes already in the vault are left alone when their recording falls outside the window.
 
@@ -160,7 +175,7 @@ HeyPocket Mind Map is off by default. Turn it on in settings when you want it. I
 
 Three kinds of links are taken from each recording:
 
-- **People.** Named speakers from the transcript `speakerName` field and from the recording's speaker list. Generic labels such as `SPEAKER_00`, `Speaker 1`, and `Me` are skipped. The same name with different capitalization is one person.
+- **People.** Named speakers from the transcript `speakerName` field and from the recording's speaker list. Generic labels such as `SPEAKER_00`, `Speaker 1`, and `Me` are skipped. The same name with different capitalization is one person. A speaker alias links that person to a note you already have, and the plugin does not create a second hub for them.
 - **Tags.** The recording's Pocket tags.
 - **Topics.** Headings at `##` and `###` in the summary. Boilerplate headings such as Summary, Action items, Overview, Key takeaways, Transcript, and Next steps are skipped. A phrase that shows up more than once in the title and the summary is added as well.
 
@@ -248,7 +263,7 @@ npm run build
 
 `npm run dev` rebuilds `main.js` while you edit. Stop it with Ctrl+C.
 
-`npm run build` typechecks, then writes `main.js`. That file is gitignored. Pushing a tag that exactly matches the `version` in `manifest.json` (for example `1.0.0`, with no `v` prefix) publishes a GitHub release and attaches `main.js`, `manifest.json`, and `styles.css` when those files exist.
+`npm run build` typechecks, then writes `main.js`. That file is gitignored. Pushing a tag that exactly matches the `version` in `manifest.json` (for example `1.2.0`, with no `v` prefix) publishes a GitHub release and attaches `main.js`, `manifest.json`, and `styles.css` when those files exist. The release notes are the matching section of `CHANGELOG.md`. If that section is missing, the workflow falls back to generated notes.
 
 `src/core` does not import Obsidian. `src/main.ts`, `src/settings.ts`, and `src/vault-sync.ts` are the Obsidian adapter.
 

@@ -1,4 +1,4 @@
-import { allocatePath, renderFilename } from "./filename";
+import { allocatePath, allocateRenderedPath, renderFilename, renderNotePathTemplate } from "./filename";
 import { recordingTimestamp, recordingTitle } from "./note";
 import type { Recording } from "./types";
 
@@ -13,6 +13,11 @@ export interface SyncPlanInput {
 	existing: ExistingNote[];
 	folder: string;
 	filenamePattern: string;
+	/**
+	 * When set, new notes use this template instead of `filenamePattern`.
+	 * Tokens: `{{year}}`, `{{month}}`, `{{day}}`, `{{date}}`, `{{title}}`, `{{id}}`.
+	 */
+	notePathTemplate?: string;
 	force: boolean;
 	isPathTaken?: (path: string) => boolean;
 }
@@ -143,11 +148,26 @@ export function planSync(input: SyncPlanInput): SyncPlan {
 			updates.push({ kind: "update", id, path: note.path, recording });
 			continue;
 		}
-		const filename = renderFilename(input.filenamePattern, {
-			title: recordingTitle(recording),
-			iso: recordingTimestamp(recording),
-		});
-		const path = allocatePath(input.folder, filename, id, isTaken);
+		const path =
+			input.notePathTemplate !== undefined
+				? allocateRenderedPath(
+						renderNotePathTemplate(input.folder, input.notePathTemplate, {
+							title: recordingTitle(recording),
+							iso: recordingTimestamp(recording),
+							id,
+						}),
+						id,
+						isTaken,
+					)
+				: allocatePath(
+						input.folder,
+						renderFilename(input.filenamePattern, {
+							title: recordingTitle(recording),
+							iso: recordingTimestamp(recording),
+						}),
+						id,
+						isTaken,
+					);
 		taken.add(path);
 		creates.push({ kind: "create", id, path, recording });
 	}

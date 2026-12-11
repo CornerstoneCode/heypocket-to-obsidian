@@ -2,11 +2,12 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { App, PluginManifest, SettingDefinitionItem } from "obsidian";
 
-const { notices, intervals, commands, createdSettings } = vi.hoisted(() => ({
+const { notices, intervals, commands, createdSettings, statusText } = vi.hoisted(() => ({
 	notices: [] as string[],
 	intervals: [] as { fn: () => void; ms: number }[],
 	commands: [] as { id: string; name: string }[],
 	createdSettings: [] as { name: string; desc: string; heading: boolean }[],
+	statusText: [] as string[],
 }));
 
 vi.mock("obsidian", () => {
@@ -74,6 +75,10 @@ vi.mock("obsidian", () => {
 			return new Control();
 		}
 
+		addTextArea(): Control {
+			return new Control();
+		}
+
 		addComponent(): Control {
 			return new Control();
 		}
@@ -109,6 +114,24 @@ vi.mock("obsidian", () => {
 		addRibbonIcon(): HTMLElement {
 			return {} as HTMLElement;
 		}
+
+		addStatusBarItem(): HTMLElement {
+			const el = {
+				addClass() {
+					return el;
+				},
+				setAttr() {
+					return el;
+				},
+				setText(value: string) {
+					statusText.push(value);
+				},
+				addEventListener() {},
+			};
+			return el as unknown as HTMLElement;
+		}
+
+		registerDomEvent(): void {}
 
 		registerInterval(id: number): number {
 			return id;
@@ -199,6 +222,7 @@ function description(items: SettingDefinitionItem[], id: string): string {
 beforeEach(() => {
 	notices.length = 0;
 	intervals.length = 0;
+	statusText.length = 0;
 	commands.length = 0;
 	createdSettings.length = 0;
 	vi.stubGlobal("window", {
@@ -395,6 +419,71 @@ describe("settings copy", () => {
 		);
 	});
 
+	it("keeps the 1.2.0 options off until the user turns them on", async () => {
+		expect(DEFAULT_SETTINGS.linkDailyNotes).toBe(false);
+		expect(DEFAULT_SETTINGS.enableBasesView).toBe(false);
+		expect(DEFAULT_SETTINGS.enableActionItemsRollup).toBe(false);
+		expect(DEFAULT_SETTINGS.useTasksDueDateFormat).toBe(false);
+		expect(DEFAULT_SETTINGS.notePathTemplate).toBe("{{date}} {{title}}");
+		expect(DEFAULT_SETTINGS.dailyNotesHeading).toBe("## Conversations");
+		expect(DEFAULT_SETTINGS.actionItemsRollupPath).toBe("HeyPocket/HeyPocket Action Items.md");
+		expect(DEFAULT_SETTINGS.includeTags).toBe("");
+		expect(DEFAULT_SETTINGS.excludeTags).toBe("");
+		expect(DEFAULT_SETTINGS.speakerAliases).toBe("");
+
+		const { plugin } = createPlugin({ folder: "Archive" });
+		await plugin.loadSettings();
+		expect(plugin.settings.linkDailyNotes).toBe(false);
+		expect(plugin.settings.enableBasesView).toBe(false);
+		expect(plugin.settings.enableActionItemsRollup).toBe(false);
+		expect(plugin.settings.useTasksDueDateFormat).toBe(false);
+		expect(plugin.settings.notePathTemplate).toBe("{{date}} {{title}}");
+		expect(plugin.settings.dailyNotesHeading).toBe("## Conversations");
+		expect(plugin.settings.folder).toBe("Archive");
+	});
+
+	it("migrates a saved filename pattern when the note path template is missing", async () => {
+		const { plugin } = createPlugin({ filenamePattern: "YYYY/MM/Title" });
+		await plugin.loadSettings();
+		expect(plugin.settings.notePathTemplate).toBe("{{year}}/{{month}}/{{title}}");
+		expect(plugin.settings.filenamePattern).toBe("YYYY/MM/Title");
+	});
+
+	it("keeps a saved note path template and saved opt-ins", async () => {
+		const { plugin } = createPlugin({
+			filenamePattern: "YYYY-MM-DD Title",
+			notePathTemplate: "{{id}}",
+			linkDailyNotes: true,
+			enableBasesView: true,
+			enableActionItemsRollup: false,
+			useTasksDueDateFormat: true,
+			includeTags: "meeting",
+			excludeTags: "private",
+			speakerAliases: "Mike G = People/Mike Gotfryd",
+			dailyNotesHeading: "### Talks",
+			dailyNotesFolder: "Journal",
+			actionItemsRollupPath: "Tasks/Open.md",
+		});
+		await plugin.loadSettings();
+		expect(plugin.settings.notePathTemplate).toBe("{{id}}");
+		expect(plugin.settings.linkDailyNotes).toBe(true);
+		expect(plugin.settings.enableBasesView).toBe(true);
+		expect(plugin.settings.enableActionItemsRollup).toBe(false);
+		expect(plugin.settings.useTasksDueDateFormat).toBe(true);
+		expect(plugin.settings.includeTags).toBe("meeting");
+		expect(plugin.settings.excludeTags).toBe("private");
+		expect(plugin.settings.speakerAliases).toBe("Mike G = People/Mike Gotfryd");
+		expect(plugin.settings.dailyNotesHeading).toBe("### Talks");
+		expect(plugin.settings.dailyNotesFolder).toBe("Journal");
+		expect(plugin.settings.actionItemsRollupPath).toBe("Tasks/Open.md");
+	});
+
+	it("shows HeyPocket in the status bar before the first sync", async () => {
+		const { plugin } = createPlugin({ syncOnStartup: false, autoSyncIntervalMinutes: 0 });
+		await plugin.onload();
+		expect(statusText.at(-1)).toBe("HeyPocket");
+	});
+
 	it("registers Rebuild HeyPocket Mind Map", async () => {
 		const { plugin } = createPlugin({ syncOnStartup: false, autoSyncIntervalMinutes: 0 });
 		await plugin.onload();
@@ -409,7 +498,7 @@ describe("settings copy", () => {
 		const { plugin } = createPlugin(null);
 		const tab = new HeyPocketSettingTab(plugin.app, plugin);
 		tab.display();
-		const heading = createdSettings.find((setting) => setting.heading);
+		const heading = createdSettings.find((setting) => setting.heading && setting.name === "HeyPocket Mind Map");
 		expect(heading?.name).toBe("HeyPocket Mind Map");
 
 		const items = tab.getSettingDefinitions();

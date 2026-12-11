@@ -1,0 +1,40 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { extractChangelogSection } from "../src/core";
+
+const changelog = readFileSync("CHANGELOG.md", "utf8");
+
+describe("changelog extraction", () => {
+	it("returns the 1.2.0 notes and stops before 1.1.0", () => {
+		const notes = extractChangelogSection(changelog, "1.2.0");
+		expect(notes).toBeTruthy();
+		expect(notes).toContain("Test connection");
+		expect(notes).not.toContain("## 1.1.0");
+		expect(notes?.startsWith("##")).toBe(false);
+	});
+
+	it("returns the 1.0.0 and 1.1.0 sections", () => {
+		expect(extractChangelogSection(changelog, "1.0.0")).toContain("First release");
+		expect(extractChangelogSection(changelog, "1.1.0")).toContain("HeyPocket Mind Map");
+	});
+
+	it("accepts a bracketed heading and ignores an unknown version", () => {
+		const sample = "## [1.2.0] - 2026-12-11\n\nNotes here.\n\n## 1.1.0\n\nOlder.\n";
+		expect(extractChangelogSection(sample, "1.2.0")).toBe("Notes here.");
+		expect(extractChangelogSection(sample, "9.9.9")).toBeNull();
+		expect(extractChangelogSection(sample, "1.2")).toBeNull();
+	});
+
+	it("points the release workflow at this changelog and at Node 24 actions", () => {
+		const release = readFileSync(".github/workflows/release.yml", "utf8");
+		const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+		for (const workflow of [release, ci]) {
+			expect(workflow).toContain("actions/checkout@v5");
+			expect(workflow).toContain("actions/setup-node@v5");
+			expect(workflow).toContain("FORCE_JAVASCRIPT_ACTIONS_TO_NODE24");
+		}
+		expect(release).toContain("extractChangelogSection");
+		expect(release).toContain("--generate-notes");
+		expect(release).toContain("--notes-file");
+	});
+});

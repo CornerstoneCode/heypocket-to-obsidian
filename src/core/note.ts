@@ -8,12 +8,24 @@ import {
 } from "./types";
 import { parseUtcParts } from "./filename";
 import { extractMindMapLinks, renderConnectionsSection, type MindMapNoteOptions } from "./mind-map";
+import {
+	resolveTranscriptSpeaker,
+	speakerWikilink,
+	type SpeakerAlias,
+} from "./speakers";
 
 export interface NoteRenderOptions {
 	includeTranscript: boolean;
 	includeActionItems: boolean;
+	/** Write due dates as `📅 YYYY-MM-DD` for the Obsidian Tasks plugin. */
+	tasksDueDate?: boolean;
+	speakerAliases?: readonly SpeakerAlias[];
 	/** Present only when HeyPocket Mind Map graph links are on. */
 	mindMap?: MindMapNoteOptions;
+}
+
+export interface ActionItemFormatOptions {
+	tasksDueDate?: boolean;
 }
 
 export function recordingTimestamp(recording: Recording): string | undefined {
@@ -69,16 +81,17 @@ export function renderManagedBlock(recording: Recording, options: NoteRenderOpti
 		if (items.length === 0) {
 			lines.push("No action items.");
 		} else {
-			for (const item of items) lines.push(formatActionItem(item));
+			for (const item of items) lines.push(formatActionItem(item, { tasksDueDate: options.tasksDueDate }));
 		}
 	}
 	if (options.includeTranscript) {
-		lines.push("", "## Transcript", "", extractTranscript(recording));
+		lines.push("", "## Transcript", "", extractTranscript(recording, options.speakerAliases ?? []));
 	}
 	if (options.mindMap?.graphLinks) {
 		const connections = renderConnectionsSection(
 			extractMindMapLinks(recording, summary, recordingTitle(recording)),
 			options.mindMap.folder,
+			options.speakerAliases ?? [],
 		);
 		if (connections) lines.push("", connections);
 	}
@@ -115,8 +128,6 @@ export function extractSummaryMarkdown(recording: Recording): string {
 }
 
 const CHECKBOX_STATUSES = new Set(["TODO", "COMPLETED", "DONE"]);
-const RAW_SPEAKER = /^SPEAKER_(\d+)$/i;
-
 export function extractActionItems(recording: Recording): ActionItem[] {
 	const container = selectSummarization(recording)?.v2?.actionItems;
 	if (!container) return [];
@@ -125,19 +136,20 @@ export function extractActionItems(recording: Recording): ActionItem[] {
 	return collectActionItems(container.actionItems);
 }
 
-export function formatActionItem(item: ActionItem): string {
+export function formatActionItem(item: ActionItem, options: ActionItemFormatOptions = {}): string {
 	const title = actionItemText(item);
 	const checked = isActionItemCompleted(item) ? "x" : " ";
 	const extras: string[] = [];
 	const assignee = cleanInline(item.assignee);
 	if (assignee) extras.push(assignee);
 	const due = formatDueDate(item.dueDate);
-	if (due) extras.push(`due ${due}`);
+	if (due && !options.tasksDueDate) extras.push(`due ${due}`);
 	const status = typeof item.status === "string" ? item.status.trim() : "";
 	const normalized = status.toUpperCase();
 	if (status && !CHECKBOX_STATUSES.has(normalized)) extras.push(normalized);
 	const suffix = extras.length > 0 ? ` (${extras.join(", ")})` : "";
-	return `- [${checked}] ${title}${suffix}`;
+	const tasksDue = due && options.tasksDueDate ? ` 📅 ${due}` : "";
+	return `- [${checked}] ${title}${suffix}${tasksDue}`;
 }
 
 export function isActionItemCompleted(item: ActionItem): boolean {
@@ -146,16 +158,19 @@ export function isActionItemCompleted(item: ActionItem): boolean {
 	return status === "COMPLETED" || status === "DONE";
 }
 
-export function extractTranscript(recording: Recording): string {
+export function extractTranscript(recording: Recording, aliases: readonly SpeakerAlias[] = []): string {
 	const segments = recording.transcript?.segments ?? [];
 	const lines: string[] = [];
 	for (const segment of segments) {
 		const text = (segment.text ?? segment.originalText ?? "").trim();
 		if (!text) continue;
-		const named = segment.speakerName?.trim();
-		const raw = named || segment.speaker?.trim() || "";
-		const speaker = raw ? formatSpeakerLabel(raw) : "";
-		lines.push(speaker ? `**${speaker}:** ${text}` : text);
+		const resolved = resolveTranscriptSpeaker(segment, aliases);
+		if (!resolved) {
+			lines.push(text);
+			continue;
+		}
+		const label = resolved.aliased ? speakerWikilink(resolved) : resolved.displayName;
+		lines.push(`**${label}:** ${text}`);
 	}
 	if (lines.length > 0) return neutralizeMarkers(lines.join("\n\n"));
 	const error = recording.transcript_error?.trim();
@@ -269,15 +284,6 @@ function formatDueDate(value: string | null | undefined): string | undefined {
 	if (!trimmed) return undefined;
 	const datePrefix = /^(\d{4}-\d{2}-\d{2})(?:[T\s].*)?$/.exec(trimmed);
 	return datePrefix?.[1] ?? cleanInline(trimmed);
-}
-
-function formatSpeakerLabel(label: string): string {
-	const match = RAW_SPEAKER.exec(label);
-	const digits = match?.[1];
-	if (digits === undefined) return label;
-	const index = Number(digits);
-	if (!Number.isSafeInteger(index) || index < 0) return label;
-	return `Speaker ${index + 1}`;
 }
 
 function firstNonEmpty(...values: (string | undefined)[]): string | undefined {

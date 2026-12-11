@@ -1,4 +1,5 @@
 import { sanitizeFilename, sanitizePathSegment } from "./filename";
+import { resolveSpeaker, type SpeakerAlias } from "./speakers";
 import { MANAGED_BLOCK_END, MANAGED_BLOCK_START, type Recording } from "./types";
 
 /**
@@ -91,6 +92,7 @@ export interface MindMapCanvasOptions {
 	folder: string;
 	maxRecordings: number;
 	hubFiles: boolean;
+	speakerAliases?: readonly SpeakerAlias[];
 }
 
 export interface CanvasFileNode {
@@ -178,11 +180,15 @@ export function extractTopics(title: string, summaryMarkdown: string): string[] 
 	return [...headings, ...recurring].slice(0, MAX_HEADING_TOPICS + MAX_RECURRING_TOPICS);
 }
 
-export function renderConnectionsSection(links: MindMapLinks, folder: string): string {
+export function renderConnectionsSection(
+	links: MindMapLinks,
+	folder: string,
+	aliases: readonly SpeakerAlias[] = [],
+): string {
 	const lines = [
-		linkLine("People", links.people, folder, "person"),
-		linkLine("Tags", links.tags, folder, "tag"),
-		linkLine("Topics", links.topics, folder, "topic"),
+		linkLine("People", links.people, folder, "person", aliases),
+		linkLine("Tags", links.tags, folder, "tag", aliases),
+		linkLine("Topics", links.topics, folder, "topic", aliases),
 	].filter((line) => line.length > 0);
 	if (lines.length === 0) return "";
 	return ["## Connections", "", ...lines].join("\n");
@@ -265,11 +271,13 @@ export function planMindMapFiles(input: {
 	canvas: boolean;
 	maxRecordings: number;
 	existingPaths: readonly string[];
+	speakerAliases?: readonly SpeakerAlias[];
 }): MindMapFilePlan {
+	const aliases = input.speakerAliases ?? [];
 	const existing = new Set(input.existingPaths.map(pathKey));
 	const hubs: { path: string; body: string }[] = [];
 	if (input.graphLinks) {
-		for (const hub of collectHubs(input.entries)) {
+		for (const hub of collectHubs(input.entries, aliases)) {
 			const path = hubNotePath(input.folder, hub.kind, hub.name);
 			if (!path) continue;
 			const key = pathKey(path);
@@ -286,6 +294,7 @@ export function planMindMapFiles(input: {
 		folder: input.folder,
 		maxRecordings: input.maxRecordings,
 		hubFiles: input.graphLinks,
+		speakerAliases: aliases,
 	});
 	return {
 		hubs,
@@ -374,9 +383,19 @@ export function hubStem(name: string): string {
 	return safe;
 }
 
-function linkLine(label: string, names: string[], folder: string, kind: MindMapHubKind): string {
+function linkLine(
+	label: string,
+	names: string[],
+	folder: string,
+	kind: MindMapHubKind,
+	aliases: readonly SpeakerAlias[],
+): string {
 	if (names.length === 0) return "";
 	const links = names.map((name) => {
+		if (kind === "person") {
+			const resolved = resolveSpeaker(name, aliases);
+			if (resolved.aliased) return `[[${resolved.linkPath}|${resolved.displayName}]]`;
+		}
 		const path = hubNotePath(folder, kind, name).replace(/\.md$/i, "");
 		return `[[${path}|${name}]]`;
 	});
@@ -719,10 +738,14 @@ function parseScalar(input: string): string {
 	return trimmed;
 }
 
-function collectHubs(entries: MindMapEntry[]): { kind: MindMapHubKind; name: string }[] {
+function collectHubs(
+	entries: MindMapEntry[],
+	aliases: readonly SpeakerAlias[],
+): { kind: MindMapHubKind; name: string }[] {
 	const seen = new Set<string>();
 	const hubs: { kind: MindMapHubKind; name: string }[] = [];
 	const add = (kind: MindMapHubKind, name: string) => {
+		if (kind === "person" && resolveSpeaker(name, aliases).aliased) return;
 		const stem = hubStem(name);
 		if (!stem) return;
 		const key = `${kind}:${stem.toLowerCase()}`;
@@ -839,7 +862,8 @@ function hubNodes(
 		const id = uniqueId(prefix, name, used);
 		ids.set(name.toLowerCase(), id);
 		if (options.hubFiles) {
-			const file = hubNotePath(options.folder, kind, name);
+			const resolved = kind === "person" ? resolveSpeaker(name, options.speakerAliases ?? []) : null;
+			const file = resolved?.aliased ? `${resolved.linkPath}.md` : hubNotePath(options.folder, kind, name);
 			nodes.push({
 				id,
 				type: "file",
@@ -851,10 +875,11 @@ function hubNodes(
 				color,
 			});
 		} else {
+			const resolved = kind === "person" ? resolveSpeaker(name, options.speakerAliases ?? []) : null;
 			nodes.push({
 				id,
 				type: "text",
-				text: name,
+				text: resolved?.aliased ? resolved.displayName : name,
 				x: box.x,
 				y: box.y,
 				width: box.width,

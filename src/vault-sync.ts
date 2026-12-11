@@ -3,14 +3,18 @@ import {
 	DEFAULT_MIND_MAP_FOLDER,
 	PocketApiError,
 	PocketClient,
+	connectionFailureMessage,
+	connectionSuccessMessage,
 	extractMindMapLinks,
 	extractSummaryMarkdown,
 	lookbackStartDate,
 	mergeMindMapEntries,
 	mergeNote,
 	mindMapEntryFromNote,
+	parseSpeakerAliases,
 	planMindMapFiles,
 	planSync,
+	recordingMatchesTagFilter,
 	recordingTimestamp,
 	recordingTitle,
 	renderNewNote,
@@ -21,19 +25,38 @@ import {
 	type MindMapEntry,
 	type Recording,
 } from "./core";
+import { linkRecordingsIntoDailyNotes, writeActionItemsRollup, writeBasesView, type DailyLinkInput } from "./vault-features";
 
 export interface VaultSyncSettings {
 	apiKey: string;
 	folder: string;
 	filenamePattern: string;
+	notePathTemplate: string;
 	includeTranscript: boolean;
 	includeActionItems: boolean;
 	lookbackDays: number;
+	includeTags: string;
+	excludeTags: string;
+	linkDailyNotes: boolean;
+	dailyNotesHeading: string;
+	dailyNotesFolder: string;
+	enableBasesView: boolean;
+	enableActionItemsRollup: boolean;
+	actionItemsRollupPath: string;
+	useTasksDueDateFormat: boolean;
+	speakerAliases: string;
 	enableMindMap: boolean;
 	mindMapFolder: string;
 	mindMapGraphLinks: boolean;
 	mindMapCanvas: boolean;
 	mindMapMaxRecordings: number;
+}
+
+export interface VaultSyncResult {
+	ok: boolean;
+	created: number;
+	updated: number;
+	errors: string[];
 }
 
 export interface MindMapApplyResult {
@@ -55,7 +78,20 @@ const DEFAULT_PATTERN = "YYYY-MM-DD Title";
  * Obsidian adapter. HTTP goes through requestUrl so the plugin works on mobile.
  * Core planning and markdown rendering stay free of Obsidian imports.
  */
-export async function runVaultSync(app: App, settings: VaultSyncSettings, options: VaultSyncOptions): Promise<void> {
+export async function probePocketConnection(apiKey: string): Promise<string> {
+	const client = new PocketClient({
+		apiKey,
+		request: (request) => obsidianRequest(request),
+		maxAttempts: 1,
+	});
+	try {
+		return connectionSuccessMessage(await client.probeConnection());
+	} catch (error) {
+		return connectionFailureMessage(error);
+	}
+}
+
+export async function runVaultSync(app: App, settings: VaultSyncSettings, options: VaultSyncOptions): Promise<VaultSyncResult> {
 	const apiKey = settings.apiKey.trim();
 	const folder = settings.folder.trim() || DEFAULT_FOLDER;
 	const filenamePattern = settings.filenamePattern.trim() || DEFAULT_PATTERN;
@@ -71,12 +107,16 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 			limit: 100,
 		});
 	} catch (error) {
-		new Notice(`HeyPocket sync failed: ${redact(errorMessage(error), apiKey)}`);
-		return;
+		const message = redact(errorMessage(error), apiKey);
+		new Notice(`HeyPocket sync failed: ${message}`);
+		return { ok: false, created: 0, updated: 0, errors: [message] };
 	}
 
+	const visible = listed.filter((recording) =>
+		recordingMatchesTagFilter(recording, settings.includeTags, settings.excludeTags),
+	);
 	const existing = indexExisting(app);
-	const selection = selectForFetch(listed, existing, options.force);
+	const selection = selectForFetch(visible, existing, options.force);
 	const detailed: Recording[] = [];
 	const errors: string[] = [];
 
@@ -97,19 +137,24 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 		existing,
 		folder,
 		filenamePattern,
+		notePathTemplate: settings.notePathTemplate,
 		force: options.force,
 		isPathTaken: (path) => app.vault.getAbstractFileByPath(normalizePath(path)) !== null,
 	});
 
 	let created = 0;
 	let updated = 0;
+	const aliases = parseSpeakerAliases(settings.speakerAliases);
 	const mindMapFolder = normalizePath(settings.mindMapFolder.trim() || DEFAULT_MIND_MAP_FOLDER) || DEFAULT_MIND_MAP_FOLDER;
 	const graphLinks = settings.enableMindMap && settings.mindMapGraphLinks;
 	const renderOptions = {
 		includeTranscript: settings.includeTranscript,
 		includeActionItems: settings.includeActionItems,
+		tasksDueDate: settings.useTasksDueDateFormat,
+		speakerAliases: aliases,
 		...(graphLinks ? { mindMap: { folder: mindMapFolder, graphLinks: true } } : {}),
 	};
+	const linked: DailyLinkInput[] = [];
 	const freshEntries: MindMapEntry[] = [];
 
 	for (const action of plan.creates) {
@@ -118,6 +163,7 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 			await ensureFolder(app, parentFolder(path));
 			await app.vault.create(path, renderNewNote(action.recording, renderOptions));
 			created += 1;
+			linked.push({ path, recording: action.recording });
 			if (settings.enableMindMap) freshEntries.push(entryFromRecording(action.recording, path));
 		} catch (error) {
 			errors.push(`${action.id}: ${redact(errorMessage(error), apiKey)}`);
@@ -133,11 +179,32 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 		try {
 			await app.vault.process(file, (data) => mergeNote(data, action.recording, renderOptions));
 			updated += 1;
+			linked.push({ path: action.path, recording: action.recording });
 			if (settings.enableMindMap) freshEntries.push(entryFromRecording(action.recording, file.path));
 		} catch (error) {
 			errors.push(`${action.id}: ${redact(errorMessage(error), apiKey)}`);
 		}
 	}
+
+	for (const skip of [...selection.unchanged, ...plan.skips]) {
+		const recording = visible.find((item) => item.id === skip.id) ?? detailed.find((item) => item.id === skip.id);
+		if (!recording) continue;
+		linked.push({ path: skip.path, recording });
+	}
+
+	errors.push(
+		...(await linkRecordingsIntoDailyNotes(
+			app,
+			{
+				enabled: settings.linkDailyNotes,
+				heading: settings.dailyNotesHeading,
+				folderOverride: settings.dailyNotesFolder,
+			},
+			linked,
+		)),
+	);
+	errors.push(...(await writeBasesView(app, folder, settings.enableBasesView)));
+	errors.push(...(await writeActionItemsRollup(app, settings.actionItemsRollupPath, settings.enableActionItemsRollup)));
 
 	if (settings.enableMindMap) {
 		const mindMap = await applyMindMap(app, { ...settings, mindMapFolder }, freshEntries);
@@ -156,6 +223,7 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 		},
 		options.reason,
 	);
+	return { ok: errors.length === 0, created, updated, errors };
 }
 
 /**
@@ -167,7 +235,7 @@ export async function applyMindMap(
 	app: App,
 	settings: Pick<
 		VaultSyncSettings,
-		"enableMindMap" | "mindMapFolder" | "mindMapGraphLinks" | "mindMapCanvas" | "mindMapMaxRecordings"
+		"enableMindMap" | "mindMapFolder" | "mindMapGraphLinks" | "mindMapCanvas" | "mindMapMaxRecordings" | "speakerAliases"
 	>,
 	fresh: MindMapEntry[],
 ): Promise<MindMapApplyResult> {
@@ -190,6 +258,7 @@ export async function applyMindMap(
 		canvas: settings.mindMapCanvas,
 		maxRecordings: settings.mindMapMaxRecordings,
 		existingPaths: app.vault.getFiles().map((file) => file.path),
+		speakerAliases: parseSpeakerAliases(settings.speakerAliases),
 	});
 
 	let hubsCreated = 0;

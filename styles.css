@@ -2,3 +2,7 @@
 HeyPocket Sync uses ordinary Markdown notes.
 This file is part of the plugin bundle so theme snippets can override it later.
 */
+
+.heypocket-status {
+	cursor: pointer;
+}

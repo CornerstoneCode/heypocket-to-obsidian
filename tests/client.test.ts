@@ -263,3 +263,43 @@ describe("429 reset header", () => {
 		expect(calls).toHaveLength(2);
 	});
 });
+
+describe("connection probe", () => {
+	it("requests one recording and reports the total and rate limit headers", async () => {
+		const { request, calls } = scripted([
+			jsonResponse(
+				200,
+				{
+					success: true,
+					data: [{ id: "rec_1", title: "One" }],
+					pagination: { page: 1, limit: 1, total: 42, has_more: true },
+				},
+				{ "X-RateLimit-Remaining": "98", "X-RateLimit-Limit": "100" },
+			),
+		]);
+		const client = new PocketClient({ apiKey: "pk_test", request, sleep: () => Promise.resolve() });
+		await expect(client.probeConnection()).resolves.toEqual({ total: 42, remaining: "98", limit: "100" });
+		expect(calls).toHaveLength(1);
+		const url = new URL(calls[0]?.url ?? "");
+		expect(url.pathname).toBe("/api/v1/public/recordings");
+		expect(url.searchParams.get("limit")).toBe("1");
+		expect(url.searchParams.get("page")).toBe("1");
+	});
+
+	it("does not retry a network error or a rejected key", async () => {
+		const network = scripted([new Error("offline"), jsonResponse(200, { success: true, data: [] })]);
+		const client = new PocketClient({
+			apiKey: "pk_test",
+			request: network.request,
+			sleep: () => Promise.resolve(),
+			maxAttempts: 5,
+		});
+		await expect(client.probeConnection()).rejects.toMatchObject({ message: "Network error: offline" });
+		expect(network.calls).toHaveLength(1);
+
+		const rejected = scripted([jsonResponse(401, { success: false, error: "bad key" })]);
+		const rejectedClient = new PocketClient({ apiKey: "pk_bad", request: rejected.request });
+		await expect(rejectedClient.probeConnection()).rejects.toMatchObject({ status: 401 });
+		expect(rejected.calls).toHaveLength(1);
+	});
+});
