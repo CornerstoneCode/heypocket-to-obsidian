@@ -50,6 +50,8 @@ export class PocketApiError extends Error {
 
 const DEFAULT_MAX_ATTEMPTS = 5;
 const MAX_PAGES = 1000;
+const MAX_HEADER_DELAY_MS = 60_000;
+const MAX_BACKOFF_DELAY_MS = 30_000;
 
 /**
  * Pocket public API client.
@@ -58,11 +60,10 @@ const MAX_PAGES = 1000;
  * - GET /public/recordings
  * - GET /public/recordings/{id}
  *
- * 429 handling: the list endpoint documents a 429 response, and the MCP docs
- * say a per-key limit returns X-RateLimit-* headers. Those header names are
- * not listed individually, so backoff uses the standard Retry-After header
- * when it is present, then an exponential delay. The same backoff is applied
- * to detail requests if they return 429.
+ * 429 handling: Retry-After is used when it parses as a delay. Otherwise
+ * x-ratelimit-reset (Unix seconds) is used, capped at 60 seconds so a far
+ * reset cannot stall the sync. If neither header is usable, the delay is
+ * exponential. The same backoff applies to list and detail requests.
  */
 export class PocketClient {
 	private readonly apiKey: string;
@@ -163,16 +164,35 @@ export class PocketClient {
 export function retryDelayMs(headers: Record<string, string>, attempt: number, now: number): number {
 	const retryAfter = headerValue(headers, "retry-after");
 	if (retryAfter !== undefined) {
-		const seconds = Number(retryAfter);
-		if (Number.isFinite(seconds) && seconds >= 0) {
-			return Math.min(seconds * 1000, 60_000);
-		}
-		const parsed = Date.parse(retryAfter);
-		if (!Number.isNaN(parsed)) {
-			return Math.min(Math.max(parsed - now, 0), 60_000);
-		}
+		const fromRetryAfter = delayFromRetryAfter(retryAfter, now);
+		if (fromRetryAfter !== undefined) return fromRetryAfter;
 	}
-	return Math.min(1000 * 2 ** attempt, 30_000);
+	const reset = headerValue(headers, "x-ratelimit-reset");
+	if (reset !== undefined) {
+		const fromReset = delayFromRateLimitReset(reset, now);
+		if (fromReset !== undefined) return fromReset;
+	}
+	return Math.min(1000 * 2 ** attempt, MAX_BACKOFF_DELAY_MS);
+}
+
+function delayFromRetryAfter(retryAfter: string, now: number): number | undefined {
+	const seconds = Number(retryAfter);
+	if (Number.isFinite(seconds) && seconds >= 0) {
+		return Math.min(seconds * 1000, MAX_HEADER_DELAY_MS);
+	}
+	const parsed = Date.parse(retryAfter);
+	if (!Number.isNaN(parsed)) {
+		return Math.min(Math.max(parsed - now, 0), MAX_HEADER_DELAY_MS);
+	}
+	return undefined;
+}
+
+function delayFromRateLimitReset(value: string, now: number): number | undefined {
+	const trimmed = value.trim();
+	if (!/^\d+(\.\d+)?$/.test(trimmed)) return undefined;
+	const seconds = Number(trimmed);
+	if (!Number.isFinite(seconds)) return undefined;
+	return Math.min(Math.max(seconds * 1000 - now, 0), MAX_HEADER_DELAY_MS);
 }
 
 export function headerValue(headers: Record<string, string>, name: string): string | undefined {

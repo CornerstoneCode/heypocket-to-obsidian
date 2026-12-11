@@ -120,6 +120,9 @@ Write anything you want here. The plugin will not change it.
 - `tags` always includes `heypocket`, plus the recording's tag names. Tags already on the note are kept.
 - These properties are rewritten: `title`, `date`, `duration`, `tags`, `heypocket_id`, `heypocket_updated`, and `source`. Other properties are left as they are.
 - Transcript and action items are omitted when those settings are off.
+- Current recordings use Pocket's `actions` list (`label`, assignee, due date, and completion). Older recordings use `actionItems` with `title` and optional subtasks. A completed item is `- [x]`. Incomplete is `- [ ]`. Completion is `isCompleted`, `is_completed`, or a status of `DONE` or `COMPLETED`.
+- An assignee or due date is appended when Pocket sends one, for example `(Dana, due 2026-03-01)`.
+- A transcript speaker name from Pocket is kept. A raw label such as `SPEAKER_00` or `SPEAKER_01` is written as `Speaker 1` or `Speaker 2`.
 
 File names drop characters that are illegal on Windows. If the target name is already used by a different note, the recording id is appended. An existing note is not renamed.
 
@@ -184,6 +187,8 @@ Requests go only to `https://public.heypocketai.com`:
 
 The header is `Authorization: Bearer` and your key. No other host. No telemetry.
 
+A 429 waits for `Retry-After` when Pocket sends one. Otherwise it waits until `x-ratelimit-reset` (Unix seconds), and never longer than 60 seconds. If neither header is usable, it backs off and retries.
+
 ## Development
 
 Node.js 22 and npm. Run each command on its own. Windows PowerShell 5.1 does not support `&&`.
@@ -198,7 +203,7 @@ npm run build
 
 `npm run dev` rebuilds `main.js` while you edit. Stop it with Ctrl+C.
 
-`npm run build` typechecks, then writes `main.js`. That file is gitignored. A tag triggers the release workflow, which attaches `main.js`, `manifest.json`, and `styles.css`.
+`npm run build` typechecks, then writes `main.js`. That file is gitignored. Pushing a tag that exactly matches the `version` in `manifest.json` (for example `1.0.0`, with no `v` prefix) publishes a GitHub release and attaches `main.js`, `manifest.json`, and `styles.css` when those files exist.
 
 `src/core` does not import Obsidian. `src/main.ts`, `src/settings.ts`, and `src/vault-sync.ts` are the Obsidian adapter.
 

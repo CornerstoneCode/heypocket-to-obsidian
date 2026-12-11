@@ -4,7 +4,7 @@
 
 ## What it is
 
-HeyPocket Sync is an open source Obsidian plugin (id `heypocket-sync`). It writes one Markdown note per HeyPocket recording. The note contains the summary, action items as checklist tasks, and an optional transcript. Text outside the managed block is not changed.
+HeyPocket Sync is an open source Obsidian plugin (id `heypocket-sync`). It writes one Markdown note per HeyPocket recording. The note contains the summary, action items as checklist tasks, and an optional transcript. Text outside the managed block is not changed. Completed action items are checked. An assignee or due date is appended when Pocket sends one. Nested subtasks from older recordings are included. Unnamed speakers labeled SPEAKER_00 are written as Speaker 1, Speaker 2, and so on. A speaker name from Pocket is kept.
 
 Notes are found by the `heypocket_id` property anywhere in the vault. A renamed or moved note still updates. If `heypocket_updated` is unchanged, Sync now skips the note. Resync all rewrites the managed block anyway. Two notes with the same id are reported and not merged.
 
@@ -14,7 +14,7 @@ The plugin runs entirely inside the user's Obsidian app. It has no servers and n
 
 ## Install
 
-Obsidian 1.5.0 or later, desktop or mobile. Until a community directory listing exists, install from a GitHub release (`main.js`, `manifest.json`, `styles.css`) into `<vault>/.obsidian/plugins/heypocket-sync/`, or with BRAT using https://github.com/CornerstoneCode/heypocket-to-obsidian after a release tag exists.
+Obsidian 1.5.0 or later, desktop or mobile. Until a community directory listing exists, install from a GitHub release (`main.js`, `manifest.json`, `styles.css`) into `<vault>/.obsidian/plugins/heypocket-sync/`, or with BRAT using https://github.com/CornerstoneCode/heypocket-to-obsidian after a release tag exists. The release tag matches the manifest version exactly, with no v prefix. A 429 waits for Retry-After, otherwise for x-ratelimit-reset and never longer than 60 seconds.
 
 Create a Pocket API key in the Pocket app under Settings, Developer, API keys. Save it in the plugin settings. Run Sync now. The default folder is HeyPocket. The default filename pattern is `YYYY-MM-DD Title`. Include action items is on by default. Include transcript is off by default. How far back defaults to 30 UTC days. 0 fetches all history. Sync on startup is on by default and runs after the workspace is ready. Auto-sync defaults to 30 minutes. 0 turns that timer off.
 

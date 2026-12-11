@@ -7,11 +7,12 @@
  * and https://docs.heypocketai.com/docs/api/recordings/get-recording-details).
  *
  * The public recording schema shows `summarizations` as null and does not
- * expand the object. The nested summary and action item fields below are the
- * shape documented on webhook payloads
- * (https://docs.heypocketai.com/docs/api/webhooks). Camel case on those nested
- * fields comes from that example. Snake case aliases are accepted because the
- * rest of the public recording object uses snake case.
+ * expand the object. Nested summary fields follow the webhook payload
+ * (https://docs.heypocketai.com/docs/api/webhooks). Current recordings put
+ * action items in `v2.actionItems.actions[]` (`label`, assignee, due date,
+ * completion). Older recordings use `v2.actionItems.actionItems[]` (`title`,
+ * description, subtasks). Snake case aliases are accepted because the rest of
+ * the public recording object uses snake case.
  */
 
 export interface RecordedBy {
@@ -54,16 +55,29 @@ export interface Translation {
 	updated_at?: string;
 }
 
-/** Action item fields from the documented webhook payload. */
+/**
+ * One action item from either Pocket shape.
+ * Current items use `label`. Older items use `title` and may nest `subtasks`.
+ */
 export interface ActionItem {
 	id?: string;
 	parentTaskId?: string;
 	title?: string;
-	dueDate?: string;
-	status?: string;
+	label?: string;
+	description?: string;
+	context?: string;
+	assignee?: string | null;
+	dueDate?: string | null;
+	priority?: string | null;
+	status?: string | null;
+	type?: string | null;
 	globalActionItemId?: string;
 	isCompleted?: boolean;
 	is_completed?: boolean;
+	subtasks?: Array<ActionItem | null> | null;
+	payload?: {
+		reminder?: unknown;
+	};
 }
 
 export interface SummarizationPackage {
@@ -84,7 +98,10 @@ export interface SummarizationPackage {
 		};
 		actionItems?: {
 			version?: string;
-			actionItems?: ActionItem[];
+			/** Older recordings. */
+			actionItems?: Array<ActionItem | null> | null;
+			/** Current recordings. */
+			actions?: Array<ActionItem | null> | null;
 		};
 	};
 }

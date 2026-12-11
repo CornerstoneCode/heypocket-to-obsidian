@@ -24,12 +24,26 @@ jobs:
           npm ci
           npm run build
 
-      - name: Create draft release
+      - name: Publish release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tag="${GITHUB_REF#refs/tags/}"
+          version="$(node -p "require('./manifest.json').version")"
+          if [ "$tag" != "$version" ]; then
+            echo "Tag $tag does not match manifest.json version $version. Use the version exactly, with no v prefix."
+            exit 1
+          fi
+          assets=()
+          for file in main.js manifest.json styles.css; do
+            if [ -f "$file" ]; then
+              assets+=("$file")
+            fi
+          done
+          if [ "${#assets[@]}" -eq 0 ]; then
+            echo "No release assets were produced."
+            exit 1
+          fi
           gh release create "$tag" \
-            --title="$tag" \
-            --draft \
-            main.js manifest.json styles.css
+            --title "$tag" \
+            "${assets[@]}"

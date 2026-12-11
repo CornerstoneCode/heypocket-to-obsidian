@@ -105,6 +105,9 @@ Write anything you want here. The plugin will not change it.
 <li><code>tags</code> always includes <code>heypocket</code>, plus the recording's tag names. Tags already on the note are kept.</li>
 <li>These properties are rewritten: <code>title</code>, <code>date</code>, <code>duration</code>, <code>tags</code>, <code>heypocket_id</code>, <code>heypocket_updated</code>, and <code>source</code>. Other properties are left as they are.</li>
 <li>Transcript and action items are omitted when those settings are off.</li>
+<li>Current recordings use Pocket's <code>actions</code> list (<code>label</code>, assignee, due date, and completion). Older recordings use <code>actionItems</code> with <code>title</code> and optional subtasks. A completed item is <code>- [x]</code>. Incomplete is <code>- [ ]</code>. Completion is <code>isCompleted</code>, <code>is_completed</code>, or a status of <code>DONE</code> or <code>COMPLETED</code>.</li>
+<li>An assignee or due date is appended when Pocket sends one, for example <code>(Dana, due 2026-03-01)</code>.</li>
+<li>A transcript speaker name from Pocket is kept. A raw label such as <code>SPEAKER_00</code> or <code>SPEAKER_01</code> is written as Speaker 1 or Speaker 2.</li>
 </ul>
 <p>File names drop characters that are illegal on Windows. If the target name is already used by a different note, the recording id is appended. An existing note is not renamed.</p>
 <h2>Settings</h2>
@@ -208,6 +211,7 @@ Write anything you want here. The plugin will not change it.
 <li><code>GET /api/v1/public/recordings/{id}</code></li>
 </ul>
 <p>The header is <code>Authorization: Bearer</code> and your key. No other host. No telemetry.</p>
+<p>A 429 waits for <code>Retry-After</code> when Pocket sends one. Otherwise it waits until <code>x-ratelimit-reset</code> (Unix seconds), and never longer than 60 seconds. If neither header is usable, it backs off and retries.</p>
 <h2>Development</h2>
 <p>Node.js 22 and npm. Run each command on its own. Windows PowerShell 5.1 does not support <code>&amp;&amp;</code>.</p>
 <pre><code class="language-powershell">npm install
@@ -217,7 +221,7 @@ npm test
 npm run build
 </code></pre>
 <p><code>npm run dev</code> rebuilds <code>main.js</code> while you edit. Stop it with Ctrl+C.</p>
-<p><code>npm run build</code> typechecks, then writes <code>main.js</code>. That file is gitignored. A tag triggers the release workflow, which attaches <code>main.js</code>, <code>manifest.json</code>, and <code>styles.css</code>.</p>
+<p><code>npm run build</code> typechecks, then writes <code>main.js</code>. That file is gitignored. Pushing a tag that exactly matches the <code>version</code> in <code>manifest.json</code> (for example <code>1.0.0</code>, with no <code>v</code> prefix) publishes a GitHub release and attaches <code>main.js</code>, <code>manifest.json</code>, and <code>styles.css</code> when those files exist.</p>
 <p><code>src/core</code> does not import Obsidian. <code>src/main.ts</code>, <code>src/settings.ts</code>, and <code>src/vault-sync.ts</code> are the Obsidian adapter.</p>
 <p>The docs site is <a href="https://cornerstonecode.github.io/heypocket-to-obsidian/">cornerstonecode.github.io/heypocket-to-obsidian</a>. Source is <code>docs/index.html</code>.</p>
 <h2>Contributing</h2>

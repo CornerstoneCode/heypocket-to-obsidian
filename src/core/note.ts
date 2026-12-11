@@ -103,27 +103,36 @@ export function extractSummaryMarkdown(recording: Recording): string {
 	return "No summary is available yet.";
 }
 
+const CHECKBOX_STATUSES = new Set(["TODO", "COMPLETED", "DONE"]);
+const RAW_SPEAKER = /^SPEAKER_(\d+)$/i;
+
 export function extractActionItems(recording: Recording): ActionItem[] {
-	const items = selectSummarization(recording)?.v2?.actionItems?.actionItems;
-	if (!Array.isArray(items)) return [];
-	return items.filter((item) => !!item && typeof item.title === "string" && item.title.trim().length > 0);
+	const container = selectSummarization(recording)?.v2?.actionItems;
+	if (!container) return [];
+	const live = collectActionItems(container.actions);
+	if (live.length > 0) return live;
+	return collectActionItems(container.actionItems);
 }
 
 export function formatActionItem(item: ActionItem): string {
-	const title = (item.title ?? "").replace(/[\r\n]+/g, " ").trim();
+	const title = actionItemText(item);
 	const checked = isActionItemCompleted(item) ? "x" : " ";
 	const extras: string[] = [];
-	if (item.dueDate?.trim()) extras.push(`due ${item.dueDate.trim()}`);
-	const status = item.status?.trim() ?? "";
+	const assignee = cleanInline(item.assignee);
+	if (assignee) extras.push(assignee);
+	const due = formatDueDate(item.dueDate);
+	if (due) extras.push(`due ${due}`);
+	const status = typeof item.status === "string" ? item.status.trim() : "";
 	const normalized = status.toUpperCase();
-	if (status && normalized !== "TODO" && normalized !== "COMPLETED") extras.push(normalized);
+	if (status && !CHECKBOX_STATUSES.has(normalized)) extras.push(normalized);
 	const suffix = extras.length > 0 ? ` (${extras.join(", ")})` : "";
 	return `- [${checked}] ${title}${suffix}`;
 }
 
 export function isActionItemCompleted(item: ActionItem): boolean {
 	if (item.isCompleted === true || item.is_completed === true) return true;
-	return (item.status ?? "").trim().toUpperCase() === "COMPLETED";
+	const status = (typeof item.status === "string" ? item.status : "").trim().toUpperCase();
+	return status === "COMPLETED" || status === "DONE";
 }
 
 export function extractTranscript(recording: Recording): string {
@@ -132,7 +141,9 @@ export function extractTranscript(recording: Recording): string {
 	for (const segment of segments) {
 		const text = (segment.text ?? segment.originalText ?? "").trim();
 		if (!text) continue;
-		const speaker = (segment.speakerName ?? segment.speaker ?? "").trim();
+		const named = segment.speakerName?.trim();
+		const raw = named || segment.speaker?.trim() || "";
+		const speaker = raw ? formatSpeakerLabel(raw) : "";
 		lines.push(speaker ? `**${speaker}:** ${text}` : text);
 	}
 	if (lines.length > 0) return neutralizeMarkers(lines.join("\n\n"));
@@ -205,6 +216,57 @@ function packageStatus(item: SummarizationPackage): string {
 
 function packageTime(item: SummarizationPackage): string {
 	return item.updatedAt ?? item.updated_at ?? item.createdAt ?? item.created_at ?? "";
+}
+
+function collectActionItems(items: Array<ActionItem | null> | null | undefined): ActionItem[] {
+	if (!Array.isArray(items)) return [];
+	const result: ActionItem[] = [];
+	const seen = new Set<string>();
+	const push = (item: ActionItem | null | undefined) => {
+		if (!item || typeof item !== "object") return;
+		if (!actionItemText(item)) return;
+		const id = typeof item.id === "string" ? item.id.trim() : "";
+		if (id) {
+			if (seen.has(id)) return;
+			seen.add(id);
+		}
+		result.push(item);
+	};
+	for (const item of items) {
+		if (!item || typeof item !== "object") continue;
+		push(item);
+		if (!Array.isArray(item.subtasks)) continue;
+		for (const subtask of item.subtasks) push(subtask);
+	}
+	return result;
+}
+
+function actionItemText(item: ActionItem): string {
+	const label = typeof item.label === "string" ? item.label.trim() : "";
+	const title = typeof item.title === "string" ? item.title.trim() : "";
+	return cleanInline(label || title);
+}
+
+function cleanInline(value: string | null | undefined): string {
+	if (typeof value !== "string") return "";
+	return value.replace(/[\r\n]+/g, " ").trim();
+}
+
+function formatDueDate(value: string | null | undefined): string | undefined {
+	if (typeof value !== "string") return undefined;
+	const trimmed = value.trim();
+	if (!trimmed) return undefined;
+	const datePrefix = /^(\d{4}-\d{2}-\d{2})(?:[T\s].*)?$/.exec(trimmed);
+	return datePrefix?.[1] ?? cleanInline(trimmed);
+}
+
+function formatSpeakerLabel(label: string): string {
+	const match = RAW_SPEAKER.exec(label);
+	const digits = match?.[1];
+	if (digits === undefined) return label;
+	const index = Number(digits);
+	if (!Number.isSafeInteger(index) || index < 0) return label;
+	return `Speaker ${index + 1}`;
 }
 
 function firstNonEmpty(...values: (string | undefined)[]): string | undefined {

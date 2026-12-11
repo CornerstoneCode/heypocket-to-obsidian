@@ -227,6 +227,33 @@ describe("startup and interval sync", () => {
 		await plugin.sync({ force: false, reason: "manual" });
 		expect(notices).toEqual(["Add a HeyPocket API key in plugin settings."]);
 	});
+
+	it("does not start a startup sync after the plugin unloads", async () => {
+		const { plugin, layoutCallbacks } = createPlugin(null);
+		const sync = vi.spyOn(plugin, "sync").mockResolvedValue(undefined);
+		await plugin.onload();
+		plugin.onunload();
+		layoutCallbacks[0]?.();
+		expect(sync).not.toHaveBeenCalled();
+	});
+
+	it("clears the auto-sync interval when the plugin unloads", async () => {
+		const cleared: number[] = [];
+		vi.stubGlobal("window", {
+			setInterval: (fn: () => void, ms: number) => {
+				intervals.push({ fn, ms });
+				return intervals.length;
+			},
+			clearInterval: (id: number) => {
+				cleared.push(id);
+			},
+		});
+		const { plugin } = createPlugin({ syncOnStartup: false });
+		await plugin.onload();
+		expect(intervals).toHaveLength(1);
+		plugin.onunload();
+		expect(cleared).toEqual([1]);
+	});
 });
 
 describe("settings copy", () => {
