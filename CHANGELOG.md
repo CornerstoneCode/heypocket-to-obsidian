@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.2
+
+- HeyPocket Recordings.base sets column names with `note.date`, `note.duration`, `note.tags`, and `note.heypocket_updated`, so Obsidian Bases shows Date, Duration, Tags, and Updated.
+- Topic names keep acronyms, including API, Q1 through Q4, B2B, CI/CD, UI/UX, and plurals such as APIs, KPIs, OKRs, PRs, and SDKs.
+- Fallback topics skip generic single words such as First, Rate, Launch, and Update, and skip a word that is already part of a multi-word topic. A recording that already has two multi-word topics is not padded with weak single words.
+- The mind map canvas places People, Recordings, and Topics in separate columns, with Tags in a lane under the recordings. People and topics sit near the recordings they share. Each column has a group frame, and cards keep 60px of vertical space so file titles do not collide.
+- Person hub notes list related topics, and topic hub notes list related people, with wikilinks and recording counts. A generated hub note is refreshed when those links change. A hub note you have edited is left alone. Hub notes still stay out of the recordings base.
+
 ## 1.2.1
 
 - Mind map hub notes no longer set `source` to heypocket. HeyPocket Recordings.base also requires a non-empty `heypocket_id`, so hub notes stay out of the recordings table.

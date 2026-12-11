@@ -12,6 +12,7 @@ import {
 	mergeNote,
 	mindMapEntryFromNote,
 	parseSpeakerAliases,
+	isManagedHubBody,
 	planMindMapFiles,
 	planSync,
 	recordingMatchesTagFilter,
@@ -273,6 +274,18 @@ export async function applyMindMap(
 			await ensureFolder(app, parentFolder(path));
 			await app.vault.create(path, hub.body);
 			hubsCreated += 1;
+		} catch (error) {
+			errors.push(`Mind map: ${errorMessage(error)}`);
+		}
+	}
+	for (const hub of plan.hubRefreshes) {
+		const path = normalizePath(hub.path);
+		const existing = path ? app.vault.getAbstractFileByPath(path) : null;
+		if (!(existing instanceof TFile)) continue;
+		try {
+			const current = await app.vault.read(existing);
+			if (current === hub.body || !isManagedHubBody(current)) continue;
+			await app.vault.modify(existing, hub.body);
 		} catch (error) {
 			errors.push(`Mind map: ${errorMessage(error)}`);
 		}
