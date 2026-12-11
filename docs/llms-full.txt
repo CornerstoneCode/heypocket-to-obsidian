@@ -6,6 +6,8 @@
 
 HeyPocket Sync is an open source Obsidian plugin (id `heypocket-sync`). It writes one Markdown note per HeyPocket recording. The note contains the summary, action items as checklist tasks, and an optional transcript. Text outside the managed block is not changed. Completed action items are checked. An assignee or due date is appended when Pocket sends one. Nested subtasks from older recordings are included. Unnamed speakers labeled SPEAKER_00 are written as Speaker 1, Speaker 2, and so on. A speaker name from Pocket is kept.
 
+HeyPocket Mind Map is off by default. When it is on, the plugin links people, tags, and topics from each recording using Obsidian wikilinks and an optional JSON Canvas file. People are named speakers, skipping generic labels such as SPEAKER_00, Speaker 1, and Me. Topics come from summary headings, skipping boilerplate headings such as Summary and Action items, plus phrases that repeat in the title and summary. Tags are the recording's Pocket tags. Hub notes are created only when missing, under HeyPocket/Mind Map/People, Topics, and Tags. The canvas file is HeyPocket/Mind Map/HeyPocket Mind Map.canvas and keeps the most recent recordings, 40 by default. The map is built on the device. It does not call an AI service and it does not need another API key. Rebuild HeyPocket Mind Map refreshes the canvas and missing hub notes without calling Pocket. Writing the canvas file does not require the core Canvas plugin to be enabled.
+
 Notes are found by the `heypocket_id` property anywhere in the vault. A renamed or moved note still updates. If `heypocket_updated` is unchanged, Sync now skips the note. Resync all rewrites the managed block anyway. Two notes with the same id are reported and not merged.
 
 ## Privacy

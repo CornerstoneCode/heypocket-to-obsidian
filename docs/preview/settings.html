@@ -18,6 +18,8 @@
     .toggle i { width: 16px; height: 16px; border-radius: 50%; background: #fff; position: absolute; top: 2px; left: 2px; }
     .toggle.on i { left: 18px; }
     .caption { color: #5c574e; font-size: 13px; margin: 8px 20px 0; }
+    .heading { border-top: none; padding-bottom: 0; }
+    .heading .name { font-size: 18px; }
   </style>
 </head>
 <body>
@@ -93,6 +95,46 @@
         <div class="desc">Rewrite managed blocks for every recording in the lookback window, even when the timestamp is unchanged.</div>
       </div>
       <button type="button">Resync all</button>
+    </div>
+    <div class="row heading">
+      <div>
+        <div class="name">HeyPocket Mind Map</div>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Enable HeyPocket Mind Map</div>
+        <div class="desc">Link people, tags, and topics from your recordings, and optionally write a canvas. Off until you turn it on, so existing notes stay unchanged.</div>
+      </div>
+      <div class="toggle" role="switch" aria-checked="false" aria-label="Enable HeyPocket Mind Map"><i></i></div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Mind map folder</div>
+        <div class="desc">Folder for people, topic, and tag notes, and for the canvas file.</div>
+      </div>
+      <input type="text" value="HeyPocket/Mind Map" aria-label="Mind map folder">
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Add Graph View links to notes</div>
+        <div class="desc">Add a connections section with wikilinks inside each recording note. Run resync all so existing notes pick it up.</div>
+      </div>
+      <div class="toggle on" role="switch" aria-checked="true" aria-label="Add Graph View links to notes"><i></i></div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Generate Obsidian Canvas</div>
+        <div class="desc">Write the canvas file in the mind map folder after each sync. Sync and rebuild replace that file, so keep a copy if you rearrange it.</div>
+      </div>
+      <div class="toggle on" role="switch" aria-checked="true" aria-label="Generate Obsidian Canvas"><i></i></div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Canvas max recordings</div>
+        <div class="desc">How many of the most recent recordings to place on the canvas. Defaults to 40.</div>
+      </div>
+      <input type="text" value="40" aria-label="Canvas max recordings">
     </div>
   </div>
 </body>

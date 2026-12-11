@@ -1,15 +1,24 @@
 import { Notice, TFile, TFolder, normalizePath, requestUrl, type App } from "obsidian";
 import {
+	DEFAULT_MIND_MAP_FOLDER,
 	PocketApiError,
 	PocketClient,
+	extractMindMapLinks,
+	extractSummaryMarkdown,
 	lookbackStartDate,
+	mergeMindMapEntries,
 	mergeNote,
+	mindMapEntryFromNote,
+	planMindMapFiles,
 	planSync,
+	recordingTimestamp,
+	recordingTitle,
 	renderNewNote,
 	selectForFetch,
 	type ExistingNote,
 	type HttpRequest,
 	type HttpResponse,
+	type MindMapEntry,
 	type Recording,
 } from "./core";
 
@@ -20,6 +29,17 @@ export interface VaultSyncSettings {
 	includeTranscript: boolean;
 	includeActionItems: boolean;
 	lookbackDays: number;
+	enableMindMap: boolean;
+	mindMapFolder: string;
+	mindMapGraphLinks: boolean;
+	mindMapCanvas: boolean;
+	mindMapMaxRecordings: number;
+}
+
+export interface MindMapApplyResult {
+	hubsCreated: number;
+	canvasWritten: boolean;
+	errors: string[];
 }
 
 export interface VaultSyncOptions {
@@ -83,10 +103,14 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 
 	let created = 0;
 	let updated = 0;
+	const mindMapFolder = normalizePath(settings.mindMapFolder.trim() || DEFAULT_MIND_MAP_FOLDER) || DEFAULT_MIND_MAP_FOLDER;
+	const graphLinks = settings.enableMindMap && settings.mindMapGraphLinks;
 	const renderOptions = {
 		includeTranscript: settings.includeTranscript,
 		includeActionItems: settings.includeActionItems,
+		...(graphLinks ? { mindMap: { folder: mindMapFolder, graphLinks: true } } : {}),
 	};
+	const freshEntries: MindMapEntry[] = [];
 
 	for (const action of plan.creates) {
 		try {
@@ -94,6 +118,7 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 			await ensureFolder(app, parentFolder(path));
 			await app.vault.create(path, renderNewNote(action.recording, renderOptions));
 			created += 1;
+			if (settings.enableMindMap) freshEntries.push(entryFromRecording(action.recording, path));
 		} catch (error) {
 			errors.push(`${action.id}: ${redact(errorMessage(error), apiKey)}`);
 		}
@@ -108,9 +133,15 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 		try {
 			await app.vault.process(file, (data) => mergeNote(data, action.recording, renderOptions));
 			updated += 1;
+			if (settings.enableMindMap) freshEntries.push(entryFromRecording(action.recording, file.path));
 		} catch (error) {
 			errors.push(`${action.id}: ${redact(errorMessage(error), apiKey)}`);
 		}
+	}
+
+	if (settings.enableMindMap) {
+		const mindMap = await applyMindMap(app, { ...settings, mindMapFolder }, freshEntries);
+		errors.push(...mindMap.errors.map((message) => redact(message, apiKey)));
 	}
 
 	const duplicates = uniqueDuplicates([...selection.duplicates, ...plan.duplicates]);
@@ -125,6 +156,104 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 		},
 		options.reason,
 	);
+}
+
+/**
+ * Refresh hub notes and the canvas from the vault.
+ * Canvas output is a normal file write. It does not call the core Canvas plugin,
+ * so a vault with that plugin turned off still syncs.
+ */
+export async function applyMindMap(
+	app: App,
+	settings: Pick<
+		VaultSyncSettings,
+		"enableMindMap" | "mindMapFolder" | "mindMapGraphLinks" | "mindMapCanvas" | "mindMapMaxRecordings"
+	>,
+	fresh: MindMapEntry[],
+): Promise<MindMapApplyResult> {
+	const empty = { hubsCreated: 0, canvasWritten: false, errors: [] as string[] };
+	if (!settings.enableMindMap) return empty;
+	if (!settings.mindMapGraphLinks && !settings.mindMapCanvas) return empty;
+
+	const folder = normalizePath(settings.mindMapFolder.trim() || DEFAULT_MIND_MAP_FOLDER) || DEFAULT_MIND_MAP_FOLDER;
+	let scanned: MindMapEntry[] = [];
+	try {
+		scanned = await readMindMapEntries(app);
+	} catch (error) {
+		return { ...empty, errors: [`Mind map: ${errorMessage(error)}`] };
+	}
+	const entries = mergeMindMapEntries(scanned, fresh);
+	const plan = planMindMapFiles({
+		entries,
+		folder,
+		graphLinks: settings.mindMapGraphLinks,
+		canvas: settings.mindMapCanvas,
+		maxRecordings: settings.mindMapMaxRecordings,
+		existingPaths: app.vault.getFiles().map((file) => file.path),
+	});
+
+	let hubsCreated = 0;
+	const errors: string[] = [];
+	for (const hub of plan.hubs) {
+		const path = normalizePath(hub.path);
+		if (!path || app.vault.getAbstractFileByPath(path)) continue;
+		try {
+			await ensureFolder(app, parentFolder(path));
+			await app.vault.create(path, hub.body);
+			hubsCreated += 1;
+		} catch (error) {
+			errors.push(`Mind map: ${errorMessage(error)}`);
+		}
+	}
+
+	let canvasWritten = false;
+	if (plan.canvasPath && plan.canvasBody) {
+		const path = normalizePath(plan.canvasPath);
+		try {
+			const existing = app.vault.getAbstractFileByPath(path);
+			if (existing instanceof TFile) {
+				const current = await app.vault.cachedRead(existing);
+				if (current !== plan.canvasBody) {
+					await app.vault.modify(existing, plan.canvasBody);
+					canvasWritten = true;
+				}
+			} else if (!existing) {
+				await ensureFolder(app, parentFolder(path));
+				await app.vault.create(path, plan.canvasBody);
+				canvasWritten = true;
+			} else {
+				errors.push(`Mind map: cannot write the canvas because ${path} is not a file.`);
+			}
+		} catch (error) {
+			errors.push(`Mind map: ${errorMessage(error)}`);
+		}
+	}
+
+	return { hubsCreated, canvasWritten, errors };
+}
+
+function entryFromRecording(recording: Recording, path: string): MindMapEntry {
+	const title = recordingTitle(recording);
+	return {
+		id: recording.id.trim(),
+		path,
+		title,
+		recordedAt: recordingTimestamp(recording),
+		...extractMindMapLinks(recording, extractSummaryMarkdown(recording), title),
+	};
+}
+
+async function readMindMapEntries(app: App): Promise<MindMapEntry[]> {
+	const entries: MindMapEntry[] = [];
+	for (const file of app.vault.getMarkdownFiles()) {
+		const frontmatter = readFrontmatter(app.metadataCache.getFileCache(file)?.frontmatter);
+		const rawId = frontmatter?.["heypocket_id"];
+		if (typeof rawId !== "string" || rawId.trim() === "") continue;
+		const content = await app.vault.cachedRead(file);
+		const entry = mindMapEntryFromNote(file.path, content);
+		if (entry) entries.push(entry);
+	}
+	return entries;
 }
 
 async function obsidianRequest(request: HttpRequest): Promise<HttpResponse> {

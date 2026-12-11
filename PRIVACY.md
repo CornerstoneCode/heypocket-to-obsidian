@@ -10,6 +10,7 @@ HeyPocket Sync runs inside your Obsidian app. The project has no servers and no 
 - On older Obsidian versions, secret storage is not available. The key is saved in this plugin's `data.json` on the device, in plaintext. The settings screen says so.
 - If a saved key is moved into secret storage, it is removed from `data.json`.
 - Error notices redact the key if it appears in an error string.
+- HeyPocket Mind Map reads people, tags, and topics on the device and writes hub notes and a canvas file in the vault. It does not add a network call or an AI service.
 
 ## The only network calls
 
@@ -28,6 +29,7 @@ HeyPocket, not this project, receives those API requests and returns your record
 - No analytics.
 - No account with the plugin author.
 - No copy of your vault is uploaded to the maintainers.
+- No AI call, and no extra API key, for HeyPocket Mind Map.
 
 ## Where this is implemented
 
@@ -39,3 +41,4 @@ HeyPocket, not this project, receives those API requests and returns your record
 | Notes written only in the vault | `app.vault.create` and `app.vault.process` in `src/vault-sync.ts` |
 | Secret storage, or plaintext fallback | `readSecret`, `writeSecret`, and `apiKeyDescription` in `src/settings.ts`; `saveSettings` and `migrateLegacyApiKey` in `src/main.ts` |
 | Key redacted from notices | `redact` in `src/vault-sync.ts` |
+| Mind map stays on the device | `src/core/mind-map.ts`; `applyMindMap` in `src/vault-sync.ts` |
