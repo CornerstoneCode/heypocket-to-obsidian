@@ -35,7 +35,7 @@
         "url": "https://github.com/CornerstoneCode/heypocket-to-obsidian",
         "image": "https://cornerstonecode.github.io/heypocket-to-obsidian/social-preview.png?v=1.2.1",
         "description": "Free, local Obsidian plugin that copies HeyPocket (Pocket AI) voice recordings into Markdown notes with summaries, action items, and optional transcripts. Mind Map uses native Canvas and Graph View. It can also write an Obsidian Bases table, daily note links, and an action item rollup. Zero dependencies. MIT license.",
-        "softwareVersion": "1.2.1",
+        "softwareVersion": "1.2.2",
         "featureList": [
           "HeyPocket Mind Map on native Obsidian Canvas and Graph View",
           "Local extraction of people, tags, and topics with no third-party plugins",
@@ -336,10 +336,38 @@
     }
     .feature h3 { margin: 0.4rem 0 0.4rem; font-size: 1.08rem; letter-spacing: -0.02em; }
     .feature p { margin: 0; color: var(--muted); font-size: 0.98rem; }
+    .shots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+    .shot {
+      margin: 0;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 0.6rem 0.6rem 1.1rem;
+    }
+    .shot.lead { grid-column: 1 / -1; padding: 0.75rem 0.75rem 1.3rem; }
+    .shot a { display: block; border-radius: 9px; overflow: hidden; }
+    .shot img {
+      display: block; width: 100%; height: auto;
+      border-radius: 9px;
+      border: 1px solid rgba(255,255,255,0.06);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+    .shot figcaption { padding: 0.95rem 0.55rem 0; }
+    .shot .kicker {
+      color: var(--teal-bright);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .shot h3 { margin: 0.4rem 0 0.35rem; font-size: 1.08rem; letter-spacing: -0.02em; }
+    .shot.lead h3 { font-size: 1.3rem; }
+    .shot p { margin: 0; color: var(--muted); font-size: 0.98rem; max-width: 46rem; }
+    .shots-note { margin: 1rem 0 0; color: var(--faint); font-size: 0.9rem; }
     footer { padding: 2rem 0 3rem; color: var(--faint); font-size: 0.92rem; }
     footer a { color: var(--muted); }
     @media (max-width: 860px) {
-      .hero, .steps, .benefits { grid-template-columns: 1fr; }
+      .hero, .steps, .benefits, .shots { grid-template-columns: 1fr; }
       .hero { padding-top: 2rem; gap: 2rem; }
       .stage, .flow { display: block; min-height: 0; }
       .flow { height: auto; margin-bottom: 0.8rem; }
@@ -375,6 +403,7 @@
       </a>
       <nav aria-label="Page">
         <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
         <a href="#how">How it works</a>
         <a href="#privacy">Privacy</a>
         <a href="#questions">Questions</a>
@@ -384,7 +413,7 @@
     <main id="content">
       <section class="hero" aria-labelledby="hero-title">
         <div>
-          <p class="eyebrow">Version 1.2.1 · Free and open source</p>
+          <p class="eyebrow">Version 1.2.2 · Free and open source</p>
           <h1 id="hero-title">Every conversation, already in your notes.</h1>
           <p class="lede">HeyPocket Sync places the summary and the action items from each Pocket recording into your Obsidian vault. You stay in the room. The note is there when you sit down. A mind map, a Bases table, daily note links, and a rollup of open tasks can sit beside it, all on your device.</p>
           <div class="actions">
@@ -428,7 +457,7 @@
 
       <section id="features" aria-labelledby="features-title">
         <h2 class="sec" id="features-title">What lands in your vault</h2>
-        <p class="sec-lede">Version 1.2.1 keeps one Markdown note per recording. A mind map, a Bases table, daily note links, and a page of open tasks can sit beside it. The plugin has no runtime dependencies, and the mind map does not need a third-party plugin.</p>
+        <p class="sec-lede">Each recording stays one Markdown note. A mind map, a Bases table, daily note links, and a page of open tasks can sit beside it. The plugin has no runtime dependencies, and the mind map does not need a third-party plugin.</p>
         <div class="vault">
           <article class="feature">
             <div class="kicker">Canvas and graph</div>
@@ -468,6 +497,54 @@
             <p>Sync runs when Obsidian opens, then every 30 minutes. Set the interval to 0 to turn the timer off. The status bar shows syncing, the local time, or a failure.</p>
           </article>
         </div>
+      </section>
+
+      <section id="screenshots" aria-labelledby="screenshots-title">
+        <h2 class="sec" id="screenshots-title">See who talks about what</h2>
+        <p class="sec-lede">With HeyPocket Mind Map on, every recording links the people in it to the topics they discussed. Over a few weeks of meetings, that becomes a map of who owns which conversation.</p>
+        <div class="shots">
+          <figure class="shot lead">
+            <a href="screenshots/person-hub.png"><img src="screenshots/person-hub.png" width="1440" height="900" loading="lazy" decoding="async" alt="A person hub note for Maya Lin in Obsidian. It lists her topics with recording counts, such as Mobile Redesign in 3 recordings and API Performance in 2, next to a local graph and the recordings that mention her."></a>
+            <figcaption>
+              <div class="kicker">Person hub and local graph</div>
+              <h3>Every topic a person discussed, with a count</h3>
+              <p>Open a person and see the topics from every recording they were part of, ranked by how often they come up. The local graph and linked mentions show the same connections from the other side.</p>
+            </figcaption>
+          </figure>
+          <figure class="shot">
+            <a href="screenshots/mind-map-canvas.png"><img src="screenshots/mind-map-canvas.png" width="1440" height="900" loading="lazy" decoding="async" alt="The HeyPocket Mind Map canvas with three framed columns: People on the left, Recordings in the center, and Topics on the right, joined by edges."></a>
+            <figcaption>
+              <div class="kicker">Canvas</div>
+              <h3>HeyPocket Mind Map</h3>
+              <p>People, recordings, and topics in framed columns. Each recording opens from the canvas as a note.</p>
+            </figcaption>
+          </figure>
+          <figure class="shot">
+            <a href="screenshots/graph-view.png"><img src="screenshots/graph-view.png" width="1440" height="900" loading="lazy" decoding="async" alt="Obsidian Graph View with people in amber, topics in violet, and recordings in blue, showing which people share which topics."></a>
+            <figcaption>
+              <div class="kicker">Graph View</div>
+              <h3>The whole vault at once</h3>
+              <p>People who share a topic sit close together. Colors are Graph View groups for people, topics, and recordings.</p>
+            </figcaption>
+          </figure>
+          <figure class="shot">
+            <a href="screenshots/bases-view.png"><img src="screenshots/bases-view.png" width="1440" height="900" loading="lazy" decoding="async" alt="HeyPocket Recordings.base open in Obsidian Bases, listing seven recordings with Name, Date, Duration, Tags, and Updated columns."></a>
+            <figcaption>
+              <div class="kicker">Obsidian Bases</div>
+              <h3>Every recording in one table</h3>
+              <p>Date, duration, tags, and last update for each recording. Hub notes stay out of the table.</p>
+            </figcaption>
+          </figure>
+          <figure class="shot">
+            <a href="screenshots/synced-note.png"><img src="screenshots/synced-note.png" width="1440" height="900" loading="lazy" decoding="async" alt="A synced recording note in Obsidian with frontmatter properties, a summary organized by topic, and action items with owners and due dates."></a>
+            <figcaption>
+              <div class="kicker">Synced note</div>
+              <h3>One note per recording</h3>
+              <p>Properties, the summary, and action items with owners and due dates. The next sync updates the same note.</p>
+            </figcaption>
+          </figure>
+        </div>
+        <p class="shots-note">Captured in Obsidian 1.15.1 with HeyPocket Sync 1.2.2. The vault is a sample with made-up people and meetings.</p>
       </section>
 
       <section id="how" aria-labelledby="how-title">

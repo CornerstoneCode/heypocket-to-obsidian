@@ -16,6 +16,40 @@ HeyPocket Sync is not affiliated with or endorsed by HeyPocket or Obsidian. HeyP
 [![MIT license](https://img.shields.io/github/license/CornerstoneCode/heypocket-to-obsidian)](LICENSE)
 [![GitHub release](https://img.shields.io/github/v/release/CornerstoneCode/heypocket-to-obsidian?display_name=tag)](https://github.com/CornerstoneCode/heypocket-to-obsidian/releases)
 
+## See it in Obsidian
+
+These screenshots were taken in Obsidian 1.15.1 with HeyPocket Sync 1.2.2. The vault is a sample with made-up people and meetings.
+
+### People and the topics they discuss
+
+<img src="docs/screenshots/person-hub.png" width="1440" alt="A person hub note for Maya Lin in Obsidian. It lists her topics with recording counts, such as Mobile Redesign in 3 recordings and API Performance in 2, next to a local graph and the recordings that mention her.">
+
+Each person hub lists the topics that come up in the recordings they are part of, with a count for each. The local graph shows the same links, so you can see what someone works on across meetings without searching.
+
+### Mind map canvas
+
+<img src="docs/screenshots/mind-map-canvas.png" width="1440" alt="The HeyPocket Mind Map canvas with three framed columns: People on the left, Recordings in the center, and Topics on the right, joined by edges.">
+
+People, recordings, and topics sit in their own columns. Each edge joins a recording to the people and topics in it. Recordings are file nodes, so a note opens from the canvas.
+
+### Graph View
+
+<img src="docs/screenshots/graph-view.png" width="1440" alt="Obsidian Graph View with people in amber, topics in violet, and recordings in blue, showing which people share which topics.">
+
+Graph View shows the whole vault at once. People who share a topic end up close together. The colors are Graph View groups, one each for people, topics, and recordings, set in the graph settings.
+
+### Recordings table
+
+<img src="docs/screenshots/bases-view.png" width="1440" alt="HeyPocket Recordings.base open in Obsidian Bases, listing seven recordings with Name, Date, Duration, Tags, and Updated columns.">
+
+`HeyPocket Recordings.base` lists every synced recording with its date, duration, tags, and last update. Hub notes stay out of the table.
+
+### A synced note
+
+<img src="docs/screenshots/synced-note.png" width="1440" alt="A synced recording note in Obsidian with frontmatter properties, a summary organized by topic, and action items with owners and due dates.">
+
+One note per recording, with properties, the summary, and action items. The next sync updates the same note.
+
 ## Install
 
 Obsidian 1.5.0 or later. Desktop and mobile.
