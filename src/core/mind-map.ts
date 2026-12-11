@@ -19,8 +19,10 @@ export const MIND_MAP_COLORS = {
 	person: "#5E7480",
 } as const;
 
-const MAX_HEADING_TOPICS = 8;
-const MAX_RECURRING_TOPICS = 5;
+/** Headings first, then recurring phrases, never more than this many topics per recording. */
+const MAX_TOPICS_PER_RECORDING = 5;
+const MAX_HEADING_TOPICS = MAX_TOPICS_PER_RECORDING;
+const MAX_RECURRING_TOPICS = MAX_TOPICS_PER_RECORDING;
 const HUB_WIDTH = 240;
 const HUB_HEIGHT = 96;
 const RECORDING_WIDTH = 360;
@@ -176,8 +178,19 @@ export function extractMindMapLinks(recording: Recording, summaryMarkdown: strin
 
 export function extractTopics(title: string, summaryMarkdown: string): string[] {
 	const headings = headingTopics(summaryMarkdown);
+	if (headings.length >= MAX_TOPICS_PER_RECORDING) return headings.slice(0, MAX_TOPICS_PER_RECORDING);
 	const recurring = recurringTopics(title, summaryMarkdown, headings);
-	return [...headings, ...recurring].slice(0, MAX_HEADING_TOPICS + MAX_RECURRING_TOPICS);
+	return [...headings, ...recurring].slice(0, MAX_TOPICS_PER_RECORDING);
+}
+
+/**
+ * One casing for a topic, so "Open questions" and "Open Questions" share a hub file and a wikilink.
+ * Each word is Title Case. The result is safe to use as a filename stem.
+ */
+export function canonicalTopicName(name: string): string {
+	const cleaned = name.normalize("NFKC").replace(/[#^[\]|]/g, " ").replace(/\s+/g, " ").trim();
+	if (!cleaned) return "";
+	return hubStem(titleCaseWords(cleaned));
 }
 
 export function renderConnectionsSection(
@@ -211,7 +224,7 @@ export function renderHubNote(kind: MindMapHubKind, name: string): string {
 			: kind === "topic"
 				? "Recordings that share this topic link here."
 				: "Recordings with this tag link here.";
-	return ["---", `type: ${type}`, "source: heypocket", "---", "", `# ${stem}`, "", blurb, ""].join("\n");
+	return ["---", `type: ${type}`, "---", "", `# ${stem}`, "", blurb, ""].join("\n");
 }
 
 export function mindMapCanvasPath(folder: string): string {
@@ -224,13 +237,17 @@ export function mindMapCanvasPath(folder: string): string {
  * A Connections section is authoritative. Otherwise topics come from the summary,
  * tags from frontmatter (except the plugin tag), and people from the transcript.
  */
-export function mindMapEntryFromNote(path: string, content: string): MindMapEntry | null {
+export function mindMapEntryFromNote(
+	path: string,
+	content: string,
+	aliases: readonly SpeakerAlias[] = [],
+): MindMapEntry | null {
 	const id = frontmatterScalar(content, "heypocket_id")?.trim();
 	if (!id) return null;
 	const title = frontmatterScalar(content, "title")?.trim() || "Untitled";
 	const recordedAt = frontmatterScalar(content, "date")?.trim() || undefined;
 	const inner = managedInner(content);
-	const links = hasConnections(inner) ? parseConnections(inner) : linksFromNoteBody(content, inner, title);
+	const links = hasConnections(inner) ? parseConnections(inner, aliases) : linksFromNoteBody(content, inner, title, aliases);
 	return {
 		id,
 		path,
@@ -304,25 +321,26 @@ export function planMindMapFiles(input: {
 }
 
 export function buildMindMapCanvas(entries: MindMapEntry[], options: MindMapCanvasOptions): CanvasDocument {
-	const prepared = prepareEntries(entries);
+	const aliases = options.speakerAliases ?? [];
+	const prepared = prepareEntries(entries, aliases);
 	const selected = [...prepared].sort(byRecent).slice(0, recordingCap(options.maxRecordings));
 	if (selected.length === 0) return { nodes: [], edges: [] };
 
-	const topics = uniqueNames(selected.flatMap((entry) => entry.topics));
-	const tags = uniqueNames(selected.flatMap((entry) => entry.tags));
-	const people = uniqueNames(selected.flatMap((entry) => entry.people));
+	const topics = rankedNames(selected, "topics");
+	const tags = rankedNames(selected, "tags");
+	const people = rankedNames(selected, "people");
 
 	let cursor = 0;
-	const topicBoxes = placeColumn(topics, HUB_WIDTH, HUB_HEIGHT, () => cursor, (next) => {
+	const topicBoxes = placeGrid(topics, HUB_WIDTH, HUB_HEIGHT, () => cursor, (next) => {
 		cursor = next;
 	});
-	const tagBoxes = placeColumn(tags, HUB_WIDTH, HUB_HEIGHT, () => cursor, (next) => {
+	const tagBoxes = placeGrid(tags, HUB_WIDTH, HUB_HEIGHT, () => cursor, (next) => {
 		cursor = next;
 	});
 	const recordingBoxes = placeRecordings(selected, () => cursor, (next) => {
 		cursor = next;
 	});
-	const peopleBoxes = placeColumn(people, HUB_WIDTH, HUB_HEIGHT, () => cursor, (next) => {
+	const peopleBoxes = placeGrid(people, HUB_WIDTH, HUB_HEIGHT, () => cursor, (next) => {
 		cursor = next;
 	});
 
@@ -359,7 +377,14 @@ export function buildMindMapCanvas(entries: MindMapEntry[], options: MindMapCanv
 		linkEdges(entry.people, peopleIds, peopleBoxes, from, fromBox, edges, used);
 	}
 
+	nodes.sort((a, b) => a.id.localeCompare(b.id));
+	edges.sort((a, b) => a.id.localeCompare(b.id));
 	return { nodes, edges };
+}
+
+/** True when the canvas file is missing or its text differs. Identical content is not written again. */
+export function shouldWriteCanvas(existing: string | null | undefined, next: string): boolean {
+	return existing !== next;
 }
 
 export function serializeMindMapCanvas(canvas: CanvasDocument): string {
@@ -390,8 +415,9 @@ function linkLine(
 	kind: MindMapHubKind,
 	aliases: readonly SpeakerAlias[],
 ): string {
-	if (names.length === 0) return "";
-	const links = names.map((name) => {
+	const labels = kind === "topic" ? orderedUniqueTopics(names) : kind === "person" ? orderedUniquePeople(names, aliases) : uniqueNames(names);
+	if (labels.length === 0) return "";
+	const links = labels.map((name) => {
 		if (kind === "person") {
 			const resolved = resolveSpeaker(name, aliases);
 			if (resolved.aliased) return `[[${resolved.linkPath}|${resolved.displayName}]]`;
@@ -461,7 +487,7 @@ function recurringTopics(title: string, summaryMarkdown: string, headings: strin
 }
 
 function addTopic(topics: string[], seen: Set<string>, name: string): boolean {
-	const stem = hubStem(name);
+	const stem = canonicalTopicName(name);
 	if (!stem) return false;
 	const key = stem.toLowerCase();
 	if (seen.has(key)) return false;
@@ -509,16 +535,24 @@ function isContentWord(token: string): boolean {
 	return token.length >= 4 && !STOPWORDS.has(token) && !/^\d+$/.test(token);
 }
 
-function titleCasePhrase(phrase: string): string {
-	return phrase
+function titleCaseWords(value: string): string {
+	return value
 		.split(" ")
 		.map((part) =>
 			part
 				.split("-")
-				.map((piece) => (piece ? piece.charAt(0).toUpperCase() + piece.slice(1) : piece))
+				.map((piece) => {
+					if (!piece) return piece;
+					const lower = piece.toLowerCase();
+					return lower.charAt(0).toUpperCase() + lower.slice(1);
+				})
 				.join("-"),
 		)
 		.join(" ");
+}
+
+function titleCasePhrase(phrase: string): string {
+	return titleCaseWords(phrase);
 }
 
 function byCountThenText(a: [string, number], b: [string, number]): number {
@@ -573,9 +607,9 @@ function nameScore(value: string): number {
 	return 0;
 }
 
-function linksFromNoteBody(content: string, inner: string, title: string): MindMapLinks {
+function linksFromNoteBody(content: string, inner: string, title: string, aliases: readonly SpeakerAlias[]): MindMapLinks {
 	return {
-		people: peopleFromTranscript(sectionUntilNextH2(inner, "transcript")),
+		people: peopleFromTranscript(sectionUntilNextH2(inner, "transcript"), aliases),
 		topics: extractTopics(title, topicSource(inner)),
 		tags: collectNames(
 			frontmatterTags(content).filter((tag) => tag.toLowerCase() !== "heypocket"),
@@ -584,15 +618,27 @@ function linksFromNoteBody(content: string, inner: string, title: string): MindM
 	};
 }
 
-function peopleFromTranscript(transcript: string): string[] {
+function peopleFromTranscript(transcript: string, aliases: readonly SpeakerAlias[]): string[] {
 	const names: string[] = [];
 	const pattern = /\*\*([^*]+):\*\*/g;
 	let match: RegExpExecArray | null = pattern.exec(transcript);
 	while (match) {
-		names.push((match[1] ?? "").trim());
+		const name = personFromSpeakerLabel(match[1] ?? "", aliases);
+		if (name) names.push(name);
 		match = pattern.exec(transcript);
 	}
 	return collectNames(names, "person");
+}
+
+function personFromSpeakerLabel(raw: string, aliases: readonly SpeakerAlias[]): string {
+	const trimmed = raw.trim();
+	const wiki = /^\[\[([^\]|#^]+)(?:\|([^\]]+))?\]\]$/.exec(trimmed);
+	if (!wiki) return trimmed;
+	const target = (wiki[1] ?? "").trim();
+	const label = (wiki[2] ?? "").trim();
+	const alias = pickAliasForTarget(target, label, aliases);
+	if (alias) return alias.pocketName;
+	return label || target.split("/").pop() || "";
 }
 
 function topicSource(inner: string): string {
@@ -638,17 +684,35 @@ function hasConnections(inner: string): boolean {
 	return /^## Connections\s*$/m.test(inner);
 }
 
-function parseConnections(inner: string): MindMapLinks {
+function parseConnections(inner: string, aliases: readonly SpeakerAlias[]): MindMapLinks {
 	const links: MindMapLinks = { people: [], topics: [], tags: [] };
 	for (const line of inner.split(/\r?\n/)) {
 		const people = /^People:\s*(.*)$/.exec(line);
 		const tags = /^Tags:\s*(.*)$/.exec(line);
 		const topics = /^Topics:\s*(.*)$/.exec(line);
-		if (people) links.people = namesFromWikilinks(people[1] ?? "");
+		if (people) links.people = namesFromPeopleWikilinks(people[1] ?? "", aliases);
 		if (tags) links.tags = namesFromWikilinks(tags[1] ?? "");
-		if (topics) links.topics = namesFromWikilinks(topics[1] ?? "");
+		if (topics) links.topics = orderedUniqueTopics(namesFromWikilinks(topics[1] ?? ""));
 	}
 	return links;
+}
+
+function namesFromPeopleWikilinks(line: string, aliases: readonly SpeakerAlias[]): string[] {
+	const names: string[] = [];
+	const pattern = /\[\[([^\]|#^]+)(?:\|([^\]]+))?\]\]/g;
+	let match: RegExpExecArray | null = pattern.exec(line);
+	while (match) {
+		const target = (match[1] ?? "").trim();
+		const label = (match[2] ?? "").trim();
+		const alias = pickAliasForTarget(target, label, aliases);
+		if (alias) names.push(alias.pocketName);
+		else {
+			const stem = label || target.split("/").pop() || "";
+			if (stem) names.push(stem);
+		}
+		match = pattern.exec(line);
+	}
+	return collectNames(names, "person");
 }
 
 function namesFromWikilinks(line: string): string[] {
@@ -745,8 +809,10 @@ function collectHubs(
 	const seen = new Set<string>();
 	const hubs: { kind: MindMapHubKind; name: string }[] = [];
 	const add = (kind: MindMapHubKind, name: string) => {
-		if (kind === "person" && resolveSpeaker(name, aliases).aliased) return;
-		const stem = hubStem(name);
+		const normalized = kind === "topic" ? canonicalTopicName(name) : kind === "person" ? canonicalPersonName(name, aliases) : name;
+		if (!normalized) return;
+		if (kind === "person" && resolveSpeaker(normalized, aliases).aliased) return;
+		const stem = kind === "topic" ? normalized : hubStem(normalized);
 		if (!stem) return;
 		const key = `${kind}:${stem.toLowerCase()}`;
 		if (seen.has(key)) return;
@@ -761,7 +827,7 @@ function collectHubs(
 	return hubs;
 }
 
-function prepareEntries(entries: MindMapEntry[]): MindMapEntry[] {
+function prepareEntries(entries: MindMapEntry[], aliases: readonly SpeakerAlias[]): MindMapEntry[] {
 	const byPath = new Map<string, MindMapEntry>();
 	for (const entry of entries) {
 		const id = entry.id.trim();
@@ -772,9 +838,9 @@ function prepareEntries(entries: MindMapEntry[]): MindMapEntry[] {
 			path,
 			title: entry.title.trim() || "Untitled",
 			recordedAt: entry.recordedAt?.trim() || undefined,
-			people: uniqueNames(entry.people),
-			topics: uniqueNames(entry.topics),
-			tags: uniqueNames(entry.tags),
+			people: orderedUniquePeople(entry.people, aliases),
+			topics: orderedUniqueTopics(entry.topics),
+			tags: sortLabels(uniqueNames(entry.tags)),
 		});
 	}
 	return [...byPath.values()];
@@ -782,6 +848,130 @@ function prepareEntries(entries: MindMapEntry[]): MindMapEntry[] {
 
 function uniqueNames(names: string[]): string[] {
 	return collectNames(names, "label");
+}
+
+function orderedUniqueTopics(names: string[]): string[] {
+	const result: string[] = [];
+	const seen = new Set<string>();
+	for (const name of names) {
+		const canonical = canonicalTopicName(name);
+		if (!canonical) continue;
+		const key = canonical.toLowerCase();
+		if (seen.has(key)) continue;
+		seen.add(key);
+		result.push(canonical);
+	}
+	return result;
+}
+
+function orderedUniquePeople(names: string[], aliases: readonly SpeakerAlias[]): string[] {
+	const normalized = names.map((name) => canonicalPersonName(name, aliases)).filter((name) => name.length > 0);
+	return collectNames(normalized, "person");
+}
+
+function sortLabels(names: string[]): string[] {
+	return [...names].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()) || a.localeCompare(b));
+}
+
+/**
+ * Hubs that show up in more recordings come first. Equal counts use the lowercase name,
+ * so a fresh sync and a vault rebuild lay out the same grid.
+ */
+function rankedNames(entries: MindMapEntry[], field: "people" | "topics" | "tags"): string[] {
+	const stats = new Map<string, { name: string; count: number }>();
+	for (const entry of entries) {
+		const seen = new Set<string>();
+		for (const raw of entry[field]) {
+			const name = raw.trim();
+			if (!name) continue;
+			const key = name.toLowerCase();
+			if (seen.has(key)) continue;
+			seen.add(key);
+			const current = stats.get(key);
+			if (!current) {
+				stats.set(key, { name, count: 1 });
+				continue;
+			}
+			current.count += 1;
+			current.name = betterName(current.name, name);
+		}
+	}
+	return [...stats.values()]
+		.sort((a, b) => {
+			if (a.count !== b.count) return b.count - a.count;
+			const byKey = a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+			if (byKey !== 0) return byKey;
+			return a.name.localeCompare(b.name);
+		})
+		.map((item) => item.name);
+}
+
+function canonicalPersonName(name: string, aliases: readonly SpeakerAlias[]): string {
+	const cleaned = name.trim();
+	if (!cleaned) return "";
+	if (resolveSpeaker(cleaned, aliases).aliased) return cleaned;
+	const match = aliasMatchingPersonName(cleaned, aliases);
+	return match ? match.pocketName : cleaned;
+}
+
+function personNodeTarget(
+	name: string,
+	folder: string,
+	aliases: readonly SpeakerAlias[],
+): { file: string; text: string } {
+	const normalized = canonicalPersonName(name, aliases);
+	const resolved = resolveSpeaker(normalized, aliases);
+	if (resolved.aliased) return { file: markdownPath(resolved.linkPath), text: resolved.displayName };
+	return { file: hubNotePath(folder, "person", normalized), text: normalized };
+}
+
+function aliasMatchingPersonName(name: string, aliases: readonly SpeakerAlias[]): SpeakerAlias | undefined {
+	const byPath = aliasesForTargetPath(name, aliases);
+	if (byPath.length > 0) return preferAliasLabel(byPath, name);
+	const base = name.trim().toLowerCase();
+	if (!base) return undefined;
+	const byBase = aliases.filter((alias) => aliasBasename(alias.notePath) === base);
+	if (byBase.length === 0) return undefined;
+	return preferAliasLabel(byBase, name);
+}
+
+function pickAliasForTarget(target: string, label: string, aliases: readonly SpeakerAlias[]): SpeakerAlias | undefined {
+	const matches = aliasesForTargetPath(target, aliases);
+	if (matches.length === 0) return undefined;
+	return preferAliasLabel(matches, label);
+}
+
+function preferAliasLabel(matches: SpeakerAlias[], label: string): SpeakerAlias | undefined {
+	const labelKey = label.trim().toLowerCase();
+	return matches.find((alias) => alias.pocketName.trim().toLowerCase() === labelKey) ?? matches[0];
+}
+
+function aliasesForTargetPath(target: string, aliases: readonly SpeakerAlias[]): SpeakerAlias[] {
+	const key = aliasTargetKey(target);
+	if (!key) return [];
+	return aliases.filter((alias) => aliasTargetKey(alias.notePath) === key);
+}
+
+function aliasBasename(path: string): string {
+	const key = aliasTargetKey(path);
+	return key.split("/").pop() ?? "";
+}
+
+/** Case-insensitive note path, with or without a trailing .md. */
+function aliasTargetKey(path: string): string {
+	return path
+		.trim()
+		.replace(/\\/g, "/")
+		.replace(/\.md$/i, "")
+		.split("/")
+		.map((part) => part.trim())
+		.filter((part) => part.length > 0 && part !== "." && part !== "..")
+		.join("/")
+		.toLowerCase();
+}
+
+function markdownPath(path: string): string {
+	return path.toLowerCase().endsWith(".md") ? path : `${path}.md`;
 }
 
 function recordingCap(value: number): number {
@@ -793,9 +983,6 @@ function byRecent(a: MindMapEntry, b: MindMapEntry): number {
 	const aDay = dateKey(a.recordedAt);
 	const bDay = dateKey(b.recordedAt);
 	if (aDay !== bDay) return aDay < bDay ? 1 : -1;
-	const aTime = a.recordedAt ?? "";
-	const bTime = b.recordedAt ?? "";
-	if (aTime !== bTime) return aTime < bTime ? 1 : -1;
 	return a.id.localeCompare(b.id);
 }
 
@@ -804,7 +991,7 @@ function dateKey(value: string | undefined): string {
 	return match?.[1] ?? "";
 }
 
-function placeColumn(
+function placeGrid(
 	names: string[],
 	width: number,
 	height: number,
@@ -813,12 +1000,30 @@ function placeColumn(
 ): Map<string, Box> {
 	const boxes = new Map<string, Box>();
 	if (names.length === 0) return boxes;
-	const x = readCursor();
+	const columns = gridColumns(names.length, width, height);
+	const x0 = readCursor();
 	names.forEach((name, index) => {
-		boxes.set(name.toLowerCase(), { x, y: index * (height + GAP_Y), width, height });
+		const column = index % columns;
+		const row = Math.floor(index / columns);
+		boxes.set(name.toLowerCase(), {
+			x: x0 + column * (width + GAP_X),
+			y: row * (height + GAP_Y),
+			width,
+			height,
+		});
 	});
-	writeCursor(x + width + BAND_GAP);
+	const blockWidth = columns * width + (columns - 1) * GAP_X;
+	writeCursor(x0 + blockWidth + BAND_GAP);
 	return boxes;
+}
+
+/** More columns as the hub count grows, so a long list stays a compact block instead of one tall strip. */
+function gridColumns(count: number, width: number, height: number): number {
+	if (count <= 1) return 1;
+	const cellW = width + GAP_X;
+	const cellH = height + GAP_Y;
+	const balanced = Math.ceil(Math.sqrt((count * cellH) / cellW));
+	return Math.max(1, Math.min(count, 8, balanced));
 }
 
 function placeRecordings(
@@ -861,9 +1066,9 @@ function hubNodes(
 		if (!box) continue;
 		const id = uniqueId(prefix, name, used);
 		ids.set(name.toLowerCase(), id);
+		const person = kind === "person" ? personNodeTarget(name, options.folder, options.speakerAliases ?? []) : null;
 		if (options.hubFiles) {
-			const resolved = kind === "person" ? resolveSpeaker(name, options.speakerAliases ?? []) : null;
-			const file = resolved?.aliased ? `${resolved.linkPath}.md` : hubNotePath(options.folder, kind, name);
+			const file = person ? person.file : hubNotePath(options.folder, kind, name);
 			nodes.push({
 				id,
 				type: "file",
@@ -875,11 +1080,10 @@ function hubNodes(
 				color,
 			});
 		} else {
-			const resolved = kind === "person" ? resolveSpeaker(name, options.speakerAliases ?? []) : null;
 			nodes.push({
 				id,
 				type: "text",
-				text: resolved?.aliased ? resolved.displayName : name,
+				text: person ? person.text : name,
 				x: box.x,
 				y: box.y,
 				width: box.width,

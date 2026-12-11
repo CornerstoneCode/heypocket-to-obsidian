@@ -5,6 +5,7 @@ describe("Obsidian Bases view", () => {
 	it("filters on source and lists the recording properties", () => {
 		const yaml = renderRecordingsBase();
 		expect(yaml).toContain('source == "heypocket"');
+		expect(yaml).toContain("!heypocket_id.isEmpty()");
 		expect(yaml).toContain("name: All Recordings");
 		expect(yaml).toContain("name: Recordings with Tags");
 		expect(yaml).toContain("property: date");

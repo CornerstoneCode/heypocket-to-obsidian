@@ -1,13 +1,15 @@
 /**
- * Obsidian Bases file for notes this plugin wrote.
- * Global filter is `source == "heypocket"`. The second view keeps notes that
- * have a tag other than the plugin tag.
+ * Obsidian Bases file for recording notes this plugin wrote.
+ * Global filter is `source == "heypocket"` and a non-empty `heypocket_id`.
+ * Mind map hubs are excluded even when an older hub still has `source: heypocket`.
+ * The second view keeps notes that have a tag other than the plugin tag.
  */
 export function renderRecordingsBase(): string {
 	return [
 		"filters:",
 		"  and:",
 		"    - 'source == \"heypocket\"'",
+		"    - '!heypocket_id.isEmpty()'",
 		"    - 'file.ext == \"md\"'",
 		"properties:",
 		"  file.name:",

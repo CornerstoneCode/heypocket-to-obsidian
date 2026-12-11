@@ -512,7 +512,7 @@ describe("settings copy", () => {
 			"Add a connections section with wikilinks inside each recording note. Run resync all so existing notes pick it up.",
 		);
 		expect(description(items, "mind-map-canvas")).toBe(
-			"Write the canvas file in the mind map folder after each sync. Sync and rebuild replace that file, so keep a copy if you rearrange it.",
+			"Write the canvas file in the mind map folder after each sync. Sync and rebuild write it again only when the map changes, so keep a copy if you rearrange it.",
 		);
 		expect(description(items, "mind-map-max-recordings")).toBe(
 			"How many of the most recent recordings to place on the canvas. Defaults to 40.",

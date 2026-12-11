@@ -159,7 +159,7 @@ describe("topics and tags", () => {
 			"#### Too deep",
 			"# Not a topic",
 		].join("\n");
-		expect(extractTopics("Weekly", markdown)).toEqual(["Shipping plan", "Real topic"]);
+		expect(extractTopics("Weekly", markdown)).toEqual(["Shipping Plan", "Real Topic"]);
 	});
 
 	it("adds recurring phrases from the title and summary", () => {
@@ -173,7 +173,7 @@ describe("topics and tags", () => {
 		].join("\n");
 		const recording = summaryRecording("Budget Review", markdown);
 		expect(extractMindMapLinks(recording, markdown).topics).toEqual([
-			"Shipping plan",
+			"Shipping Plan",
 			"Budget Review",
 			"Launch Timeline",
 		]);
@@ -185,7 +185,7 @@ describe("topics and tags", () => {
 
 	it("ignores headings inside fenced code", () => {
 		const markdown = ["```", "## Not a topic", "```", "## Actual topic"].join("\n");
-		expect(extractTopics("Notes", markdown)).toEqual(["Actual topic"]);
+		expect(extractTopics("Notes", markdown)).toEqual(["Actual Topic"]);
 	});
 
 	it("reads Pocket tags in order and drops empty names", () => {
@@ -247,10 +247,9 @@ describe("connections section", () => {
 describe("hub notes", () => {
 	it("writes minimal frontmatter and does not replace an existing note", () => {
 		expect(renderHubNote("person", "Alice")).toBe(
-			["---", "type: heypocket-person", "source: heypocket", "---", "", "# Alice", "", "Recordings that name this person link here.", ""].join(
-				"\n",
-			),
+			["---", "type: heypocket-person", "---", "", "# Alice", "", "Recordings that name this person link here.", ""].join("\n"),
 		);
+		expect(renderHubNote("person", "Alice")).not.toContain("source:");
 		expect(renderHubNote("topic", "Key Decisions")).toContain("type: heypocket-topic");
 		expect(renderHubNote("tag", "meeting")).toContain("type: heypocket-tag");
 		expect(hubNotePath("HeyPocket/Mind Map/", "person", "Alice")).toBe("HeyPocket/Mind Map/People/Alice.md");
@@ -282,7 +281,7 @@ describe("hub notes", () => {
 		expect(plan.canvasPath).toBeNull();
 		const topic = plan.hubs.find((hub) => hub.path.endsWith("Key Decisions.md"));
 		expect(topic?.body).toContain("type: heypocket-topic");
-		expect(topic?.body).toContain("source: heypocket");
+		expect(topic?.body).not.toContain("source:");
 		expect(topic?.body).not.toContain("Alice");
 	});
 

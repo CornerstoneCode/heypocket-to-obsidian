@@ -19,11 +19,13 @@ import {
 	recordingTitle,
 	renderNewNote,
 	selectForFetch,
+	shouldWriteCanvas,
 	type ExistingNote,
 	type HttpRequest,
 	type HttpResponse,
 	type MindMapEntry,
 	type Recording,
+	type SpeakerAlias,
 } from "./core";
 import { linkRecordingsIntoDailyNotes, writeActionItemsRollup, writeBasesView, type DailyLinkInput } from "./vault-features";
 
@@ -244,9 +246,10 @@ export async function applyMindMap(
 	if (!settings.mindMapGraphLinks && !settings.mindMapCanvas) return empty;
 
 	const folder = normalizePath(settings.mindMapFolder.trim() || DEFAULT_MIND_MAP_FOLDER) || DEFAULT_MIND_MAP_FOLDER;
+	const aliases = parseSpeakerAliases(settings.speakerAliases);
 	let scanned: MindMapEntry[] = [];
 	try {
-		scanned = await readMindMapEntries(app);
+		scanned = await readMindMapEntries(app, aliases);
 	} catch (error) {
 		return { ...empty, errors: [`Mind map: ${errorMessage(error)}`] };
 	}
@@ -258,7 +261,7 @@ export async function applyMindMap(
 		canvas: settings.mindMapCanvas,
 		maxRecordings: settings.mindMapMaxRecordings,
 		existingPaths: app.vault.getFiles().map((file) => file.path),
-		speakerAliases: parseSpeakerAliases(settings.speakerAliases),
+		speakerAliases: aliases,
 	});
 
 	let hubsCreated = 0;
@@ -281,8 +284,8 @@ export async function applyMindMap(
 		try {
 			const existing = app.vault.getAbstractFileByPath(path);
 			if (existing instanceof TFile) {
-				const current = await app.vault.cachedRead(existing);
-				if (current !== plan.canvasBody) {
+				const current = await app.vault.read(existing);
+				if (shouldWriteCanvas(current, plan.canvasBody)) {
 					await app.vault.modify(existing, plan.canvasBody);
 					canvasWritten = true;
 				}
@@ -312,14 +315,14 @@ function entryFromRecording(recording: Recording, path: string): MindMapEntry {
 	};
 }
 
-async function readMindMapEntries(app: App): Promise<MindMapEntry[]> {
+async function readMindMapEntries(app: App, aliases: readonly SpeakerAlias[]): Promise<MindMapEntry[]> {
 	const entries: MindMapEntry[] = [];
 	for (const file of app.vault.getMarkdownFiles()) {
 		const frontmatter = readFrontmatter(app.metadataCache.getFileCache(file)?.frontmatter);
 		const rawId = frontmatter?.["heypocket_id"];
 		if (typeof rawId !== "string" || rawId.trim() === "") continue;
 		const content = await app.vault.cachedRead(file);
-		const entry = mindMapEntryFromNote(file.path, content);
+		const entry = mindMapEntryFromNote(file.path, content, aliases);
 		if (entry) entries.push(entry);
 	}
 	return entries;

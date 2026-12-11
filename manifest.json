@@ -1,7 +1,7 @@
 {
 	"id": "heypocket-sync",
 	"name": "HeyPocket Sync",
-	"version": "1.2.0",
+	"version": "1.2.1",
 	"minAppVersion": "1.5.0",
 	"description": "Sync HeyPocket and Pocket AI voice recordings into Markdown notes with summaries, transcripts, action items, and a local mind map.",
 	"author": "Mike Gotfryd",
