@@ -384,7 +384,7 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 			{
 				id: "enable-bases-view",
 				name: "Generate Obsidian Bases view",
-				desc: "Write HeyPocket Recordings.base in the notes folder. It lists notes whose source is heypocket. Turn this off to leave an existing base file alone.",
+				desc: "Write HeyPocket Recordings.base in the notes folder. It lists recordings with a heypocket id, and it leaves mind map hubs out. Turn this off to leave an existing base file alone.",
 				apply: (setting) => {
 					setting.addToggle((toggle) =>
 						toggle.setValue(this.plugin.settings.enableBasesView).onChange(async (value) => {
@@ -473,7 +473,7 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 			{
 				id: "mind-map-canvas",
 				name: "Generate Obsidian Canvas",
-				desc: "Write the canvas file in the mind map folder after each sync. Sync and rebuild replace that file, so keep a copy if you rearrange it.",
+				desc: "Write the canvas file in the mind map folder after each sync. Sync and rebuild write it again only when the map changes, so keep a copy if you rearrange it.",
 				apply: (setting) => {
 					setting.addToggle((toggle) =>
 						toggle.setValue(this.plugin.settings.mindMapCanvas).onChange(async (value) => {

@@ -158,14 +158,14 @@ The image is an earlier static render of the main settings rows. HeyPocket Mind 
 | Enable HeyPocket Mind Map | off | Local links for people, tags, and topics, plus an optional canvas. Existing notes stay unchanged until you turn it on. |
 | Mind map folder | `HeyPocket/Mind Map` | Folder for hub notes and the canvas file. |
 | Add Graph View links to notes | on | Adds a Connections section when the mind map is on. Run **Resync all** after changing this. |
-| Generate Obsidian Canvas | on | Writes the canvas after each sync when the mind map is on. The file is replaced on the next sync or rebuild. |
+| Generate Obsidian Canvas | on | Writes the canvas after each sync when the mind map is on. The file is written again only when the map changes. |
 | Canvas max recordings | `40` | How many of the most recent recordings to place on the canvas. |
 
 **Test connection** sits on the API key row. It calls the list endpoint with `limit=1` and reports the connection, `pagination.total`, and `x-ratelimit-remaining` / `x-ratelimit-limit` when Pocket sends them.
 
 Commands: **Sync now**, **Resync all**, **Rebuild HeyPocket Bases view**, **Rebuild HeyPocket action items**, and **Rebuild HeyPocket Mind Map**. A microphone ribbon icon runs Sync now. The status bar shows `HeyPocket: syncing...`, `HeyPocket: synced 8:30 AM`, or `HeyPocket: sync failed`. Click it to sync. Obsidian hides that item on mobile.
 
-The Bases file has two tables, All Recordings and Recordings with Tags, sorted by date descending. Columns are the file name, date, duration, tags, and `heypocket_updated`. The filter is `source == "heypocket"`.
+The Bases file has two tables, All Recordings and Recordings with Tags, sorted by date descending. Columns are the file name, date, duration, tags, and `heypocket_updated`. The filter is `source == "heypocket"` plus a non-empty `heypocket_id`, so mind map hub notes stay out of the table.
 
 The list API filters by recording date, not by "changed since last sync". Notes already in the vault are left alone when their recording falls outside the window.
 
@@ -177,7 +177,7 @@ Three kinds of links are taken from each recording:
 
 - **People.** Named speakers from the transcript `speakerName` field and from the recording's speaker list. Generic labels such as `SPEAKER_00`, `Speaker 1`, and `Me` are skipped. The same name with different capitalization is one person. A speaker alias links that person to a note you already have, and the plugin does not create a second hub for them.
 - **Tags.** The recording's Pocket tags.
-- **Topics.** Headings at `##` and `###` in the summary. Boilerplate headings such as Summary, Action items, Overview, Key takeaways, Transcript, and Next steps are skipped. A phrase that shows up more than once in the title and the summary is added as well.
+- **Topics.** Up to five per recording. Headings at `##` and `###` come first, then a phrase that shows up more than once in the title and the summary. Boilerplate headings such as Summary, Action items, Overview, Key takeaways, Transcript, and Next steps are skipped. Different capitalization of the same topic uses one Title Case name, so the wikilink and the hub file match.
 
 ### Graph links
 
@@ -191,15 +191,15 @@ Tags: [[HeyPocket/Mind Map/Tags/meeting|meeting]]
 Topics: [[HeyPocket/Mind Map/Topics/Key Decisions|Key Decisions]]
 ```
 
-The first time a person, topic, or tag appears, the plugin creates a hub note under `HeyPocket/Mind Map/People`, `Topics`, or `Tags`. The note has `source: heypocket` and a type of `heypocket-person`, `heypocket-topic`, or `heypocket-tag`. If that file already exists, it is left alone, including anything you wrote in it. Run **Resync all** after turning graph links on so existing recording notes pick up the section. Turn the mind map off and run **Resync all** to remove it.
+The first time a person, topic, or tag appears, the plugin creates a hub note under `HeyPocket/Mind Map/People`, `Topics`, or `Tags`. The note has a type of `heypocket-person`, `heypocket-topic`, or `heypocket-tag`. It does not set `source` to heypocket. If that file already exists, it is left alone, including anything you wrote in it. A speaker alias keeps pointing at the note you named, including after **Rebuild HeyPocket Mind Map**, and does not add a second people hub. Run **Resync all** after turning graph links on so existing recording notes pick up the section. Turn the mind map off and run **Resync all** to remove it.
 
 ### Canvas
 
-With **Generate Obsidian Canvas** on, sync writes `HeyPocket/Mind Map/HeyPocket Mind Map.canvas`. Recordings are file nodes, so you can open the note from the canvas. Topics and tags sit in columns on the left, recordings in the middle, and people on the right. Edges connect each recording to its people, tags, and topics. Recordings are teal (`#108474`), topics are purple (`#A88BFA`), tags are cyan (`#6FBFB4`), and people are slate (`#5E7480`).
+With **Generate Obsidian Canvas** on, sync writes `HeyPocket/Mind Map/HeyPocket Mind Map.canvas`. Recordings are file nodes, so you can open the note from the canvas. Topics and tags sit in compact grids on the left, recordings in the middle, and people in a grid on the right. Hubs that show up in more recordings are placed first. Edges connect each recording to its people, tags, and topics. Recordings are teal (`#108474`), topics are purple (`#A88BFA`), tags are cyan (`#6FBFB4`), and people are slate (`#5E7480`).
 
 Only the most recent recordings are placed on the canvas. The default cap is 40, so a large vault stays readable. When graph links are on, hub notes are still created for links that fall outside that cap.
 
-The canvas file is generated. The next sync, or **Rebuild HeyPocket Mind Map**, replaces it. Copy the file first if you want to keep a layout you arranged by hand.
+The canvas file is generated. The next sync, or **Rebuild HeyPocket Mind Map**, writes it again only when the map changes. Copy the file first if you want to keep a layout you arranged by hand.
 
 **Rebuild HeyPocket Mind Map** refreshes missing hub notes and the canvas from the notes already in the vault. It does not call Pocket.
 

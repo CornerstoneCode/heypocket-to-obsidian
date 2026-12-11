@@ -114,7 +114,9 @@ export {
 	planMindMapFiles,
 	renderConnectionsSection,
 	renderHubNote,
+	canonicalTopicName,
 	serializeMindMapCanvas,
+	shouldWriteCanvas,
 } from "./mind-map";
 export type {
 	CanvasDocument,

@@ -5,6 +5,15 @@ import { extractChangelogSection } from "../src/core";
 const changelog = readFileSync("CHANGELOG.md", "utf8");
 
 describe("changelog extraction", () => {
+	it("returns the 1.2.1 notes and stops before 1.2.0", () => {
+		const notes = extractChangelogSection(changelog, "1.2.1");
+		expect(notes).toBeTruthy();
+		expect(notes).toContain("heypocket_id");
+		expect(notes).not.toContain("## 1.2.0");
+		expect(notes).not.toContain("\u2014");
+		expect(notes?.startsWith("##")).toBe(false);
+	});
+
 	it("returns the 1.2.0 notes and stops before 1.1.0", () => {
 		const notes = extractChangelogSection(changelog, "1.2.0");
 		expect(notes).toBeTruthy();

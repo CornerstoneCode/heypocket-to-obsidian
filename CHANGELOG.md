@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1
+
+- Mind map hub notes no longer set `source` to heypocket. HeyPocket Recordings.base also requires a non-empty `heypocket_id`, so hub notes stay out of the recordings table.
+- Rebuilding the mind map, or syncing again when nothing changed, keeps a speaker alias on the real note. A vault scan does not create a second people hub for that alias.
+- The mind map canvas is the same after a sync and after a rebuild. An unchanged canvas file is left as it is.
+- Each recording contributes at most five topics. People, topic, and tag hubs sit in a compact grid, with hubs that appear in more recordings placed first.
+- Topic names use one Title Case form, so `Open questions` and `Open Questions` share a hub file and the same wikilink.
+
 ## 1.2.0
 
 - Test connection checks the saved API key against Pocket and reports the recording count and the remaining rate limit.
