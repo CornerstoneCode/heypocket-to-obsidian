@@ -8,7 +8,7 @@ It is free and open source. It is not affiliated with or endorsed by HeyPocket o
 
 1. Record as usual. Pocket prepares the summary and the action items.
 2. Connect once. Add a key from the Pocket app. It stays on your device.
-3. Find the note. Each recording becomes one note. The next sync updates that same note.
+3. Find the note. Each recording becomes one note. The next sync updates that same note. Completed action items stay checked, and unnamed speakers are labeled Speaker 1, Speaker 2, and so on.
 
 ## Privacy
 

@@ -195,11 +195,71 @@ describe("Pocket API client", () => {
 });
 
 describe("retry delay", () => {
+	const now = Date.parse("2026-02-18T12:00:00.000Z");
+
 	it("reads Retry-After seconds and HTTP dates, otherwise backs off", () => {
-		const now = Date.parse("2026-02-18T12:00:00.000Z");
 		expect(retryDelayMs({ "Retry-After": "2" }, 0, now)).toBe(2000);
 		expect(retryDelayMs({ "retry-after": "Wed, 18 Feb 2026 12:00:05 GMT" }, 0, now)).toBe(5000);
 		expect(retryDelayMs({}, 0, now)).toBe(1000);
 		expect(retryDelayMs({}, 3, now)).toBe(8000);
+	});
+
+	it("uses x-ratelimit-reset seconds when Retry-After is absent", () => {
+		const reset = String(now / 1000 + 4);
+		expect(retryDelayMs({ "x-ratelimit-reset": reset }, 0, now)).toBe(4000);
+		expect(retryDelayMs({ "X-RateLimit-Reset": reset }, 0, now)).toBe(4000);
+	});
+
+	it("caps a far-future reset and does not wait when the reset is already past", () => {
+		expect(retryDelayMs({ "x-ratelimit-reset": String(now / 1000 + 3600) }, 0, now)).toBe(60_000);
+		expect(retryDelayMs({ "x-ratelimit-reset": String(now / 1000 - 30) }, 4, now)).toBe(0);
+	});
+
+	it("prefers a usable Retry-After over x-ratelimit-reset", () => {
+		const reset = String(now / 1000 + 30);
+		expect(retryDelayMs({ "Retry-After": "2", "x-ratelimit-reset": reset }, 0, now)).toBe(2000);
+	});
+
+	it("falls back to x-ratelimit-reset when Retry-After is not a delay, then to backoff", () => {
+		const reset = String(now / 1000 + 4);
+		expect(retryDelayMs({ "Retry-After": "soon", "x-ratelimit-reset": reset }, 0, now)).toBe(4000);
+		expect(retryDelayMs({ "x-ratelimit-reset": "soon" }, 1, now)).toBe(2000);
+	});
+});
+
+describe("429 reset header", () => {
+	it("waits until x-ratelimit-reset when a 429 has no Retry-After", async () => {
+		const now = Date.parse("2026-02-18T12:00:00.000Z");
+		const reset = String(now / 1000 + 4);
+		const delays: number[] = [];
+		const { request, calls } = scripted([
+			jsonResponse(
+				429,
+				{ success: false, error: "slow down" },
+				{
+					"x-ratelimit-limit": "50",
+					"x-ratelimit-remaining": "0",
+					"x-ratelimit-reset": reset,
+				},
+			),
+			jsonResponse(200, {
+				success: true,
+				data: [{ id: "rec_1" }],
+				pagination: { has_more: false },
+			}),
+		]);
+		const client = new PocketClient({
+			apiKey: "pk_test",
+			request,
+			now: () => now,
+			sleep: (ms) => {
+				delays.push(ms);
+				return Promise.resolve();
+			},
+		});
+		const recordings = await client.listRecordings();
+		expect(recordings.map((item) => item.id)).toEqual(["rec_1"]);
+		expect(delays).toEqual([4000]);
+		expect(calls).toHaveLength(2);
 	});
 });

@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS: HeyPocketSettings = {
 export default class HeyPocketSyncPlugin extends Plugin {
 	settings: HeyPocketSettings = { ...DEFAULT_SETTINGS };
 	private syncing = false;
+	private unloaded = false;
 	private autoSyncId: number | null = null;
 
 	async onload(): Promise<void> {
@@ -59,8 +60,17 @@ export default class HeyPocketSyncPlugin extends Plugin {
 		this.scheduleAutoSync();
 		if (this.settings.syncOnStartup) {
 			this.app.workspace.onLayoutReady(() => {
+				if (this.unloaded) return;
 				void this.sync({ force: false, reason: "startup" });
 			});
+		}
+	}
+
+	onunload(): void {
+		this.unloaded = true;
+		if (this.autoSyncId !== null) {
+			window.clearInterval(this.autoSyncId);
+			this.autoSyncId = null;
 		}
 	}
 
