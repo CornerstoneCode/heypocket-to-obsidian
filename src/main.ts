@@ -1,6 +1,7 @@
-import { Notice, Plugin } from "obsidian";
+import { Notice, Plugin, normalizePath } from "obsidian";
+import { DEFAULT_MIND_MAP_FOLDER, DEFAULT_MIND_MAP_MAX_RECORDINGS } from "./core";
 import { FALLBACK_SECRET_ID, HeyPocketSettingTab, canUseSecretStorage, readSecret, writeSecret } from "./settings";
-import { runVaultSync, type VaultSyncOptions } from "./vault-sync";
+import { applyMindMap, runVaultSync, type VaultSyncOptions } from "./vault-sync";
 
 export interface HeyPocketSettings {
 	/** Name of the Obsidian secret that holds the API key. Empty when secret storage is not used. */
@@ -14,6 +15,12 @@ export interface HeyPocketSettings {
 	includeTranscript: boolean;
 	includeActionItems: boolean;
 	lookbackDays: number;
+	/** Off by default so existing vaults stay unchanged until the user opts in. */
+	enableMindMap: boolean;
+	mindMapFolder: string;
+	mindMapGraphLinks: boolean;
+	mindMapCanvas: boolean;
+	mindMapMaxRecordings: number;
 }
 
 export const DEFAULT_SETTINGS: HeyPocketSettings = {
@@ -26,6 +33,11 @@ export const DEFAULT_SETTINGS: HeyPocketSettings = {
 	includeTranscript: false,
 	includeActionItems: true,
 	lookbackDays: 30,
+	enableMindMap: false,
+	mindMapFolder: DEFAULT_MIND_MAP_FOLDER,
+	mindMapGraphLinks: true,
+	mindMapCanvas: true,
+	mindMapMaxRecordings: DEFAULT_MIND_MAP_MAX_RECORDINGS,
 };
 
 export default class HeyPocketSyncPlugin extends Plugin {
@@ -51,6 +63,13 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			name: "Resync all",
 			callback: () => {
 				void this.sync({ force: true, reason: "manual" });
+			},
+		});
+		this.addCommand({
+			id: "rebuild-mind-map",
+			name: "Rebuild HeyPocket Mind Map",
+			callback: () => {
+				void this.rebuildMindMap();
 			},
 		});
 		this.addRibbonIcon("mic", "Sync HeyPocket", () => {
@@ -93,6 +112,14 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			DEFAULT_SETTINGS.autoSyncIntervalMinutes,
 		);
 		this.settings.lookbackDays = nonNegativeInt(this.settings.lookbackDays, DEFAULT_SETTINGS.lookbackDays);
+		this.settings.enableMindMap = this.settings.enableMindMap === true;
+		this.settings.mindMapGraphLinks = this.settings.mindMapGraphLinks !== false;
+		this.settings.mindMapCanvas = this.settings.mindMapCanvas !== false;
+		this.settings.mindMapFolder = normalizeMindMapFolder(this.settings.mindMapFolder);
+		this.settings.mindMapMaxRecordings = positiveInt(
+			this.settings.mindMapMaxRecordings,
+			DEFAULT_SETTINGS.mindMapMaxRecordings,
+		);
 	}
 
 	async saveSettings(): Promise<void> {
@@ -135,12 +162,38 @@ export default class HeyPocketSyncPlugin extends Plugin {
 					includeTranscript: this.settings.includeTranscript,
 					includeActionItems: this.settings.includeActionItems,
 					lookbackDays: this.settings.lookbackDays,
+					enableMindMap: this.settings.enableMindMap,
+					mindMapFolder: this.settings.mindMapFolder,
+					mindMapGraphLinks: this.settings.mindMapGraphLinks,
+					mindMapCanvas: this.settings.mindMapCanvas,
+					mindMapMaxRecordings: this.settings.mindMapMaxRecordings,
 				},
 				options,
 			);
 		} finally {
 			this.syncing = false;
 		}
+	}
+
+	async rebuildMindMap(): Promise<void> {
+		if (!this.settings.enableMindMap) {
+			new Notice("HeyPocket Mind Map is off. Turn it on in settings, then try again.");
+			return;
+		}
+		if (!this.settings.mindMapGraphLinks && !this.settings.mindMapCanvas) {
+			new Notice("Turn on graph links or the canvas under HeyPocket Mind Map.");
+			return;
+		}
+		const result = await applyMindMap(this.app, this.settings, []);
+		const firstError = result.errors[0];
+		if (firstError) {
+			new Notice(`HeyPocket Mind Map could not finish: ${firstError}`);
+			return;
+		}
+		const parts: string[] = [];
+		if (result.hubsCreated > 0) parts.push(`created ${result.hubsCreated} hub notes`);
+		if (result.canvasWritten) parts.push("updated the canvas");
+		new Notice(parts.length > 0 ? `HeyPocket Mind Map rebuilt: ${parts.join(", ")}.` : "HeyPocket Mind Map rebuilt.");
 	}
 
 	private async migrateLegacyApiKey(): Promise<void> {
@@ -177,4 +230,16 @@ function nonNegativeInt(value: unknown, fallback: number): number {
 	const parsed = typeof value === "number" ? value : Number(value);
 	if (!Number.isFinite(parsed) || parsed < 0) return fallback;
 	return Math.floor(parsed);
+}
+
+function positiveInt(value: unknown, fallback: number): number {
+	const parsed = typeof value === "number" ? value : Number(value);
+	if (!Number.isFinite(parsed) || parsed < 1) return fallback;
+	return Math.floor(parsed);
+}
+
+function normalizeMindMapFolder(value: unknown): string {
+	if (typeof value !== "string") return DEFAULT_MIND_MAP_FOLDER;
+	const normalized = normalizePath(value.trim());
+	return normalized || DEFAULT_MIND_MAP_FOLDER;
 }

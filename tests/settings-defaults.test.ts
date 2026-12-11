@@ -2,10 +2,83 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { App, PluginManifest, SettingDefinitionItem } from "obsidian";
 
-const notices: string[] = [];
-const intervals: { fn: () => void; ms: number }[] = [];
+const { notices, intervals, commands, createdSettings } = vi.hoisted(() => ({
+	notices: [] as string[],
+	intervals: [] as { fn: () => void; ms: number }[],
+	commands: [] as { id: string; name: string }[],
+	createdSettings: [] as { name: string; desc: string; heading: boolean }[],
+}));
 
 vi.mock("obsidian", () => {
+	class Control {
+		setPlaceholder(): this {
+			return this;
+		}
+
+		setValue(): this {
+			return this;
+		}
+
+		onChange(): this {
+			return this;
+		}
+
+		setButtonText(): this {
+			return this;
+		}
+
+		setCta(): this {
+			return this;
+		}
+
+		onClick(): this {
+			return this;
+		}
+
+		inputEl: { type?: string } = {};
+	}
+
+	class Setting {
+		name = "";
+		desc = "";
+		heading = false;
+
+		constructor() {
+			createdSettings.push(this);
+		}
+
+		setName(name: string): this {
+			this.name = name;
+			return this;
+		}
+
+		setDesc(desc: string): this {
+			this.desc = desc;
+			return this;
+		}
+
+		setHeading(): this {
+			this.heading = true;
+			return this;
+		}
+
+		addText(): Control {
+			return new Control();
+		}
+
+		addToggle(): Control {
+			return new Control();
+		}
+
+		addButton(): Control {
+			return new Control();
+		}
+
+		addComponent(): Control {
+			return new Control();
+		}
+	}
+
 	class Notice {
 		constructor(message: string) {
 			notices.push(message);
@@ -29,7 +102,9 @@ vi.mock("obsidian", () => {
 
 		addSettingTab(): void {}
 
-		addCommand(): void {}
+		addCommand(command: { id: string; name: string }): void {
+			commands.push(command);
+		}
 
 		addRibbonIcon(): HTMLElement {
 			return {} as HTMLElement;
@@ -42,13 +117,14 @@ vi.mock("obsidian", () => {
 
 	class PluginSettingTab {
 		app: unknown;
+		containerEl = {
+			empty(): void {},
+		};
 
 		constructor(app: unknown) {
 			this.app = app;
 		}
 	}
-
-	class Setting {}
 
 	class SecretComponent {}
 
@@ -65,7 +141,18 @@ vi.mock("obsidian", () => {
 		TFile,
 		TFolder,
 		requireApiVersion: () => false,
-		normalizePath: (path: string) => path,
+		normalizePath: (path: string) => {
+			const parts: string[] = [];
+			for (const part of path.replace(/\\/g, "/").split("/")) {
+				if (!part || part === ".") continue;
+				if (part === "..") {
+					parts.pop();
+					continue;
+				}
+				parts.push(part);
+			}
+			return parts.join("/");
+		},
 		requestUrl: () => {
 			throw new Error("network is not used by settings tests");
 		},
@@ -112,6 +199,8 @@ function description(items: SettingDefinitionItem[], id: string): string {
 beforeEach(() => {
 	notices.length = 0;
 	intervals.length = 0;
+	commands.length = 0;
+	createdSettings.length = 0;
 	vi.stubGlobal("window", {
 		setInterval: (fn: () => void, ms: number) => {
 			intervals.push({ fn, ms });
@@ -160,6 +249,45 @@ describe("default sync settings", () => {
 		const { plugin } = createPlugin({ autoSyncIntervalMinutes: -1 });
 		await plugin.loadSettings();
 		expect(plugin.settings.autoSyncIntervalMinutes).toBe(30);
+	});
+
+	it("keeps HeyPocket Mind Map off until the user turns it on", async () => {
+		expect(DEFAULT_SETTINGS.enableMindMap).toBe(false);
+		expect(DEFAULT_SETTINGS.mindMapFolder).toBe("HeyPocket/Mind Map");
+		expect(DEFAULT_SETTINGS.mindMapGraphLinks).toBe(true);
+		expect(DEFAULT_SETTINGS.mindMapCanvas).toBe(true);
+		expect(DEFAULT_SETTINGS.mindMapMaxRecordings).toBe(40);
+
+		const { plugin } = createPlugin({ folder: "Archive" });
+		await plugin.loadSettings();
+		expect(plugin.settings.enableMindMap).toBe(false);
+		expect(plugin.settings.mindMapFolder).toBe("HeyPocket/Mind Map");
+		expect(plugin.settings.mindMapGraphLinks).toBe(true);
+		expect(plugin.settings.mindMapCanvas).toBe(true);
+		expect(plugin.settings.mindMapMaxRecordings).toBe(40);
+		expect(plugin.settings.folder).toBe("Archive");
+	});
+
+	it("normalizes the mind map folder and keeps a saved opt-in", async () => {
+		const { plugin } = createPlugin({
+			enableMindMap: true,
+			mindMapFolder: "\\\\Notes\\\\Mind Map\\\\",
+			mindMapGraphLinks: false,
+			mindMapCanvas: false,
+			mindMapMaxRecordings: 12,
+		});
+		await plugin.loadSettings();
+		expect(plugin.settings.enableMindMap).toBe(true);
+		expect(plugin.settings.mindMapFolder).toBe("Notes/Mind Map");
+		expect(plugin.settings.mindMapGraphLinks).toBe(false);
+		expect(plugin.settings.mindMapCanvas).toBe(false);
+		expect(plugin.settings.mindMapMaxRecordings).toBe(12);
+	});
+
+	it("replaces an invalid canvas limit with 40", async () => {
+		const { plugin } = createPlugin({ mindMapMaxRecordings: 0 });
+		await plugin.loadSettings();
+		expect(plugin.settings.mindMapMaxRecordings).toBe(40);
 	});
 
 	it("does not write settings back to disk while loading", async () => {
@@ -267,16 +395,61 @@ describe("settings copy", () => {
 		);
 	});
 
+	it("registers Rebuild HeyPocket Mind Map", async () => {
+		const { plugin } = createPlugin({ syncOnStartup: false, autoSyncIntervalMinutes: 0 });
+		await plugin.onload();
+		expect(commands).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({ id: "rebuild-mind-map", name: "Rebuild HeyPocket Mind Map" }),
+			]),
+		);
+	});
+
+	it("draws the mind map section with a heading, not a raw heading tag", () => {
+		const { plugin } = createPlugin(null);
+		const tab = new HeyPocketSettingTab(plugin.app, plugin);
+		tab.display();
+		const heading = createdSettings.find((setting) => setting.heading);
+		expect(heading?.name).toBe("HeyPocket Mind Map");
+
+		const items = tab.getSettingDefinitions();
+		expect(description(items, "enable-mind-map")).toBe(
+			"Link people, tags, and topics from your recordings, and optionally write a canvas. Off until you turn it on, so existing notes stay unchanged.",
+		);
+		expect(description(items, "mind-map-folder")).toBe(
+			"Folder for people, topic, and tag notes, and for the canvas file.",
+		);
+		expect(description(items, "mind-map-graph-links")).toBe(
+			"Add a connections section with wikilinks inside each recording note. Run resync all so existing notes pick it up.",
+		);
+		expect(description(items, "mind-map-canvas")).toBe(
+			"Write the canvas file in the mind map folder after each sync. Sync and rebuild replace that file, so keep a copy if you rearrange it.",
+		);
+		expect(description(items, "mind-map-max-recordings")).toBe(
+			"How many of the most recent recordings to place on the canvas. Defaults to 40.",
+		);
+		const names = items.flatMap((item) => ("name" in item && typeof item.name === "string" ? [item.name] : []));
+		expect(names).toContain("HeyPocket Mind Map");
+		expect(names).toContain("Enable HeyPocket Mind Map");
+		expect(names).toContain("Mind map folder");
+		expect(names).toContain("Add Graph View links to notes");
+		expect(names).toContain("Generate Obsidian Canvas");
+		expect(names).toContain("Canvas max recordings");
+	});
+
 	it("states the new defaults in the readme and llms files", () => {
 		const readme = readFileSync("README.md", "utf8");
 		expect(readme).toContain("| Sync on startup | on | Sync once after the workspace is ready. |");
 		expect(readme).toContain("| Auto-sync interval (minutes) | `30` | `0` turns the timer off. |");
+		expect(readme).toContain("| Enable HeyPocket Mind Map | off |");
+		expect(readme).toContain("HeyPocket Mind Map is off by default.");
 
 		const sentence =
 			"Sync on startup is on by default and runs after the workspace is ready. Auto-sync defaults to 30 minutes. 0 turns that timer off.";
 		const full = readFileSync("llms-full.txt", "utf8");
 		const docsFull = readFileSync("docs/llms-full.txt", "utf8");
 		expect(full).toContain(sentence);
+		expect(full).toContain("HeyPocket Mind Map is off by default.");
 		expect(docsFull).toBe(full);
 
 		const preview = readFileSync("docs/preview/readme.html", "utf8");
@@ -292,5 +465,7 @@ describe("settings copy", () => {
 		expect(settingsPreview).toContain('aria-checked="true" aria-label="Sync on startup"');
 		expect(settingsPreview).toContain("Minutes between syncs. Defaults to 30. Use 0 to turn auto-sync off.");
 		expect(settingsPreview).toContain('value="30" aria-label="Auto-sync interval"');
+		expect(settingsPreview).toContain('aria-checked="false" aria-label="Enable HeyPocket Mind Map"');
+		expect(settingsPreview).toContain('value="40" aria-label="Canvas max recordings"');
 	});
 });

@@ -45,6 +45,41 @@ export {
 } from "./note";
 export type { FrontmatterValues, NoteRenderOptions } from "./note";
 
+export {
+	DEFAULT_MIND_MAP_FOLDER,
+	DEFAULT_MIND_MAP_MAX_RECORDINGS,
+	MIND_MAP_CANVAS_FILENAME,
+	MIND_MAP_COLORS,
+	buildMindMapCanvas,
+	cleanMindMapFolder,
+	extractMindMapLinks,
+	extractMindMapTags,
+	extractSpeakerNames,
+	extractTopics,
+	hubNotePath,
+	hubStem,
+	isGenericSpeakerName,
+	mergeMindMapEntries,
+	mindMapCanvasPath,
+	mindMapEntryFromNote,
+	planMindMapFiles,
+	renderConnectionsSection,
+	renderHubNote,
+	serializeMindMapCanvas,
+} from "./mind-map";
+export type {
+	CanvasDocument,
+	CanvasEdge,
+	CanvasFileNode,
+	CanvasTextNode,
+	MindMapCanvasOptions,
+	MindMapEntry,
+	MindMapFilePlan,
+	MindMapHubKind,
+	MindMapLinks,
+	MindMapNoteOptions,
+} from "./mind-map";
+
 export { isOwnedFrontmatterKey, mergeNote, readTagBlock, splitFrontmatter } from "./merge";
 
 export { lookbackStartDate, planSync, selectForFetch } from "./sync";

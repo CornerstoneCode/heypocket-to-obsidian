@@ -1,4 +1,5 @@
-import { PluginSettingTab, SecretComponent, Setting, requireApiVersion, type App, type SettingDefinitionItem } from "obsidian";
+import { PluginSettingTab, SecretComponent, Setting, normalizePath, requireApiVersion, type App, type SettingDefinitionItem } from "obsidian";
+import { DEFAULT_MIND_MAP_FOLDER } from "./core";
 import type HeyPocketSyncPlugin from "./main";
 
 const FALLBACK_SECRET_ID = "heypocket-api-key";
@@ -11,6 +12,7 @@ interface SettingRow {
 	id: string;
 	name: string;
 	desc: string;
+	heading?: boolean;
 	apply: (setting: Setting) => void;
 }
 
@@ -56,14 +58,25 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 
 	/** Used by Obsidian 1.13 and later, including settings search. */
 	getSettingDefinitions(): SettingDefinitionItem[] {
-		return this.rows().map((row) => ({
-			id: row.id,
-			name: row.name,
-			desc: row.desc,
-			render: (setting: Setting) => {
-				row.apply(setting);
-			},
-		}));
+		return this.rows().map((row) => {
+			if (row.heading) {
+				return {
+					id: row.id,
+					name: row.name,
+					render: (setting: Setting) => {
+						setting.setName("HeyPocket Mind Map").setHeading();
+					},
+				};
+			}
+			return {
+				id: row.id,
+				name: row.name,
+				desc: row.desc,
+				render: (setting: Setting) => {
+					row.apply(setting);
+				},
+			};
+		});
 	}
 
 	/**
@@ -74,6 +87,10 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 		const { containerEl } = this;
 		containerEl.empty();
 		for (const row of this.rows()) {
+			if (row.heading) {
+				new Setting(containerEl).setName("HeyPocket Mind Map").setHeading();
+				continue;
+			}
 			const setting = new Setting(containerEl).setName(row.name).setDesc(row.desc);
 			row.apply(setting);
 		}
@@ -218,6 +235,89 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 					);
 				},
 			},
+			{
+				id: "mind-map-heading",
+				name: "HeyPocket Mind Map",
+				desc: "",
+				heading: true,
+				apply: (setting) => {
+					setting.setHeading();
+				},
+			},
+			{
+				id: "enable-mind-map",
+				name: "Enable HeyPocket Mind Map",
+				desc: "Link people, tags, and topics from your recordings, and optionally write a canvas. Off until you turn it on, so existing notes stay unchanged.",
+				apply: (setting) => {
+					setting.addToggle((toggle) =>
+						toggle.setValue(this.plugin.settings.enableMindMap).onChange(async (value) => {
+							this.plugin.settings.enableMindMap = value;
+							await this.plugin.saveSettings();
+						}),
+					);
+				},
+			},
+			{
+				id: "mind-map-folder",
+				name: "Mind map folder",
+				desc: "Folder for people, topic, and tag notes, and for the canvas file.",
+				apply: (setting) => {
+					setting.addText((text) =>
+						text
+							.setPlaceholder(DEFAULT_MIND_MAP_FOLDER)
+							.setValue(this.plugin.settings.mindMapFolder)
+							.onChange(async (value) => {
+								const normalized = normalizePath(value.trim());
+								this.plugin.settings.mindMapFolder = normalized || DEFAULT_MIND_MAP_FOLDER;
+								await this.plugin.saveSettings();
+							}),
+					);
+				},
+			},
+			{
+				id: "mind-map-graph-links",
+				name: "Add Graph View links to notes",
+				desc: "Add a connections section with wikilinks inside each recording note. Run resync all so existing notes pick it up.",
+				apply: (setting) => {
+					setting.addToggle((toggle) =>
+						toggle.setValue(this.plugin.settings.mindMapGraphLinks).onChange(async (value) => {
+							this.plugin.settings.mindMapGraphLinks = value;
+							await this.plugin.saveSettings();
+						}),
+					);
+				},
+			},
+			{
+				id: "mind-map-canvas",
+				name: "Generate Obsidian Canvas",
+				desc: "Write the canvas file in the mind map folder after each sync. Sync and rebuild replace that file, so keep a copy if you rearrange it.",
+				apply: (setting) => {
+					setting.addToggle((toggle) =>
+						toggle.setValue(this.plugin.settings.mindMapCanvas).onChange(async (value) => {
+							this.plugin.settings.mindMapCanvas = value;
+							await this.plugin.saveSettings();
+						}),
+					);
+				},
+			},
+			{
+				id: "mind-map-max-recordings",
+				name: "Canvas max recordings",
+				desc: "How many of the most recent recordings to place on the canvas. Defaults to 40.",
+				apply: (setting) => {
+					setting.addText((text) =>
+						text
+							.setPlaceholder("40")
+							.setValue(String(this.plugin.settings.mindMapMaxRecordings))
+							.onChange(async (value) => {
+								const parsed = parsePositiveInt(value);
+								if (parsed === null) return;
+								this.plugin.settings.mindMapMaxRecordings = parsed;
+								await this.plugin.saveSettings();
+							}),
+					);
+				},
+			},
 		];
 	}
 
@@ -279,6 +379,12 @@ function parseNonNegativeInt(value: string): number | null {
 	const parsed = Number(value);
 	if (!Number.isFinite(parsed) || parsed < 0) return null;
 	return Math.floor(parsed);
+}
+
+function parsePositiveInt(value: string): number | null {
+	const parsed = parseNonNegativeInt(value);
+	if (parsed === null || parsed < 1) return null;
+	return parsed;
 }
 
 export { FALLBACK_SECRET_ID };

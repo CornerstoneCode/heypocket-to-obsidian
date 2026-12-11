@@ -112,7 +112,7 @@ Write anything you want here. The plugin will not change it.
 <p>File names drop characters that are illegal on Windows. If the target name is already used by a different note, the recording id is appended. An existing note is not renamed.</p>
 <h2>Settings</h2>
 <p><img src="docs/images/settings.png" alt="Static render of the HeyPocket Sync settings rows: API key, folder, filename pattern, sync on startup, auto-sync interval, include transcript, include action items, how far back, Sync now, and Resync all."></p>
-<p>The image shows the settings rows defined in <code>src/settings.ts</code>, with the default values. The API key control in the image is the password field used when Obsidian secret storage is unavailable. On Obsidian 1.11.4 and later that row is Obsidian's secret picker, and the description says the key is not written to <code>data.json</code>. The purple button is how Obsidian draws a call-to-action button. This is not a screenshot of the Obsidian app.</p>
+<p>The image shows the sync settings rows. HeyPocket Mind Map is a separate section below them, listed in the table. The API key control in the image is the password field used when Obsidian secret storage is unavailable. On Obsidian 1.11.4 and later that row is Obsidian's secret picker, and the description says the key is not written to <code>data.json</code>. The purple button is how Obsidian draws a call-to-action button. This is not a screenshot of the Obsidian app.</p>
 <table>
 <thead>
 <tr>
@@ -162,9 +162,35 @@ Write anything you want here. The plugin will not change it.
 <td><code>30</code></td>
 <td>Passed as <code>start_date</code> on every sync. <code>0</code> fetches all history.</td>
 </tr>
+<tr>
+<td>Enable HeyPocket Mind Map</td>
+<td>off</td>
+<td>Local links for people, tags, and topics, plus an optional canvas. Existing notes stay unchanged until you turn it on.</td>
+</tr>
+<tr>
+<td>Mind map folder</td>
+<td><code>HeyPocket/Mind Map</code></td>
+<td>Folder for hub notes and the canvas file.</td>
+</tr>
+<tr>
+<td>Add Graph View links to notes</td>
+<td>on</td>
+<td>Adds a Connections section when the mind map is on. Run <strong>Resync all</strong> after changing this.</td>
+</tr>
+<tr>
+<td>Generate Obsidian Canvas</td>
+<td>on</td>
+<td>Writes the canvas after each sync when the mind map is on. The file is replaced on the next sync or rebuild.</td>
+</tr>
+<tr>
+<td>Canvas max recordings</td>
+<td><code>40</code></td>
+<td>How many of the most recent recordings to place on the canvas.</td>
+</tr>
 </tbody>
 </table>
-<p>Commands: <strong>Sync now</strong> and <strong>Resync all</strong>. A microphone ribbon icon runs Sync now.</p>
+<p>Commands: <strong>Sync now</strong>, <strong>Resync all</strong>, and <strong>Rebuild HeyPocket Mind Map</strong>. A microphone ribbon icon runs Sync now.</p>
+<p>HeyPocket Mind Map is off by default. It links people, tags, and topics on your device and can write an Obsidian canvas. It does not call an AI service.</p>
 <p>The list API filters by recording date, not by "changed since last sync". Notes already in the vault are left alone when their recording falls outside the window.</p>
 <h2>Questions</h2>
 <h3>How do I sync HeyPocket to Obsidian?</h3>
