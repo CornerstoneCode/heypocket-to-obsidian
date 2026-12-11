@@ -104,6 +104,37 @@ export class PocketClient {
 		return recordings;
 	}
 
+	/**
+	 * One list request with `limit=1`. Does not page and does not retry.
+	 * Used by the Test connection button.
+	 */
+	async probeConnection(): Promise<{ total: number | null; remaining: string | null; limit: string | null }> {
+		if (!this.apiKey) {
+			throw new PocketApiError("API key is empty.");
+		}
+		const url = `${API_BASE_URL}/public/recordings?page=1&limit=1`;
+		let response: HttpResponse;
+		try {
+			response = await this.request({
+				url,
+				method: "GET",
+				headers: {
+					Authorization: `Bearer ${this.apiKey}`,
+					Accept: "application/json",
+				},
+			});
+		} catch (error) {
+			throw new PocketApiError(networkMessage(error));
+		}
+		const body = parseEnvelope<Recording[]>(response);
+		const total = body.pagination?.total;
+		return {
+			total: typeof total === "number" && Number.isFinite(total) ? total : null,
+			remaining: cleanHeader(headerValue(response.headers, "x-ratelimit-remaining")),
+			limit: cleanHeader(headerValue(response.headers, "x-ratelimit-limit")),
+		};
+	}
+
 	async getRecording(id: string, options: GetRecordingOptions): Promise<Recording> {
 		const trimmed = id.trim();
 		if (!trimmed) {
@@ -250,6 +281,11 @@ function networkMessage(error: unknown): string {
 		return `Network error: ${error.message}`;
 	}
 	return "Network error while calling Pocket.";
+}
+
+function cleanHeader(value: string | undefined): string | null {
+	const trimmed = value?.trim();
+	return trimmed ? trimmed : null;
 }
 
 function clampLimit(limit: number): number {

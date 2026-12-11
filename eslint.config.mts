@@ -36,7 +36,7 @@ export default defineConfig(
 			"obsidianmd/ui/sentence-case": [
 				"warn",
 				{
-					brands: ["HeyPocket", "Pocket", "Obsidian"],
+					brands: ["HeyPocket", "Pocket", "Obsidian", "Daily Notes", "Bases", "Tasks"],
 					acronyms: ["API", "UTC", "YYYY", "MM", "DD", "HH"],
 				},
 			],

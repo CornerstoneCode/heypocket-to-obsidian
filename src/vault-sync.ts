@@ -2,9 +2,13 @@ import { Notice, TFile, TFolder, normalizePath, requestUrl, type App } from "obs
 import {
 	PocketApiError,
 	PocketClient,
+	connectionFailureMessage,
+	connectionSuccessMessage,
 	lookbackStartDate,
 	mergeNote,
+	parseSpeakerAliases,
 	planSync,
+	recordingMatchesTagFilter,
 	renderNewNote,
 	selectForFetch,
 	type ExistingNote,
@@ -12,14 +16,33 @@ import {
 	type HttpResponse,
 	type Recording,
 } from "./core";
+import { linkRecordingsIntoDailyNotes, writeActionItemsRollup, writeBasesView, type DailyLinkInput } from "./vault-features";
 
 export interface VaultSyncSettings {
 	apiKey: string;
 	folder: string;
 	filenamePattern: string;
+	notePathTemplate: string;
 	includeTranscript: boolean;
 	includeActionItems: boolean;
 	lookbackDays: number;
+	includeTags: string;
+	excludeTags: string;
+	linkDailyNotes: boolean;
+	dailyNotesHeading: string;
+	dailyNotesFolder: string;
+	enableBasesView: boolean;
+	enableActionItemsRollup: boolean;
+	actionItemsRollupPath: string;
+	useTasksDueDateFormat: boolean;
+	speakerAliases: string;
+}
+
+export interface VaultSyncResult {
+	ok: boolean;
+	created: number;
+	updated: number;
+	errors: string[];
 }
 
 export interface VaultSyncOptions {
@@ -35,7 +58,20 @@ const DEFAULT_PATTERN = "YYYY-MM-DD Title";
  * Obsidian adapter. HTTP goes through requestUrl so the plugin works on mobile.
  * Core planning and markdown rendering stay free of Obsidian imports.
  */
-export async function runVaultSync(app: App, settings: VaultSyncSettings, options: VaultSyncOptions): Promise<void> {
+export async function probePocketConnection(apiKey: string): Promise<string> {
+	const client = new PocketClient({
+		apiKey,
+		request: (request) => obsidianRequest(request),
+		maxAttempts: 1,
+	});
+	try {
+		return connectionSuccessMessage(await client.probeConnection());
+	} catch (error) {
+		return connectionFailureMessage(error);
+	}
+}
+
+export async function runVaultSync(app: App, settings: VaultSyncSettings, options: VaultSyncOptions): Promise<VaultSyncResult> {
 	const apiKey = settings.apiKey.trim();
 	const folder = settings.folder.trim() || DEFAULT_FOLDER;
 	const filenamePattern = settings.filenamePattern.trim() || DEFAULT_PATTERN;
@@ -51,12 +87,16 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 			limit: 100,
 		});
 	} catch (error) {
-		new Notice(`HeyPocket sync failed: ${redact(errorMessage(error), apiKey)}`);
-		return;
+		const message = redact(errorMessage(error), apiKey);
+		new Notice(`HeyPocket sync failed: ${message}`);
+		return { ok: false, created: 0, updated: 0, errors: [message] };
 	}
 
+	const visible = listed.filter((recording) =>
+		recordingMatchesTagFilter(recording, settings.includeTags, settings.excludeTags),
+	);
 	const existing = indexExisting(app);
-	const selection = selectForFetch(listed, existing, options.force);
+	const selection = selectForFetch(visible, existing, options.force);
 	const detailed: Recording[] = [];
 	const errors: string[] = [];
 
@@ -77,16 +117,21 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 		existing,
 		folder,
 		filenamePattern,
+		notePathTemplate: settings.notePathTemplate,
 		force: options.force,
 		isPathTaken: (path) => app.vault.getAbstractFileByPath(normalizePath(path)) !== null,
 	});
 
 	let created = 0;
 	let updated = 0;
+	const aliases = parseSpeakerAliases(settings.speakerAliases);
 	const renderOptions = {
 		includeTranscript: settings.includeTranscript,
 		includeActionItems: settings.includeActionItems,
+		tasksDueDate: settings.useTasksDueDateFormat,
+		speakerAliases: aliases,
 	};
+	const linked: DailyLinkInput[] = [];
 
 	for (const action of plan.creates) {
 		try {
@@ -94,6 +139,7 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 			await ensureFolder(app, parentFolder(path));
 			await app.vault.create(path, renderNewNote(action.recording, renderOptions));
 			created += 1;
+			linked.push({ path, recording: action.recording });
 		} catch (error) {
 			errors.push(`${action.id}: ${redact(errorMessage(error), apiKey)}`);
 		}
@@ -108,10 +154,31 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 		try {
 			await app.vault.process(file, (data) => mergeNote(data, action.recording, renderOptions));
 			updated += 1;
+			linked.push({ path: action.path, recording: action.recording });
 		} catch (error) {
 			errors.push(`${action.id}: ${redact(errorMessage(error), apiKey)}`);
 		}
 	}
+
+	for (const skip of [...selection.unchanged, ...plan.skips]) {
+		const recording = visible.find((item) => item.id === skip.id) ?? detailed.find((item) => item.id === skip.id);
+		if (!recording) continue;
+		linked.push({ path: skip.path, recording });
+	}
+
+	errors.push(
+		...(await linkRecordingsIntoDailyNotes(
+			app,
+			{
+				enabled: settings.linkDailyNotes,
+				heading: settings.dailyNotesHeading,
+				folderOverride: settings.dailyNotesFolder,
+			},
+			linked,
+		)),
+	);
+	errors.push(...(await writeBasesView(app, folder, settings.enableBasesView)));
+	errors.push(...(await writeActionItemsRollup(app, settings.actionItemsRollupPath, settings.enableActionItemsRollup)));
 
 	const duplicates = uniqueDuplicates([...selection.duplicates, ...plan.duplicates]);
 	const skipped = selection.unchanged.length + plan.skips.length;
@@ -125,6 +192,7 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 		},
 		options.reason,
 	);
+	return { ok: errors.length === 0, created, updated, errors };
 }
 
 async function obsidianRequest(request: HttpRequest): Promise<HttpResponse> {

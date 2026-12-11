@@ -27,10 +27,10 @@ describe("community plugin manifest", () => {
 		isDesktopOnly: boolean;
 	};
 
-	it("points authorUrl at the GitHub profile and keeps the 1.0.0 release fields aligned", () => {
+	it("points authorUrl at the GitHub profile and keeps the 1.2.0 release fields aligned", () => {
 		expect(manifest.id).toBe("heypocket-sync");
 		expect(manifest.name).toBe("HeyPocket Sync");
-		expect(manifest.version).toBe("1.0.0");
+		expect(manifest.version).toBe("1.2.0");
 		expect(manifest.minAppVersion).toBe("1.5.0");
 		expect(manifest.author).toBe("Mike Gotfryd");
 		expect(manifest.authorUrl).toBe("https://github.com/CornerstoneCode");

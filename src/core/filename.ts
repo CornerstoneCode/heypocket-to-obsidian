@@ -80,6 +80,108 @@ export function notePath(folder: string, filename: string): string {
 	return [...segments, `${safeStem}.md`].join("/");
 }
 
+export interface NotePathParts {
+	title: string;
+	iso?: string;
+	id: string;
+}
+
+const NOTE_PATH_TOKEN = /\{\{\s*(year|month|day|date|title|id|hour|minute)\s*\}\}/gi;
+
+/**
+ * Turn an older filename pattern into a note path template.
+ * `YYYY-MM-DD Title` becomes `{{date}} {{title}}`.
+ */
+export function filenamePatternToTemplate(pattern: string): string {
+	const trimmed = pattern.trim();
+	if (!trimmed || trimmed === "YYYY-MM-DD Title") return "{{date}} {{title}}";
+	return trimmed
+		.replaceAll("YYYY-MM-DD", "{{date}}")
+		.replaceAll("YYYY", "{{year}}")
+		.replaceAll("DD", "{{day}}")
+		.replaceAll("HH", "{{hour}}")
+		.replaceAll("mm", "{{minute}}")
+		.replaceAll("MM", "{{month}}")
+		.replaceAll("Title", "{{title}}");
+}
+
+/**
+ * Path inside the notes folder. Slashes in the template are folders.
+ * Token values are sanitized before they are joined, so a title cannot add a folder.
+ */
+export function renderNotePathTemplate(folder: string, template: string, parts: NotePathParts): string {
+	const dt = parseUtcParts(parts.iso);
+	const date = dt ? `${dt.yyyy}-${dt.mm}-${dt.dd}` : "undated";
+	const values: Record<string, string> = {
+		year: dt?.yyyy ?? "undated",
+		month: dt?.mm ?? "00",
+		day: dt?.dd ?? "00",
+		date,
+		hour: dt?.hh ?? "00",
+		minute: dt?.min ?? "00",
+		title: sanitizeFilename(parts.title.trim() || "Untitled"),
+		id: sanitizeFilename(parts.id.trim() || "id"),
+	};
+	const pattern = template.trim() || "{{date}} {{title}}";
+	const rendered = pattern.replace(NOTE_PATH_TOKEN, (_token, name: string) => values[name.toLowerCase()] ?? "");
+	const relative = rendered.split(/[\\/]+/).map(sanitizePathSegment).filter((segment) => segment.length > 0);
+	const stem = relative.pop() ?? "Untitled";
+	const folderPath = [...splitPath(folder), ...relative].join("/");
+	return notePath(folderPath, stem);
+}
+
+/**
+ * Clean a user-entered vault path. The last segment keeps `.md` or `.base`.
+ * `..` segments are dropped.
+ */
+export function sanitizeVaultFilePath(path: string, fallback: string): string {
+	const raw = (path.trim() || fallback).replace(/\\/g, "/");
+	const segments = raw
+		.split("/")
+		.map((segment) => segment.trim())
+		.filter((segment) => segment.length > 0 && segment !== "." && segment !== "..");
+	if (segments.length === 0) return fallback;
+	const file = segments.pop() ?? "note.md";
+	const dot = file.lastIndexOf(".");
+	const extension = dot > 0 ? file.slice(dot).toLowerCase() : ".md";
+	const stem = dot > 0 ? file.slice(0, dot) : file;
+	const safeExtension = extension === ".md" || extension === ".base" ? extension : ".md";
+	const folders = segments.map(sanitizePathSegment).filter((segment) => segment.length > 0);
+	return [...folders, `${sanitizeFilename(stem)}${safeExtension}`].join("/");
+}
+
+/** Join a folder and a file name, keeping the file's extension. */
+export function joinVaultPath(folder: string, filename: string): string {
+	const segments = splitPath(folder);
+	const file = filename.trim().replace(/\\/g, "/").split("/").filter((segment) => segment.length > 0).pop() ?? "note.md";
+	const dot = file.lastIndexOf(".");
+	const extension = dot > 0 ? file.slice(dot) : "";
+	const stem = extension ? file.slice(0, dot) : file;
+	const safeStem = sanitizeFilename(stem);
+	const safeExtension = extension.replace(/[^\w.]/g, "") || "";
+	return [...segments, `${safeStem}${safeExtension}`].join("/");
+}
+
+/**
+ * Pick a path that is not already taken. The suffix is added to the file name, not the folders.
+ */
+export function allocateRenderedPath(path: string, id: string, isTaken: (path: string) => boolean): string {
+	if (!isTaken(path)) return path;
+	const slug = sanitizeFilename(id).slice(0, 24) || "id";
+	const md = path.toLowerCase().endsWith(".md");
+	const stemPath = md ? path.slice(0, -3) : path;
+	for (let attempt = 1; attempt < 100; attempt++) {
+		const suffix = attempt === 1 ? slug : `${slug}-${attempt}`;
+		const candidate = `${stemPath}-${suffix}${md ? ".md" : ""}`;
+		if (!isTaken(candidate)) return candidate;
+	}
+	return `${stemPath}-${slug}-extra${md ? ".md" : ""}`;
+}
+
+function splitPath(folder: string): string[] {
+	return folder.split(/[\\/]+/).map(sanitizePathSegment).filter((segment) => segment.length > 0);
+}
+
 /**
  * Pick a path that is not already taken. The first collision appends a short id.
  * Later collisions add a counter.

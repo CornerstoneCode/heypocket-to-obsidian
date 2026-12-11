@@ -8,13 +8,16 @@ on:
 permissions:
   contents: write
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -44,6 +47,25 @@ jobs:
             echo "No release assets were produced."
             exit 1
           fi
-          gh release create "$tag" \
-            --title "$tag" \
-            "${assets[@]}"
+          notes_file="$(mktemp)"
+          export RELEASE_TAG="$tag"
+          export NOTES_FILE="$notes_file"
+          if node --experimental-strip-types --input-type=module <<'EOF'
+          import { readFileSync, writeFileSync } from "node:fs";
+          import { extractChangelogSection } from "./src/core/changelog.ts";
+
+          const notes = extractChangelogSection(readFileSync("CHANGELOG.md", "utf8"), process.env.RELEASE_TAG ?? "");
+          if (!notes) process.exit(2);
+          writeFileSync(process.env.NOTES_FILE ?? "", `${notes}\n`);
+          EOF
+          then
+            gh release create "$tag" \
+              --title "$tag" \
+              --notes-file "$notes_file" \
+              "${assets[@]}"
+          else
+            gh release create "$tag" \
+              --title "$tag" \
+              --generate-notes \
+              "${assets[@]}"
+          fi
