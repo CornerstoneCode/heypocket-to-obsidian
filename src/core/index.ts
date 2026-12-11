@@ -115,6 +115,7 @@ export {
 	renderConnectionsSection,
 	renderHubNote,
 	canonicalTopicName,
+	isManagedHubBody,
 	serializeMindMapCanvas,
 	shouldWriteCanvas,
 } from "./mind-map";
@@ -122,11 +123,15 @@ export type {
 	CanvasDocument,
 	CanvasEdge,
 	CanvasFileNode,
+	CanvasGroupNode,
+	CanvasSide,
 	CanvasTextNode,
+	HubRelatedLink,
 	MindMapCanvasOptions,
 	MindMapEntry,
 	MindMapFilePlan,
 	MindMapHubKind,
+	MindMapHubWrite,
 	MindMapLinks,
 	MindMapNoteOptions,
 } from "./mind-map";

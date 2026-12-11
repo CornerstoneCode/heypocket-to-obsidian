@@ -17,6 +17,7 @@ import {
 	serializeMindMapCanvas,
 	type CanvasDocument,
 	type CanvasFileNode,
+	type CanvasGroupNode,
 	type CanvasTextNode,
 	type MindMapEntry,
 	type Recording,
@@ -67,6 +68,10 @@ function overlaps(
 	return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
+function isGroup(node: CanvasDocument["nodes"][number]): node is CanvasGroupNode {
+	return node.type === "group";
+}
+
 function assertCanvas(canvas: CanvasDocument): void {
 	expect(Array.isArray(canvas.nodes)).toBe(true);
 	expect(Array.isArray(canvas.edges)).toBe(true);
@@ -74,7 +79,7 @@ function assertCanvas(canvas: CanvasDocument): void {
 	for (const node of canvas.nodes) {
 		expect(ids.has(node.id)).toBe(false);
 		ids.add(node.id);
-		expect(node.type === "file" || node.type === "text").toBe(true);
+		expect(node.type === "file" || node.type === "text" || node.type === "group").toBe(true);
 		expect(Number.isInteger(node.x)).toBe(true);
 		expect(Number.isInteger(node.y)).toBe(true);
 		expect(Number.isInteger(node.width)).toBe(true);
@@ -86,12 +91,16 @@ function assertCanvas(canvas: CanvasDocument): void {
 		expect(node.color).toMatch(/^#[0-9A-Fa-f]{6}$/);
 		if (node.type === "file") expect(node.file.length).toBeGreaterThan(0);
 		if (node.type === "text") expect(node.text.length).toBeGreaterThan(0);
+		if (node.type === "group") expect(node.label.length).toBeGreaterThan(0);
 	}
 	for (let i = 0; i < canvas.nodes.length; i++) {
 		for (let j = i + 1; j < canvas.nodes.length; j++) {
 			const left = canvas.nodes[i];
 			const right = canvas.nodes[j];
 			if (!left || !right) continue;
+			const leftGroup = isGroup(left);
+			const rightGroup = isGroup(right);
+			if (leftGroup !== rightGroup) continue;
 			expect(overlaps(left, right), `${left.id} overlaps ${right.id}`).toBe(false);
 		}
 	}
@@ -282,7 +291,9 @@ describe("hub notes", () => {
 		const topic = plan.hubs.find((hub) => hub.path.endsWith("Key Decisions.md"));
 		expect(topic?.body).toContain("type: heypocket-topic");
 		expect(topic?.body).not.toContain("source:");
-		expect(topic?.body).not.toContain("Alice");
+		expect(topic?.body).toContain("[[HeyPocket/Mind Map/People/Alice|Alice]] (1 recording)");
+		expect(plan.hubRefreshes.map((hub) => hub.path)).toEqual(["HeyPocket/Mind Map/People/Alice.md"]);
+		expect(plan.hubRefreshes[0]?.body).toContain("[[HeyPocket/Mind Map/Topics/Key Decisions|Key Decisions]] (1 recording)");
 	});
 
 	it("creates no hub notes when graph links are off", () => {
@@ -447,8 +458,10 @@ describe("json canvas", () => {
 			[entry({ id: "solo", path: "HeyPocket/Solo.md", recordedAt: "2026-05-01" })],
 			options,
 		);
-		expect(canvas.nodes).toHaveLength(1);
+		const files = canvas.nodes.filter((node) => node.type === "file");
+		expect(files).toHaveLength(1);
 		expect(canvas.edges).toEqual([]);
-		expect(canvas.nodes[0]).toMatchObject({ type: "file", file: "HeyPocket/Solo.md", color: "#108474" });
+		expect(files[0]).toMatchObject({ type: "file", file: "HeyPocket/Solo.md", color: "#108474" });
+		expect(canvas.nodes.filter(isGroup).map((node) => node.label)).toEqual(["Recordings"]);
 	});
 });

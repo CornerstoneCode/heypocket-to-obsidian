@@ -27,9 +27,19 @@ const HUB_WIDTH = 240;
 const HUB_HEIGHT = 96;
 const RECORDING_WIDTH = 360;
 const RECORDING_HEIGHT = 150;
-const GAP_Y = 36;
-const GAP_X = 48;
-const BAND_GAP = 96;
+/** Vertical space between cards. Obsidian draws a file title above the card, so this stays at least 60px. */
+const CARD_GAP_Y = 60;
+const COLUMN_GAP = 160;
+const GROUP_PAD = 48;
+const TAG_LANE_GAP = 96;
+
+/** Light frames so the column reads as a group without competing with the cards. */
+const GROUP_COLORS = {
+	person: "#E4EAED",
+	recording: "#E5F4F1",
+	topic: "#F1ECFE",
+	tag: "#E7F6F3",
+} as const;
 
 const BOILERPLATE_HEADINGS = new Set([
 	"summary",
@@ -61,6 +71,59 @@ const STOPWORDS = new Set([
 	"let", "lets", "dont", "doesnt", "im", "ive", "youre", "were", "thats", "theres",
 ]);
 
+/**
+ * Single-word fallback topics. These pad a recording when a heading is thin,
+ * and they are too generic to stand as their own hub.
+ */
+const GENERIC_TOPIC_WORDS = new Set([
+	"first", "second", "third", "fourth", "fifth", "next", "last", "previous", "upcoming",
+	"rate", "rates", "launch", "launches", "update", "updates", "updated",
+	"review", "reviews", "notes", "note", "meeting", "meetings", "call", "calls",
+	"team", "teams", "work", "plan", "plans", "planning", "items", "item",
+	"details", "detail", "overview", "overviews", "summary", "summaries",
+	"general", "misc", "miscellaneous", "various", "additional", "extra", "overall",
+	"discussion", "discussions", "follow", "following", "followup",
+	"status", "intro", "introduction", "conclusion", "recap", "agenda", "minutes",
+	"info", "information", "topic", "topics",
+	"weekly", "daily", "monthly",
+	"new", "old", "current", "quick", "brief", "main", "key",
+	"action", "actions", "step", "steps", "question", "questions",
+	"takeaway", "takeaways", "sync", "checkin", "todo", "todos",
+	"basic", "simple", "stuff", "things", "thing", "wrap", "wrapup",
+]);
+
+/**
+ * Short English words that should stay Title Case when a heading is written in all caps.
+ * "OPEN QUESTIONS" stays "Open Questions". Tokens in ACRONYM_CANONICAL are excluded.
+ */
+const COMMON_SHORT_WORDS = new Set([
+	"a", "an", "the", "and", "or", "but", "if", "of", "to", "for", "in", "on", "at", "by", "as", "is", "are", "was",
+	"be", "its", "we", "you", "they", "our", "your", "not", "no", "yes", "do", "did", "all", "any", "some", "more",
+	"most", "into", "over", "than", "so", "very", "here", "what", "who", "how", "why", "with", "from", "this", "that",
+	"have", "been", "were", "them", "will", "just", "also", "then", "when", "which", "where", "there", "their", "about",
+	"after", "other", "these", "those", "open", "hands", "team", "plan", "note", "notes", "call", "work", "next", "rate",
+	"item", "items", "data", "user", "users", "file", "name", "time", "week", "home", "list", "view", "mode", "test",
+	"code", "full", "high", "good", "best", "long", "free", "help", "cost", "risk", "goal", "task", "role", "page",
+	"real", "ship", "first", "last", "new", "old", "key", "main", "sync", "part", "step", "done", "back", "each", "both",
+	"many", "much", "less", "meet", "talk", "idea", "issue", "docs", "spec", "flow", "path", "type", "form", "text",
+	"line", "body", "head", "left", "true", "half", "live", "beta", "demo", "info", "sale", "deal", "lead", "graph",
+	"once", "still", "make", "made", "like", "well", "need", "want", "year", "day", "days", "bugs", "fix", "kind",
+	"only", "such", "same", "too", "via", "per", "out", "off", "down", "null", "none", "paid", "chat", "ideas",
+]);
+
+/** Canonical spelling for acronyms, including mixed-case forms such as iOS and SaaS. */
+const ACRONYM_CANONICAL = [
+	"AI", "API", "APIs", "AWS", "B2B", "B2C", "BI", "CD", "CDN", "CEO", "CFO", "CI", "CIO", "CLI",
+	"COO", "CPU", "CRM", "CSS", "CTA", "CTO", "DB", "DNS", "DRI", "ETA", "FAQ", "GCP", "GDPR", "GPU",
+	"HR", "HTML", "HTTP", "HTTPS", "IDE", "IoT", "IP", "IT", "JSON", "KPI", "KPIs", "LLM", "LLMs",
+	"ML", "MVP", "MVPs", "NLP", "OCR", "OK", "OKR", "OKRs", "OS", "PDF", "PHP", "PM", "PR", "PRs",
+	"QA", "Q1", "Q2", "Q3", "Q4", "RAG", "REST", "ROI", "RPA", "SDK", "SDKs", "SEO", "SLA", "SLAs",
+	"SMS", "SQL", "SRE", "SSH", "SSO", "UI", "UX", "URL", "URLs", "VIP", "VM", "VPC", "XML", "YAML",
+	"CI/CD", "UI/UX", "iOS", "SaaS", "GraphQL",
+] as const;
+
+const ACRONYM_FORMS = new Map<string, string>(ACRONYM_CANONICAL.map((form) => [form.toLowerCase(), form]));
+
 /** SPEAKER_00, Speaker 1, and the generic self label Me. Longer names such as Megan stay. */
 const GENERIC_SPEAKER = /^(speaker[\s_-]*#?[\s_-]*\d+|spk[\s_-]*#?[\s_-]*\d+|speaker|unknown|unnamed|participant|me|myself)$/i;
 
@@ -84,8 +147,15 @@ export interface MindMapNoteOptions {
 	graphLinks: boolean;
 }
 
+export interface MindMapHubWrite {
+	path: string;
+	body: string;
+}
+
 export interface MindMapFilePlan {
-	hubs: { path: string; body: string }[];
+	hubs: MindMapHubWrite[];
+	/** Existing person and topic hubs whose generated body may be refreshed. */
+	hubRefreshes: MindMapHubWrite[];
 	canvasPath: string | null;
 	canvasBody: string | null;
 }
@@ -119,17 +189,37 @@ export interface CanvasTextNode {
 	color: string;
 }
 
+export interface CanvasGroupNode {
+	id: string;
+	type: "group";
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	label: string;
+	color: string;
+}
+
+export type CanvasSide = "left" | "right" | "top" | "bottom";
+
 export interface CanvasEdge {
 	id: string;
 	fromNode: string;
 	toNode: string;
-	fromSide: "left" | "right";
-	toSide: "left" | "right";
+	fromSide: CanvasSide;
+	toSide: CanvasSide;
 }
 
 export interface CanvasDocument {
-	nodes: Array<CanvasFileNode | CanvasTextNode>;
+	nodes: Array<CanvasFileNode | CanvasTextNode | CanvasGroupNode>;
 	edges: CanvasEdge[];
+}
+
+/** A related hub, with the number of recordings that mention both sides. */
+export interface HubRelatedLink {
+	label: string;
+	target: string;
+	count: number;
 }
 
 interface Box {
@@ -185,12 +275,19 @@ export function extractTopics(title: string, summaryMarkdown: string): string[] 
 
 /**
  * One casing for a topic, so "Open questions" and "Open Questions" share a hub file and a wikilink.
- * Each word is Title Case. The result is safe to use as a filename stem.
+ * Each word is Title Case. Acronyms such as API, Q1, B2B, CI/CD, and APIs keep their canonical form.
+ * A slash stays in the name. The hub file path still runs through hubStem, which removes it.
  */
 export function canonicalTopicName(name: string): string {
 	const cleaned = name.normalize("NFKC").replace(/[#^[\]|]/g, " ").replace(/\s+/g, " ").trim();
 	if (!cleaned) return "";
-	return hubStem(titleCaseWords(cleaned));
+	return sanitizeTopicName(titleCaseWords(cleaned));
+}
+
+/** Keep slash acronyms such as CI/CD. Each side is still a safe filename piece. */
+function sanitizeTopicName(value: string): string {
+	const parts = value.split("/").map((part) => hubStem(part)).filter((part) => part.length > 0);
+	return parts.join("/");
 }
 
 export function renderConnectionsSection(
@@ -215,7 +312,7 @@ export function hubNotePath(folder: string, kind: MindMapHubKind, name: string):
 	return [...(base ? [base] : []), group, `${stem}.md`].join("/");
 }
 
-export function renderHubNote(kind: MindMapHubKind, name: string): string {
+export function renderHubNote(kind: MindMapHubKind, name: string, related: readonly HubRelatedLink[] = []): string {
 	const stem = hubStem(name) || name.trim();
 	const type = kind === "person" ? "heypocket-person" : kind === "topic" ? "heypocket-topic" : "heypocket-tag";
 	const blurb =
@@ -224,7 +321,44 @@ export function renderHubNote(kind: MindMapHubKind, name: string): string {
 			: kind === "topic"
 				? "Recordings that share this topic link here."
 				: "Recordings with this tag link here.";
-	return ["---", `type: ${type}`, "---", "", `# ${stem}`, "", blurb, ""].join("\n");
+	const lines = ["---", `type: ${type}`, "---", "", `# ${stem}`, "", blurb];
+	const section = relatedSection(kind, related);
+	if (section) lines.push("", section);
+	lines.push("");
+	return lines.join("\n");
+}
+
+const HUB_BLURBS = new Set([
+	"Recordings that name this person link here.",
+	"Recordings that share this topic link here.",
+	"Recordings with this tag link here.",
+]);
+
+/**
+ * True when the file is still a hub this plugin wrote.
+ * A note with any extra paragraph, heading, or frontmatter key is left alone.
+ */
+export function isManagedHubBody(content: string): boolean {
+	const lines = content.replace(/\r\n/g, "\n").replace(/\n+$/g, "").split("\n");
+	if (lines.length < 7) return false;
+	if (lines[0] !== "---") return false;
+	if (!/^type: heypocket-(person|topic|tag)$/.test(lines[1] ?? "")) return false;
+	if (lines[2] !== "---") return false;
+	if (lines[3] !== "") return false;
+	if (!/^# \S/.test(lines[4] ?? "")) return false;
+	if (lines[5] !== "") return false;
+	if (!HUB_BLURBS.has(lines[6] ?? "")) return false;
+	if (lines.length === 7) return true;
+	if ((lines[7] ?? "") !== "") return false;
+	const heading = lines[8] ?? "";
+	if (heading !== "## Topics" && heading !== "## People") return false;
+	if ((lines[9] ?? "") !== "") return false;
+	if (lines.length < 11) return false;
+	const item = /^- \[\[[^\]\n]+\]\] \(\d+ recordings?\)$/;
+	for (let index = 10; index < lines.length; index++) {
+		if (!item.test(lines[index] ?? "")) return false;
+	}
+	return true;
 }
 
 export function mindMapCanvasPath(folder: string): string {
@@ -292,20 +426,32 @@ export function planMindMapFiles(input: {
 }): MindMapFilePlan {
 	const aliases = input.speakerAliases ?? [];
 	const existing = new Set(input.existingPaths.map(pathKey));
-	const hubs: { path: string; body: string }[] = [];
+	const hubs: MindMapHubWrite[] = [];
+	const hubRefreshes: MindMapHubWrite[] = [];
 	if (input.graphLinks) {
+		const relations = buildHubRelations(input.entries, input.folder, aliases);
 		for (const hub of collectHubs(input.entries, aliases)) {
 			const path = hubNotePath(input.folder, hub.kind, hub.name);
 			if (!path) continue;
 			const key = pathKey(path);
-			if (existing.has(key)) continue;
+			const related = hub.kind === "person"
+				? relations.topicsForPerson.get(hub.name.toLowerCase()) ?? []
+				: hub.kind === "topic"
+					? relations.peopleForTopic.get(hub.name.toLowerCase()) ?? []
+					: [];
+			const body = renderHubNote(hub.kind, hub.name, related);
+			if (existing.has(key)) {
+				if (hub.kind === "person" || hub.kind === "topic") hubRefreshes.push({ path, body });
+				continue;
+			}
 			existing.add(key);
-			hubs.push({ path, body: renderHubNote(hub.kind, hub.name) });
+			hubs.push({ path, body });
 		}
 		hubs.sort((a, b) => a.path.localeCompare(b.path));
+		hubRefreshes.sort((a, b) => a.path.localeCompare(b.path));
 	}
 	if (!input.canvas) {
-		return { hubs, canvasPath: null, canvasBody: null };
+		return { hubs, hubRefreshes, canvasPath: null, canvasBody: null };
 	}
 	const canvas = buildMindMapCanvas(input.entries, {
 		folder: input.folder,
@@ -315,6 +461,7 @@ export function planMindMapFiles(input: {
 	});
 	return {
 		hubs,
+		hubRefreshes,
 		canvasPath: mindMapCanvasPath(input.folder),
 		canvasBody: serializeMindMapCanvas(canvas),
 	};
@@ -326,31 +473,25 @@ export function buildMindMapCanvas(entries: MindMapEntry[], options: MindMapCanv
 	const selected = [...prepared].sort(byRecent).slice(0, recordingCap(options.maxRecordings));
 	if (selected.length === 0) return { nodes: [], edges: [] };
 
-	const topics = rankedNames(selected, "topics");
-	const tags = rankedNames(selected, "tags");
-	const people = rankedNames(selected, "people");
-
-	let cursor = 0;
-	const topicBoxes = placeGrid(topics, HUB_WIDTH, HUB_HEIGHT, () => cursor, (next) => {
-		cursor = next;
-	});
-	const tagBoxes = placeGrid(tags, HUB_WIDTH, HUB_HEIGHT, () => cursor, (next) => {
-		cursor = next;
-	});
-	const recordingBoxes = placeRecordings(selected, () => cursor, (next) => {
-		cursor = next;
-	});
-	const peopleBoxes = placeGrid(people, HUB_WIDTH, HUB_HEIGHT, () => cursor, (next) => {
-		cursor = next;
-	});
+	const recordings = [...selected].sort(byRecent);
+	const people = columnNames(recordings, "people");
+	const topics = columnNames(recordings, "topics");
+	const tags = columnNames(recordings, "tags");
+	const layout = layoutMindMapColumns(recordings, people, topics, tags);
 
 	const used = new Set<string>();
-	const nodes: Array<CanvasFileNode | CanvasTextNode> = [];
-	const topicIds = hubNodes(topics, "topic", topicBoxes, options, used, nodes);
-	const tagIds = hubNodes(tags, "tag", tagBoxes, options, used, nodes);
+	const nodes: Array<CanvasFileNode | CanvasTextNode | CanvasGroupNode> = [];
+	addGroupNode("People", layout.peopleBoxes, GROUP_COLORS.person, used, nodes);
+	addGroupNode("Recordings", layout.recordingBoxes, GROUP_COLORS.recording, used, nodes);
+	addGroupNode("Topics", layout.topicBoxes, GROUP_COLORS.topic, used, nodes);
+	addGroupNode("Tags", layout.tagBoxes, GROUP_COLORS.tag, used, nodes);
+
+	const peopleIds = hubNodes(people, "person", layout.peopleBoxes, options, used, nodes);
+	const topicIds = hubNodes(topics, "topic", layout.topicBoxes, options, used, nodes);
+	const tagIds = hubNodes(tags, "tag", layout.tagBoxes, options, used, nodes);
 	const recordingIds = new Map<string, string>();
-	for (const entry of selected) {
-		const box = recordingBoxes.get(entry.path);
+	for (const entry of recordings) {
+		const box = layout.recordingBoxes.get(entry.path);
 		if (!box) continue;
 		const id = uniqueId("recording", `${entry.id}-${entry.path}`, used);
 		recordingIds.set(entry.path, id);
@@ -365,16 +506,15 @@ export function buildMindMapCanvas(entries: MindMapEntry[], options: MindMapCanv
 			color: MIND_MAP_COLORS.recording,
 		});
 	}
-	const peopleIds = hubNodes(people, "person", peopleBoxes, options, used, nodes);
 
 	const edges: CanvasEdge[] = [];
-	for (const entry of selected) {
+	for (const entry of recordings) {
 		const from = recordingIds.get(entry.path);
-		const fromBox = recordingBoxes.get(entry.path);
+		const fromBox = layout.recordingBoxes.get(entry.path);
 		if (!from || !fromBox) continue;
-		linkEdges(entry.topics, topicIds, topicBoxes, from, fromBox, edges, used);
-		linkEdges(entry.tags, tagIds, tagBoxes, from, fromBox, edges, used);
-		linkEdges(entry.people, peopleIds, peopleBoxes, from, fromBox, edges, used);
+		linkEdges(entry.people, peopleIds, layout.peopleBoxes, from, fromBox, edges, used, "beside");
+		linkEdges(entry.topics, topicIds, layout.topicBoxes, from, fromBox, edges, used, "beside");
+		linkEdges(entry.tags, tagIds, layout.tagBoxes, from, fromBox, edges, used, "below");
 	}
 
 	nodes.sort((a, b) => a.id.localeCompare(b.id));
@@ -462,23 +602,30 @@ function recurringTopics(title: string, summaryMarkdown: string, headings: strin
 		const token = tokens[index] ?? "";
 		if (isContentWord(token)) unigrams.set(token, (unigrams.get(token) ?? 0) + 1);
 		const next = tokens[index + 1] ?? "";
-		if (!isContentWord(token) || !isContentWord(next) || token.length < 3 || next.length < 3) continue;
+		if (!isContentWord(token) || !isContentWord(next)) continue;
 		const phrase = `${token} ${next}`;
 		bigrams.set(phrase, (bigrams.get(phrase) ?? 0) + 1);
 	}
 	const seen = new Set(headings.map((topic) => topic.toLowerCase()));
 	const chosen: string[] = [];
 	const covered = new Set<string>();
+	for (const topic of headings) {
+		if (!isMultiWordTopic(topic)) continue;
+		for (const word of topicWords(topic)) covered.add(word);
+	}
 	for (const [phrase] of [...bigrams.entries()].filter((entry) => entry[1] >= 2).sort(byCountThenText)) {
 		if (chosen.length >= MAX_RECURRING_TOPICS) break;
 		const display = titleCasePhrase(phrase);
 		if (seen.has(display.toLowerCase())) continue;
 		if (!addTopic(chosen, seen, display)) continue;
-		for (const word of phrase.split(" ")) covered.add(word);
+		if (!isMultiWordTopic(display)) continue;
+		for (const word of topicWords(display)) covered.add(word);
 	}
+	const strong = [...headings, ...chosen].filter(isMultiWordTopic).length;
+	if (strong >= 2) return chosen;
 	for (const [word] of [...unigrams.entries()].filter((entry) => entry[1] >= 2).sort(byCountThenText)) {
 		if (chosen.length >= MAX_RECURRING_TOPICS) break;
-		if (covered.has(word)) continue;
+		if (covered.has(word) || GENERIC_TOPIC_WORDS.has(word)) continue;
 		const display = titleCasePhrase(word);
 		if (seen.has(display.toLowerCase())) continue;
 		addTopic(chosen, seen, display);
@@ -532,23 +679,87 @@ function tokenize(text: string): string[] {
 }
 
 function isContentWord(token: string): boolean {
-	return token.length >= 4 && !STOPWORDS.has(token) && !/^\d+$/.test(token);
+	if (STOPWORDS.has(token) || /^\d+$/.test(token)) return false;
+	if (ACRONYM_FORMS.has(token)) return true;
+	return token.length >= 4;
+}
+
+function isMultiWordTopic(name: string): boolean {
+	return name.trim().split(/\s+/).filter((word) => word.length > 0).length >= 2;
+}
+
+function topicWords(name: string): string[] {
+	return name
+		.toLowerCase()
+		.split(/[\s/]+/)
+		.flatMap((part) => part.split("-"))
+		.map((word) => word.replace(/[^a-z0-9]/g, ""))
+		.filter((word) => word.length > 0);
 }
 
 function titleCaseWords(value: string): string {
 	return value
 		.split(" ")
-		.map((part) =>
-			part
-				.split("-")
-				.map((piece) => {
-					if (!piece) return piece;
-					const lower = piece.toLowerCase();
-					return lower.charAt(0).toUpperCase() + lower.slice(1);
-				})
-				.join("-"),
-		)
+		.map((part) => part.split("-").map((piece) => formatTopicPiece(piece)).join("-"))
 		.join(" ");
+}
+
+function formatTopicPiece(piece: string): string {
+	if (!piece) return piece;
+	if (piece.includes("/")) {
+		const slashed = formatSlashedTopic(piece);
+		if (slashed) return slashed;
+	}
+	const known = ACRONYM_FORMS.get(piece.toLowerCase());
+	if (known) return known;
+	if (preserveSourceAcronym(piece)) return displaySourceAcronym(piece);
+	const lower = piece.toLowerCase();
+	return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+function formatSlashedTopic(piece: string): string | null {
+	const parts = piece.split("/");
+	if (parts.length < 2 || parts.some((part) => part.length === 0)) return null;
+	if (!parts.every((part) => isAcronymToken(part))) return null;
+	return parts.map((part) => formatTopicPiece(part)).join("/");
+}
+
+function isAcronymToken(piece: string): boolean {
+	if (ACRONYM_FORMS.has(piece.toLowerCase())) return true;
+	return preserveSourceAcronym(piece);
+}
+
+function preserveSourceAcronym(piece: string): boolean {
+	if (isAlphanumericAcronym(piece)) return true;
+	const plural = /^([A-Z]{2,5})s$/.exec(piece) ?? /^([A-Z]{2,5})S$/.exec(piece);
+	if (plural) return !isCommonShortWord(plural[1] ?? "");
+	if (/^[A-Z]{2,5}$/.test(piece)) return !isCommonShortWord(piece);
+	return false;
+}
+
+function isAlphanumericAcronym(piece: string): boolean {
+	if (piece.length < 2 || piece.length > 5) return false;
+	return /^[A-Za-z]\d$/.test(piece)
+		|| /^[A-Za-z]\d[A-Za-z]$/.test(piece)
+		|| /^[A-Za-z]\d{2}[A-Za-z]$/.test(piece)
+		|| /^\d[A-Za-z]{1,2}$/.test(piece);
+}
+
+function displaySourceAcronym(piece: string): string {
+	if (isAlphanumericAcronym(piece)) return piece.toUpperCase();
+	const plural = /^([A-Za-z]{2,5})[sS]$/.exec(piece);
+	if (plural) {
+		const stem = (plural[1] ?? "").toUpperCase();
+		if (!isCommonShortWord(stem)) return `${stem}s`;
+	}
+	return piece.toUpperCase();
+}
+
+function isCommonShortWord(word: string): boolean {
+	const lower = word.toLowerCase();
+	if (ACRONYM_FORMS.has(lower)) return false;
+	if (COMMON_SHORT_WORDS.has(lower)) return true;
+	return lower.length >= 2 && lower.length <= 5 && STOPWORDS.has(lower);
 }
 
 function titleCasePhrase(phrase: string): string {
@@ -873,12 +1084,10 @@ function sortLabels(names: string[]): string[] {
 	return [...names].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()) || a.localeCompare(b));
 }
 
-/**
- * Hubs that show up in more recordings come first. Equal counts use the lowercase name,
- * so a fresh sync and a vault rebuild lay out the same grid.
- */
-function rankedNames(entries: MindMapEntry[], field: "people" | "topics" | "tags"): string[] {
-	const stats = new Map<string, { name: string; count: number }>();
+/** Unique labels for one column. Casing prefers the clearer form. Order is finalized by barycenter. */
+function columnNames(entries: MindMapEntry[], field: "people" | "topics" | "tags"): string[] {
+	const names = new Map<string, string>();
+	const order: string[] = [];
 	for (const entry of entries) {
 		const seen = new Set<string>();
 		for (const raw of entry[field]) {
@@ -887,23 +1096,16 @@ function rankedNames(entries: MindMapEntry[], field: "people" | "topics" | "tags
 			const key = name.toLowerCase();
 			if (seen.has(key)) continue;
 			seen.add(key);
-			const current = stats.get(key);
+			const current = names.get(key);
 			if (!current) {
-				stats.set(key, { name, count: 1 });
+				names.set(key, name);
+				order.push(key);
 				continue;
 			}
-			current.count += 1;
-			current.name = betterName(current.name, name);
+			names.set(key, betterName(current, name));
 		}
 	}
-	return [...stats.values()]
-		.sort((a, b) => {
-			if (a.count !== b.count) return b.count - a.count;
-			const byKey = a.name.toLowerCase().localeCompare(b.name.toLowerCase());
-			if (byKey !== 0) return byKey;
-			return a.name.localeCompare(b.name);
-		})
-		.map((item) => item.name);
+	return order.map((key) => names.get(key)).filter((name): name is string => name !== undefined);
 }
 
 function canonicalPersonName(name: string, aliases: readonly SpeakerAlias[]): string {
@@ -991,63 +1193,162 @@ function dateKey(value: string | undefined): string {
 	return match?.[1] ?? "";
 }
 
-function placeGrid(
-	names: string[],
-	width: number,
-	height: number,
-	readCursor: () => number,
-	writeCursor: (next: number) => void,
-): Map<string, Box> {
-	const boxes = new Map<string, Box>();
-	if (names.length === 0) return boxes;
-	const columns = gridColumns(names.length, width, height);
-	const x0 = readCursor();
-	names.forEach((name, index) => {
-		const column = index % columns;
-		const row = Math.floor(index / columns);
-		boxes.set(name.toLowerCase(), {
-			x: x0 + column * (width + GAP_X),
-			y: row * (height + GAP_Y),
-			width,
-			height,
-		});
-	});
-	const blockWidth = columns * width + (columns - 1) * GAP_X;
-	writeCursor(x0 + blockWidth + BAND_GAP);
-	return boxes;
+interface ColumnLayout {
+	peopleBoxes: Map<string, Box>;
+	recordingBoxes: Map<string, Box>;
+	topicBoxes: Map<string, Box>;
+	tagBoxes: Map<string, Box>;
 }
 
-/** More columns as the hub count grows, so a long list stays a compact block instead of one tall strip. */
-function gridColumns(count: number, width: number, height: number): number {
-	if (count <= 1) return 1;
-	const cellW = width + GAP_X;
-	const cellH = height + GAP_Y;
-	const balanced = Math.ceil(Math.sqrt((count * cellH) / cellW));
-	return Math.max(1, Math.min(count, 8, balanced));
-}
-
-function placeRecordings(
-	entries: MindMapEntry[],
-	readCursor: () => number,
-	writeCursor: (next: number) => void,
-): Map<string, Box> {
-	const boxes = new Map<string, Box>();
-	if (entries.length === 0) return boxes;
-	const columns = entries.length > 10 ? 2 : 1;
-	const x = readCursor();
-	const blockWidth = columns * RECORDING_WIDTH + (columns - 1) * GAP_X;
-	entries.forEach((entry, index) => {
-		const column = index % columns;
-		const row = Math.floor(index / columns);
-		boxes.set(entry.path, {
-			x: x + column * (RECORDING_WIDTH + GAP_X),
-			y: row * (RECORDING_HEIGHT + GAP_Y),
+/**
+ * People, recordings, and topics are single vertical columns.
+ * People and topics use a barycenter sort on the average Y of the recordings they touch,
+ * then shift down only far enough to keep CARD_GAP_Y between cards.
+ * Tags sit in their own column under the recordings so side edges stay in the gutters.
+ */
+function layoutMindMapColumns(
+	recordings: MindMapEntry[],
+	people: string[],
+	topics: string[],
+	tags: string[],
+): ColumnLayout {
+	const recordingBoxes = new Map<string, Box>();
+	recordings.forEach((entry, index) => {
+		recordingBoxes.set(entry.path, {
+			x: 0,
+			y: GROUP_PAD + index * (RECORDING_HEIGHT + CARD_GAP_Y),
 			width: RECORDING_WIDTH,
 			height: RECORDING_HEIGHT,
 		});
 	});
-	writeCursor(x + blockWidth + BAND_GAP);
+	const peopleBoxes = placeBarycenterColumn(people, "people", recordings, recordingBoxes, 0);
+	const topicBoxes = placeBarycenterColumn(topics, "topics", recordings, recordingBoxes, 0);
+	const tagTargets = barycenterTargets(tags, "tags", recordings, recordingBoxes);
+
+	let cursor = 0;
+	if (peopleBoxes.size > 0) {
+		shiftColumnX(peopleBoxes, cursor + GROUP_PAD);
+		cursor += GROUP_PAD * 2 + HUB_WIDTH + COLUMN_GAP;
+	}
+	shiftColumnX(recordingBoxes, cursor + GROUP_PAD);
+	const recordingX = cursor + GROUP_PAD;
+	cursor += GROUP_PAD * 2 + RECORDING_WIDTH + COLUMN_GAP;
+	if (topicBoxes.size > 0) {
+		shiftColumnX(topicBoxes, cursor + GROUP_PAD);
+	}
+
+	const tagBoxes = new Map<string, Box>();
+	if (tags.length > 0 && recordingBoxes.size > 0) {
+		const recordingBottom = Math.max(...[...recordingBoxes.values()].map((box) => box.y + box.height));
+		const tagX = recordingX + Math.floor((RECORDING_WIDTH - HUB_WIDTH) / 2);
+		const tagY = recordingBottom + GROUP_PAD + TAG_LANE_GAP + GROUP_PAD;
+		placePackedColumn(sortByTarget(tags, tagTargets), tagX, tagY, HUB_WIDTH, HUB_HEIGHT, tagBoxes);
+	}
+
+	return { peopleBoxes, recordingBoxes, topicBoxes, tagBoxes };
+}
+
+function placeBarycenterColumn(
+	names: string[],
+	field: "people" | "topics" | "tags",
+	recordings: MindMapEntry[],
+	recordingBoxes: Map<string, Box>,
+	x: number,
+): Map<string, Box> {
+	const boxes = new Map<string, Box>();
+	if (names.length === 0) return boxes;
+	const targets = barycenterTargets(names, field, recordings, recordingBoxes);
+	const sorted = sortByTarget(names, targets);
+	let cursor = GROUP_PAD;
+	for (const name of sorted) {
+		const desired = targets.get(name.toLowerCase()) ?? GROUP_PAD;
+		const y = Math.max(cursor, desired);
+		boxes.set(name.toLowerCase(), { x, y, width: HUB_WIDTH, height: HUB_HEIGHT });
+		cursor = y + HUB_HEIGHT + CARD_GAP_Y;
+	}
 	return boxes;
+}
+
+function barycenterTargets(
+	names: string[],
+	field: "people" | "topics" | "tags",
+	recordings: MindMapEntry[],
+	recordingBoxes: Map<string, Box>,
+): Map<string, number> {
+	const targets = new Map<string, number>();
+	for (const name of names) {
+		const key = name.toLowerCase();
+		let sum = 0;
+		let count = 0;
+		for (const entry of recordings) {
+			if (!entry[field].some((item) => item.toLowerCase() === key)) continue;
+			const box = recordingBoxes.get(entry.path);
+			if (!box) continue;
+			sum += box.y + box.height / 2;
+			count += 1;
+		}
+		const top = count === 0 ? GROUP_PAD : Math.round(sum / count - HUB_HEIGHT / 2);
+		targets.set(key, Math.max(GROUP_PAD, top));
+	}
+	return targets;
+}
+
+function sortByTarget(names: string[], targets: Map<string, number>): string[] {
+	return [...names].sort((a, b) => {
+		const ay = targets.get(a.toLowerCase()) ?? 0;
+		const by = targets.get(b.toLowerCase()) ?? 0;
+		if (ay !== by) return ay - by;
+		const byKey = a.toLowerCase().localeCompare(b.toLowerCase());
+		if (byKey !== 0) return byKey;
+		return a.localeCompare(b);
+	});
+}
+
+function placePackedColumn(
+	names: string[],
+	x: number,
+	y0: number,
+	width: number,
+	height: number,
+	boxes: Map<string, Box>,
+): void {
+	names.forEach((name, index) => {
+		boxes.set(name.toLowerCase(), {
+			x,
+			y: y0 + index * (height + CARD_GAP_Y),
+			width,
+			height,
+		});
+	});
+}
+
+function shiftColumnX(boxes: Map<string, Box>, x: number): void {
+	for (const box of boxes.values()) box.x = x;
+}
+
+function addGroupNode(
+	label: string,
+	boxes: Map<string, Box>,
+	color: string,
+	used: Set<string>,
+	nodes: Array<CanvasFileNode | CanvasTextNode | CanvasGroupNode>,
+): void {
+	const frames = [...boxes.values()];
+	if (frames.length === 0) return;
+	const minX = Math.min(...frames.map((box) => box.x));
+	const minY = Math.min(...frames.map((box) => box.y));
+	const maxX = Math.max(...frames.map((box) => box.x + box.width));
+	const maxY = Math.max(...frames.map((box) => box.y + box.height));
+	nodes.push({
+		id: uniqueId("group", label, used),
+		type: "group",
+		x: minX - GROUP_PAD,
+		y: minY - GROUP_PAD,
+		width: maxX - minX + GROUP_PAD * 2,
+		height: maxY - minY + GROUP_PAD * 2,
+		label,
+		color,
+	});
 }
 
 function hubNodes(
@@ -1056,7 +1357,7 @@ function hubNodes(
 	boxes: Map<string, Box>,
 	options: MindMapCanvasOptions,
 	used: Set<string>,
-	nodes: Array<CanvasFileNode | CanvasTextNode>,
+	nodes: Array<CanvasFileNode | CanvasTextNode | CanvasGroupNode>,
 ): Map<string, string> {
 	const ids = new Map<string, string>();
 	const color = kind === "topic" ? MIND_MAP_COLORS.topic : kind === "tag" ? MIND_MAP_COLORS.tag : MIND_MAP_COLORS.person;
@@ -1103,17 +1404,109 @@ function linkEdges(
 	fromBox: Box,
 	edges: CanvasEdge[],
 	used: Set<string>,
+	direction: "beside" | "below",
 ): void {
 	for (const name of uniqueNames(names)) {
 		const toId = ids.get(name.toLowerCase());
 		const toBox = boxes.get(name.toLowerCase());
 		if (!toId || !toBox) continue;
-		const side = toBox.x < fromBox.x
-			? { fromSide: "left" as const, toSide: "right" as const }
-			: { fromSide: "right" as const, toSide: "left" as const };
+		const side = direction === "below"
+			? { fromSide: "bottom" as const, toSide: "top" as const }
+			: toBox.x < fromBox.x
+				? { fromSide: "left" as const, toSide: "right" as const }
+				: { fromSide: "right" as const, toSide: "left" as const };
 		const id = uniqueId("edge", `${fromId}-${toId}`, used);
 		edges.push({ id, fromNode: fromId, fromSide: side.fromSide, toNode: toId, toSide: side.toSide });
 	}
+}
+
+function relatedSection(kind: MindMapHubKind, related: readonly HubRelatedLink[]): string {
+	if (kind === "tag" || related.length === 0) return "";
+	const heading = kind === "person" ? "## Topics" : "## People";
+	const items = [...related]
+		.filter((link) => link.label.trim() && link.target.trim() && link.count > 0)
+		.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label) || a.target.localeCompare(b.target))
+		.map((link) => {
+			const noun = link.count === 1 ? "recording" : "recordings";
+			return `- [[${link.target}|${link.label}]] (${link.count} ${noun})`;
+		});
+	if (items.length === 0) return "";
+	return [heading, "", ...items].join("\n");
+}
+
+function buildHubRelations(
+	entries: MindMapEntry[],
+	folder: string,
+	aliases: readonly SpeakerAlias[],
+): { topicsForPerson: Map<string, HubRelatedLink[]>; peopleForTopic: Map<string, HubRelatedLink[]> } {
+	const topicCounts = new Map<string, Map<string, HubRelatedLink>>();
+	const peopleCounts = new Map<string, Map<string, HubRelatedLink>>();
+	const seenEntries = new Set<string>();
+	for (const entry of entries) {
+		const entryKey = entry.id.trim() || pathKey(entry.path);
+		if (!entryKey || seenEntries.has(entryKey)) continue;
+		seenEntries.add(entryKey);
+		const topics = orderedUniqueTopics(entry.topics);
+		const people = orderedUniquePeople(entry.people, aliases);
+		for (const topic of topics) {
+			const topicKey = topic.toLowerCase();
+			const topicLink = wikiTarget(hubNotePath(folder, "topic", topic));
+			for (const person of people) {
+				const personKey = person.toLowerCase();
+				const personLink = personRelationLink(person, folder, aliases);
+				addRelation(topicCounts, personKey, topicKey, { label: topic, target: topicLink, count: 1 });
+				addRelation(peopleCounts, topicKey, personKey, { label: personLink.label, target: personLink.target, count: 1 });
+			}
+		}
+	}
+	return {
+		topicsForPerson: finishRelations(topicCounts),
+		peopleForTopic: finishRelations(peopleCounts),
+	};
+}
+
+function personRelationLink(
+	name: string,
+	folder: string,
+	aliases: readonly SpeakerAlias[],
+): { label: string; target: string } {
+	const normalized = canonicalPersonName(name, aliases);
+	const resolved = resolveSpeaker(normalized, aliases);
+	if (resolved.aliased) return { label: resolved.displayName, target: wikiTarget(resolved.linkPath) };
+	return { label: normalized, target: wikiTarget(hubNotePath(folder, "person", normalized)) };
+}
+
+function wikiTarget(path: string): string {
+	return path.replace(/\.md$/i, "");
+}
+
+function addRelation(
+	groups: Map<string, Map<string, HubRelatedLink>>,
+	ownerKey: string,
+	itemKey: string,
+	link: HubRelatedLink,
+): void {
+	let items = groups.get(ownerKey);
+	if (!items) {
+		items = new Map();
+		groups.set(ownerKey, items);
+	}
+	const current = items.get(itemKey);
+	if (!current) {
+		items.set(itemKey, { ...link });
+		return;
+	}
+	current.count += link.count;
+	if (link.label.length > 0) current.label = link.label;
+	if (link.target.length > 0) current.target = link.target;
+}
+
+function finishRelations(groups: Map<string, Map<string, HubRelatedLink>>): Map<string, HubRelatedLink[]> {
+	const finished = new Map<string, HubRelatedLink[]>();
+	for (const [key, items] of groups) {
+		finished.set(key, [...items.values()]);
+	}
+	return finished;
 }
 
 function uniqueId(prefix: string, name: string, used: Set<string>): string {

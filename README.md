@@ -165,7 +165,7 @@ The image is an earlier static render of the main settings rows. HeyPocket Mind 
 
 Commands: **Sync now**, **Resync all**, **Rebuild HeyPocket Bases view**, **Rebuild HeyPocket action items**, and **Rebuild HeyPocket Mind Map**. A microphone ribbon icon runs Sync now. The status bar shows `HeyPocket: syncing...`, `HeyPocket: synced 8:30 AM`, or `HeyPocket: sync failed`. Click it to sync. Obsidian hides that item on mobile.
 
-The Bases file has two tables, All Recordings and Recordings with Tags, sorted by date descending. Columns are the file name, date, duration, tags, and `heypocket_updated`. The filter is `source == "heypocket"` plus a non-empty `heypocket_id`, so mind map hub notes stay out of the table.
+The Bases file has two tables, All Recordings and Recordings with Tags, sorted by date descending. Columns are the file name, date, duration, tags, and `heypocket_updated`, with display names Name, Date, Duration, Tags, and Updated. The filter is `source == "heypocket"` plus a non-empty `heypocket_id`, so mind map hub notes stay out of the table.
 
 The list API filters by recording date, not by "changed since last sync". Notes already in the vault are left alone when their recording falls outside the window.
 
@@ -177,7 +177,7 @@ Three kinds of links are taken from each recording:
 
 - **People.** Named speakers from the transcript `speakerName` field and from the recording's speaker list. Generic labels such as `SPEAKER_00`, `Speaker 1`, and `Me` are skipped. The same name with different capitalization is one person. A speaker alias links that person to a note you already have, and the plugin does not create a second hub for them.
 - **Tags.** The recording's Pocket tags.
-- **Topics.** Up to five per recording. Headings at `##` and `###` come first, then a phrase that shows up more than once in the title and the summary. Boilerplate headings such as Summary, Action items, Overview, Key takeaways, Transcript, and Next steps are skipped. Different capitalization of the same topic uses one Title Case name, so the wikilink and the hub file match.
+- **Topics.** Up to five per recording. Headings at `##` and `###` come first, then a phrase that shows up more than once in the title and the summary. Boilerplate headings such as Summary, Action items, Overview, Key takeaways, Transcript, and Next steps are skipped. Different capitalization of the same topic uses one Title Case name, so the wikilink and the hub file match. Acronyms stay uppercase, including API, Q1, B2B, CI/CD, and APIs. A repeated single word is skipped when it already sits inside a multi-word topic, and generic words such as Launch, Review, and Update are not turned into topics. If a recording already has two multi-word topics, it is not padded with extra single words.
 
 ### Graph links
 
@@ -191,11 +191,11 @@ Tags: [[HeyPocket/Mind Map/Tags/meeting|meeting]]
 Topics: [[HeyPocket/Mind Map/Topics/Key Decisions|Key Decisions]]
 ```
 
-The first time a person, topic, or tag appears, the plugin creates a hub note under `HeyPocket/Mind Map/People`, `Topics`, or `Tags`. The note has a type of `heypocket-person`, `heypocket-topic`, or `heypocket-tag`. It does not set `source` to heypocket. If that file already exists, it is left alone, including anything you wrote in it. A speaker alias keeps pointing at the note you named, including after **Rebuild HeyPocket Mind Map**, and does not add a second people hub. Run **Resync all** after turning graph links on so existing recording notes pick up the section. Turn the mind map off and run **Resync all** to remove it.
+The first time a person, topic, or tag appears, the plugin creates a hub note under `HeyPocket/Mind Map/People`, `Topics`, or `Tags`. The note has a type of `heypocket-person`, `heypocket-topic`, or `heypocket-tag`. It does not set `source` to heypocket. A person note lists the topics that show up in the same recordings, and a topic note lists the people, each as a wikilink with a recording count. That gives Graph View a direct link between people and topics. A hub note that still contains only the generated text is refreshed when those links change. A hub note you have added to is left alone. A speaker alias keeps pointing at the note you named, including after **Rebuild HeyPocket Mind Map**, and does not add a second people hub. Run **Resync all** after turning graph links on so existing recording notes pick up the section. Turn the mind map off and run **Resync all** to remove it.
 
 ### Canvas
 
-With **Generate Obsidian Canvas** on, sync writes `HeyPocket/Mind Map/HeyPocket Mind Map.canvas`. Recordings are file nodes, so you can open the note from the canvas. Topics and tags sit in compact grids on the left, recordings in the middle, and people in a grid on the right. Hubs that show up in more recordings are placed first. Edges connect each recording to its people, tags, and topics. Recordings are teal (`#108474`), topics are purple (`#A88BFA`), tags are cyan (`#6FBFB4`), and people are slate (`#5E7480`).
+With **Generate Obsidian Canvas** on, sync writes `HeyPocket/Mind Map/HeyPocket Mind Map.canvas`. Recordings are file nodes, so you can open the note from the canvas. People sit in a column on the left, recordings in the center, and topics on the right. Tags sit in their own lane under the recordings, so those edges do not cut across the people and topic cards. People and topics are ordered by the recordings they connect to, which keeps an edge short and horizontal. Each column has a group frame. Cards keep 60px of vertical space so a file title does not cover the card above it. Edges connect each recording to its people, tags, and topics. Recordings are teal (`#108474`), topics are purple (`#A88BFA`), tags are cyan (`#6FBFB4`), and people are slate (`#5E7480`).
 
 Only the most recent recordings are placed on the canvas. The default cap is 40, so a large vault stays readable. When graph links are on, hub notes are still created for links that fall outside that cap.
 

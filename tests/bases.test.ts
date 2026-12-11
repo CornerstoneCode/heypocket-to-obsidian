@@ -13,6 +13,15 @@ describe("Obsidian Bases view", () => {
 		for (const column of ["file.name", "date", "duration", "tags", "heypocket_updated"]) {
 			expect(yaml).toContain(`- ${column}`);
 		}
+		expect(yaml).toContain("note.date:\n    displayName: Date");
+		expect(yaml).toContain("note.duration:\n    displayName: Duration");
+		expect(yaml).toContain("note.tags:\n    displayName: Tags");
+		expect(yaml).toContain("note.heypocket_updated:\n    displayName: Updated");
+		expect(yaml).toContain("file.name:\n    displayName: Name");
+		expect(yaml).not.toMatch(/^ {2}date:/m);
+		expect(yaml).not.toMatch(/^ {2}duration:/m);
+		expect(yaml).not.toMatch(/^ {2}tags:/m);
+		expect(yaml).not.toMatch(/^ {2}heypocket_updated:/m);
 		expect(yaml).toContain('list(tags).filter(value != "heypocket").length > 0');
 		expect(yaml.trimEnd().endsWith("direction: DESC")).toBe(true);
 	});
