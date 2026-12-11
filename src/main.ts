@@ -1,7 +1,13 @@
-import { Notice, Plugin } from "obsidian";
-import { filenamePatternToTemplate, formatStatusBar, type SyncStatusKind } from "./core";
+import { Notice, Plugin, normalizePath } from "obsidian";
+import {
+	DEFAULT_MIND_MAP_FOLDER,
+	DEFAULT_MIND_MAP_MAX_RECORDINGS,
+	filenamePatternToTemplate,
+	formatStatusBar,
+	type SyncStatusKind,
+} from "./core";
 import { FALLBACK_SECRET_ID, HeyPocketSettingTab, canUseSecretStorage, readSecret, writeSecret } from "./settings";
-import { probePocketConnection, runVaultSync, type VaultSyncOptions } from "./vault-sync";
+import { applyMindMap, probePocketConnection, runVaultSync, type VaultSyncOptions } from "./vault-sync";
 import { writeActionItemsRollup, writeBasesView } from "./vault-features";
 
 export interface HeyPocketSettings {
@@ -27,6 +33,12 @@ export interface HeyPocketSettings {
 	actionItemsRollupPath: string;
 	useTasksDueDateFormat: boolean;
 	speakerAliases: string;
+	/** Off by default so existing vaults stay unchanged until the user opts in. */
+	enableMindMap: boolean;
+	mindMapFolder: string;
+	mindMapGraphLinks: boolean;
+	mindMapCanvas: boolean;
+	mindMapMaxRecordings: number;
 }
 
 export const DEFAULT_SETTINGS: HeyPocketSettings = {
@@ -50,6 +62,11 @@ export const DEFAULT_SETTINGS: HeyPocketSettings = {
 	actionItemsRollupPath: "HeyPocket/HeyPocket Action Items.md",
 	useTasksDueDateFormat: false,
 	speakerAliases: "",
+	enableMindMap: false,
+	mindMapFolder: DEFAULT_MIND_MAP_FOLDER,
+	mindMapGraphLinks: true,
+	mindMapCanvas: true,
+	mindMapMaxRecordings: DEFAULT_MIND_MAP_MAX_RECORDINGS,
 };
 
 export default class HeyPocketSyncPlugin extends Plugin {
@@ -90,6 +107,13 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			name: "Rebuild HeyPocket action items",
 			callback: () => {
 				void this.rebuildActionItems();
+			},
+		});
+		this.addCommand({
+			id: "rebuild-mind-map",
+			name: "Rebuild HeyPocket Mind Map",
+			callback: () => {
+				void this.rebuildMindMap();
 			},
 		});
 		this.addRibbonIcon("mic", "Sync HeyPocket", () => {
@@ -156,6 +180,14 @@ export default class HeyPocketSyncPlugin extends Plugin {
 				data && typeof data.filenamePattern === "string" ? data.filenamePattern : DEFAULT_SETTINGS.filenamePattern;
 			this.settings.notePathTemplate = filenamePatternToTemplate(pattern);
 		}
+		this.settings.enableMindMap = this.settings.enableMindMap === true;
+		this.settings.mindMapGraphLinks = this.settings.mindMapGraphLinks !== false;
+		this.settings.mindMapCanvas = this.settings.mindMapCanvas !== false;
+		this.settings.mindMapFolder = normalizeMindMapFolder(this.settings.mindMapFolder);
+		this.settings.mindMapMaxRecordings = positiveInt(
+			this.settings.mindMapMaxRecordings,
+			DEFAULT_SETTINGS.mindMapMaxRecordings,
+		);
 	}
 
 	async saveSettings(): Promise<void> {
@@ -210,6 +242,11 @@ export default class HeyPocketSyncPlugin extends Plugin {
 					actionItemsRollupPath: this.settings.actionItemsRollupPath,
 					useTasksDueDateFormat: this.settings.useTasksDueDateFormat,
 					speakerAliases: this.settings.speakerAliases,
+					enableMindMap: this.settings.enableMindMap,
+					mindMapFolder: this.settings.mindMapFolder,
+					mindMapGraphLinks: this.settings.mindMapGraphLinks,
+					mindMapCanvas: this.settings.mindMapCanvas,
+					mindMapMaxRecordings: this.settings.mindMapMaxRecordings,
 				},
 				options,
 			);
@@ -247,6 +284,27 @@ export default class HeyPocketSyncPlugin extends Plugin {
 		}
 		const errors = await writeActionItemsRollup(this.app, this.settings.actionItemsRollupPath, true);
 		new Notice(errors[0] ? `HeyPocket action items failed: ${errors[0]}` : "HeyPocket action items updated.");
+	}
+
+	async rebuildMindMap(): Promise<void> {
+		if (!this.settings.enableMindMap) {
+			new Notice("HeyPocket Mind Map is off. Turn it on in settings, then try again.");
+			return;
+		}
+		if (!this.settings.mindMapGraphLinks && !this.settings.mindMapCanvas) {
+			new Notice("Turn on graph links or the canvas under HeyPocket Mind Map.");
+			return;
+		}
+		const result = await applyMindMap(this.app, this.settings, []);
+		const firstError = result.errors[0];
+		if (firstError) {
+			new Notice(`HeyPocket Mind Map could not finish: ${firstError}`);
+			return;
+		}
+		const parts: string[] = [];
+		if (result.hubsCreated > 0) parts.push(`created ${result.hubsCreated} hub notes`);
+		if (result.canvasWritten) parts.push("updated the canvas");
+		new Notice(parts.length > 0 ? `HeyPocket Mind Map rebuilt: ${parts.join(", ")}.` : "HeyPocket Mind Map rebuilt.");
 	}
 
 	private async migrateLegacyApiKey(): Promise<void> {
@@ -307,4 +365,16 @@ function nonEmptyString(value: unknown, fallback: string): string {
 	if (typeof value !== "string") return fallback;
 	const trimmed = value.trim();
 	return trimmed || fallback;
+}
+
+function positiveInt(value: unknown, fallback: number): number {
+	const parsed = typeof value === "number" ? value : Number(value);
+	if (!Number.isFinite(parsed) || parsed < 1) return fallback;
+	return Math.floor(parsed);
+}
+
+function normalizeMindMapFolder(value: unknown): string {
+	if (typeof value !== "string") return DEFAULT_MIND_MAP_FOLDER;
+	const normalized = normalizePath(value.trim());
+	return normalized || DEFAULT_MIND_MAP_FOLDER;
 }

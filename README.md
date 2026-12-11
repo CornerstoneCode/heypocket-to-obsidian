@@ -6,6 +6,8 @@
 
 HeyPocket Sync copies summaries, action items, and optional transcripts from HeyPocket (Pocket AI) voice recordings into your Obsidian vault as Markdown notes.
 
+HeyPocket Mind Map is optional. When you turn it on, those notes link to the people, tags, and topics in them, and Obsidian can open the same links on a canvas. The map is built on your device. It does not call an AI service and it does not need another key.
+
 The plugin id is `heypocket-sync`. It is free, MIT licensed, and not in the Obsidian community directory yet.
 
 HeyPocket Sync is not affiliated with or endorsed by HeyPocket or Obsidian. HeyPocket, Pocket, and Obsidian are trademarks of their respective owners.
@@ -131,7 +133,7 @@ File names drop characters that are illegal on Windows. New notes use the note p
 
 <img src="docs/images/settings.png" alt="Static render of the original HeyPocket Sync settings rows: API key, folder, filename pattern, sync on startup, auto-sync interval, include transcript, include action items, how far back, Sync now, and Resync all.">
 
-The image is an earlier static render of the main settings rows. The table below is the current list. The API key control in the image is the password field used when Obsidian secret storage is unavailable. On Obsidian 1.11.4 and later that row is Obsidian's secret picker, and the description says the key is not written to `data.json`. The purple button is how Obsidian draws a call-to-action button. This is not a screenshot of the Obsidian app.
+The image is an earlier static render of the main settings rows. HeyPocket Mind Map and the 1.2.0 rows are in the table below. The API key control in the image is the password field used when Obsidian secret storage is unavailable. On Obsidian 1.11.4 and later that row is Obsidian's secret picker, and the description says the key is not written to `data.json`. The purple button is how Obsidian draws a call-to-action button. This is not a screenshot of the Obsidian app.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -151,16 +153,55 @@ The image is an earlier static render of the main settings rows. The table below
 | Maintain action items rollup note | off | Rewrites the rollup with open tasks, grouped by recording, newest first. |
 | Action items rollup path | `HeyPocket/HeyPocket Action Items.md` | Replaced on each rebuild. |
 | Use Obsidian Tasks due-date format | off | Due dates use `📅 YYYY-MM-DD`. |
-| Speaker aliases | empty | One `Pocket name = vault note` mapping per line. |
+| Speaker aliases | empty | One `Pocket name = vault note` mapping per line. Mapped people link to that note instead of a new people hub. |
 | Generate Obsidian Bases view | off | Writes `HeyPocket Recordings.base` in the notes folder. Turning it off leaves an existing file alone. |
+| Enable HeyPocket Mind Map | off | Local links for people, tags, and topics, plus an optional canvas. Existing notes stay unchanged until you turn it on. |
+| Mind map folder | `HeyPocket/Mind Map` | Folder for hub notes and the canvas file. |
+| Add Graph View links to notes | on | Adds a Connections section when the mind map is on. Run **Resync all** after changing this. |
+| Generate Obsidian Canvas | on | Writes the canvas after each sync when the mind map is on. The file is replaced on the next sync or rebuild. |
+| Canvas max recordings | `40` | How many of the most recent recordings to place on the canvas. |
 
 **Test connection** sits on the API key row. It calls the list endpoint with `limit=1` and reports the connection, `pagination.total`, and `x-ratelimit-remaining` / `x-ratelimit-limit` when Pocket sends them.
 
-Commands: **Sync now**, **Resync all**, **Rebuild HeyPocket Bases view**, and **Rebuild HeyPocket action items**. A microphone ribbon icon runs Sync now. The status bar shows `HeyPocket: syncing...`, `HeyPocket: synced 8:30 AM`, or `HeyPocket: sync failed`. Click it to sync. Obsidian hides that item on mobile.
+Commands: **Sync now**, **Resync all**, **Rebuild HeyPocket Bases view**, **Rebuild HeyPocket action items**, and **Rebuild HeyPocket Mind Map**. A microphone ribbon icon runs Sync now. The status bar shows `HeyPocket: syncing...`, `HeyPocket: synced 8:30 AM`, or `HeyPocket: sync failed`. Click it to sync. Obsidian hides that item on mobile.
 
 The Bases file has two tables, All Recordings and Recordings with Tags, sorted by date descending. Columns are the file name, date, duration, tags, and `heypocket_updated`. The filter is `source == "heypocket"`.
 
 The list API filters by recording date, not by "changed since last sync". Notes already in the vault are left alone when their recording falls outside the window.
+
+## HeyPocket Mind Map
+
+HeyPocket Mind Map is off by default. Turn it on in settings when you want it. It uses only Obsidian's graph and canvas. Writing the canvas file does not require the core Canvas plugin to be enabled, and sync still finishes if that plugin is off. You need the core Canvas plugin enabled to open the canvas.
+
+Three kinds of links are taken from each recording:
+
+- **People.** Named speakers from the transcript `speakerName` field and from the recording's speaker list. Generic labels such as `SPEAKER_00`, `Speaker 1`, and `Me` are skipped. The same name with different capitalization is one person. A speaker alias links that person to a note you already have, and the plugin does not create a second hub for them.
+- **Tags.** The recording's Pocket tags.
+- **Topics.** Headings at `##` and `###` in the summary. Boilerplate headings such as Summary, Action items, Overview, Key takeaways, Transcript, and Next steps are skipped. A phrase that shows up more than once in the title and the summary is added as well.
+
+### Graph links
+
+With **Add Graph View links to notes** on, the managed block includes a Connections section:
+
+```markdown
+## Connections
+
+People: [[HeyPocket/Mind Map/People/Alice|Alice]]
+Tags: [[HeyPocket/Mind Map/Tags/meeting|meeting]]
+Topics: [[HeyPocket/Mind Map/Topics/Key Decisions|Key Decisions]]
+```
+
+The first time a person, topic, or tag appears, the plugin creates a hub note under `HeyPocket/Mind Map/People`, `Topics`, or `Tags`. The note has `source: heypocket` and a type of `heypocket-person`, `heypocket-topic`, or `heypocket-tag`. If that file already exists, it is left alone, including anything you wrote in it. Run **Resync all** after turning graph links on so existing recording notes pick up the section. Turn the mind map off and run **Resync all** to remove it.
+
+### Canvas
+
+With **Generate Obsidian Canvas** on, sync writes `HeyPocket/Mind Map/HeyPocket Mind Map.canvas`. Recordings are file nodes, so you can open the note from the canvas. Topics and tags sit in columns on the left, recordings in the middle, and people on the right. Edges connect each recording to its people, tags, and topics. Recordings are teal (`#108474`), topics are purple (`#A88BFA`), tags are cyan (`#6FBFB4`), and people are slate (`#5E7480`).
+
+Only the most recent recordings are placed on the canvas. The default cap is 40, so a large vault stays readable. When graph links are on, hub notes are still created for links that fall outside that cap.
+
+The canvas file is generated. The next sync, or **Rebuild HeyPocket Mind Map**, replaces it. Copy the file first if you want to keep a layout you arranged by hand.
+
+**Rebuild HeyPocket Mind Map** refreshes missing hub notes and the canvas from the notes already in the vault. It does not call Pocket.
 
 ## Questions
 
@@ -174,7 +215,11 @@ The plugin is free and released under the MIT license. It does not charge you. Y
 
 ### Does it work on mobile?
 
-Yes. `isDesktopOnly` is false, and HTTP uses Obsidian `requestUrl`, which the mobile app supports. You need Obsidian 1.5.0 or later.
+Yes. `isDesktopOnly` is false, and HTTP uses Obsidian `requestUrl`, which the mobile app supports. You need Obsidian 1.5.0 or later. HeyPocket Mind Map uses the same vault files on mobile. It does not add a network call.
+
+### Does HeyPocket Mind Map send my notes anywhere?
+
+No. People, tags, and topics are read from the recording Pocket already returned and from the notes in your vault. The plugin writes wikilinks and a canvas file. It does not call an AI service for the map, and it does not need another API key.
 
 ### Does it work on the free Pocket plan?
 

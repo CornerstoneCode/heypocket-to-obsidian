@@ -7,6 +7,7 @@ import {
 	type SummarizationPackage,
 } from "./types";
 import { parseUtcParts } from "./filename";
+import { extractMindMapLinks, renderConnectionsSection, type MindMapNoteOptions } from "./mind-map";
 import {
 	resolveTranscriptSpeaker,
 	speakerWikilink,
@@ -19,6 +20,8 @@ export interface NoteRenderOptions {
 	/** Write due dates as `📅 YYYY-MM-DD` for the Obsidian Tasks plugin. */
 	tasksDueDate?: boolean;
 	speakerAliases?: readonly SpeakerAlias[];
+	/** Present only when HeyPocket Mind Map graph links are on. */
+	mindMap?: MindMapNoteOptions;
 }
 
 export interface ActionItemFormatOptions {
@@ -70,7 +73,8 @@ export function pocketTagNames(recording: Recording): string[] {
 }
 
 export function renderManagedBlock(recording: Recording, options: NoteRenderOptions): string {
-	const lines: string[] = [MANAGED_BLOCK_START, "## Summary", "", extractSummaryMarkdown(recording)];
+	const summary = extractSummaryMarkdown(recording);
+	const lines: string[] = [MANAGED_BLOCK_START, "## Summary", "", summary];
 	if (options.includeActionItems) {
 		lines.push("", "## Action items", "");
 		const items = extractActionItems(recording);
@@ -82,6 +86,14 @@ export function renderManagedBlock(recording: Recording, options: NoteRenderOpti
 	}
 	if (options.includeTranscript) {
 		lines.push("", "## Transcript", "", extractTranscript(recording, options.speakerAliases ?? []));
+	}
+	if (options.mindMap?.graphLinks) {
+		const connections = renderConnectionsSection(
+			extractMindMapLinks(recording, summary, recordingTitle(recording)),
+			options.mindMap.folder,
+			options.speakerAliases ?? [],
+		);
+		if (connections) lines.push("", connections);
 	}
 	lines.push("", MANAGED_BLOCK_END);
 	return lines.join("\n");

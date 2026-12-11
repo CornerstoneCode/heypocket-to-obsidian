@@ -15,6 +15,9 @@ function typescriptFiles(dir: string): string[] {
 	return files;
 }
 
+/** MAJOR.MINOR.PATCH, with an optional pre-release or build suffix. */
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+
 describe("community plugin manifest", () => {
 	const manifest = JSON.parse(readFileSync("manifest.json", "utf8")) as {
 		id: string;
@@ -31,7 +34,9 @@ describe("community plugin manifest", () => {
 		expect(manifest.id).toBe("heypocket-sync");
 		expect(manifest.name).toBe("HeyPocket Sync");
 		expect(manifest.version).toBe("1.2.0");
+		expect(manifest.version).toMatch(SEMVER);
 		expect(manifest.minAppVersion).toBe("1.5.0");
+		expect(manifest.minAppVersion).toMatch(SEMVER);
 		expect(manifest.author).toBe("Mike Gotfryd");
 		expect(manifest.authorUrl).toBe("https://github.com/CornerstoneCode");
 		expect(manifest.isDesktopOnly).toBe(false);

@@ -8,18 +8,16 @@
 - An optional Bases file, HeyPocket Recordings.base, lists notes whose source is heypocket.
 - An optional rollup note gathers open action items, grouped by recording, newest first, with a link back to each note.
 - Due dates can use the Obsidian Tasks calendar format.
-- Speaker aliases point a Pocket name at a note you already have. The transcript links there, and a mind map link does too, instead of a new note under HeyPocket/Mind Map/People.
+- Speaker aliases point a Pocket name at a note you already have. The transcript and the HeyPocket Mind Map use that note instead of a new people hub.
 - New notes can use a path template with year, month, day, date, title, and id, including folders.
 - Include tags and exclude tags decide which recordings sync.
 - A published release copies its notes from this file.
 
 ## 1.1.0
 
-- Sync on startup runs after the workspace is ready.
-- Auto-sync defaults to every 30 minutes. Set the interval to 0 to turn it off.
-- Completed action items stay checked. An assignee or a due date is included when Pocket sends one.
-- A raw speaker label such as SPEAKER_00 is written as Speaker 1, Speaker 2, and so on.
-- On Obsidian 1.11.4 and later the API key is stored in secret storage.
+- HeyPocket Mind Map is off until you turn it on.
+- When it is on, each recording can link people, tags, and topics, and the plugin can write a canvas of the most recent recordings.
+- Hub notes are created only when they are missing. Rebuild HeyPocket Mind Map refreshes the canvas and any missing hubs without calling Pocket.
 
 ## 1.0.0
 

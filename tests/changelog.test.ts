@@ -15,7 +15,7 @@ describe("changelog extraction", () => {
 
 	it("returns the 1.0.0 and 1.1.0 sections", () => {
 		expect(extractChangelogSection(changelog, "1.0.0")).toContain("First release");
-		expect(extractChangelogSection(changelog, "1.1.0")).toContain("Sync on startup");
+		expect(extractChangelogSection(changelog, "1.1.0")).toContain("HeyPocket Mind Map");
 	});
 
 	it("accepts a bracketed heading and ignores an unknown version", () => {
