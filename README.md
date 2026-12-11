@@ -134,8 +134,8 @@ The image shows the settings rows defined in `src/settings.ts`, with the default
 | API key | empty | Bearer token for the Pocket public API. |
 | Folder | `HeyPocket` | Folder for new notes. Existing notes are not moved. |
 | Filename pattern | `YYYY-MM-DD Title` | Tokens: `YYYY`, `MM`, `DD`, `HH`, `mm`, `Title`. `HH` and `mm` are UTC. |
-| Sync on startup | off | Sync once when the plugin loads. |
-| Auto-sync interval (minutes) | `0` | `0` turns the timer off. |
+| Sync on startup | on | Sync once after the workspace is ready. |
+| Auto-sync interval (minutes) | `30` | `0` turns the timer off. |
 | Include transcript | off | Adds a Transcript section. Run **Resync all** after changing this. |
 | Include action items | on | Adds checklist tasks. Run **Resync all** after changing this. |
 | How far back (days) | `30` | Passed as `start_date` on every sync. `0` fetches all history. |

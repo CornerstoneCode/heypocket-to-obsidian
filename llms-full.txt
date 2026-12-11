@@ -16,7 +16,7 @@ The plugin runs entirely inside the user's Obsidian app. It has no servers and n
 
 Obsidian 1.5.0 or later, desktop or mobile. Until a community directory listing exists, install from a GitHub release (`main.js`, `manifest.json`, `styles.css`) into `<vault>/.obsidian/plugins/heypocket-sync/`, or with BRAT using https://github.com/CornerstoneCode/heypocket-to-obsidian after a release tag exists.
 
-Create a Pocket API key in the Pocket app under Settings, Developer, API keys. Save it in the plugin settings. Run Sync now. The default folder is HeyPocket. The default filename pattern is `YYYY-MM-DD Title`. Include action items is on by default. Include transcript is off by default. How far back defaults to 30 UTC days. 0 fetches all history.
+Create a Pocket API key in the Pocket app under Settings, Developer, API keys. Save it in the plugin settings. Run Sync now. The default folder is HeyPocket. The default filename pattern is `YYYY-MM-DD Title`. Include action items is on by default. Include transcript is off by default. How far back defaults to 30 UTC days. 0 fetches all history. Sync on startup is on by default and runs after the workspace is ready. Auto-sync defaults to 30 minutes. 0 turns that timer off.
 
 ## FAQ
 
