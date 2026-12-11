@@ -21,8 +21,8 @@ export const DEFAULT_SETTINGS: HeyPocketSettings = {
 	apiKey: "",
 	folder: "HeyPocket",
 	filenamePattern: "YYYY-MM-DD Title",
-	syncOnStartup: false,
-	autoSyncIntervalMinutes: 0,
+	syncOnStartup: true,
+	autoSyncIntervalMinutes: 30,
 	includeTranscript: false,
 	includeActionItems: true,
 	lookbackDays: 30,
@@ -58,7 +58,9 @@ export default class HeyPocketSyncPlugin extends Plugin {
 
 		this.scheduleAutoSync();
 		if (this.settings.syncOnStartup) {
-			void this.sync({ force: false, reason: "startup" });
+			this.app.workspace.onLayoutReady(() => {
+				void this.sync({ force: false, reason: "startup" });
+			});
 		}
 	}
 
@@ -109,7 +111,7 @@ export default class HeyPocketSyncPlugin extends Plugin {
 		}
 		const apiKey = this.resolveApiKey();
 		if (!apiKey) {
-			if (options.reason !== "interval") new Notice("Add a HeyPocket API key in plugin settings.");
+			if (options.reason === "manual") new Notice("Add a HeyPocket API key in plugin settings.");
 			return;
 		}
 		this.syncing = true;

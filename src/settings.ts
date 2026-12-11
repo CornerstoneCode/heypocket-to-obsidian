@@ -122,7 +122,7 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 			{
 				id: "sync-on-startup",
 				name: "Sync on startup",
-				desc: "Run a sync when this plugin finishes loading.",
+				desc: "Run a sync after the workspace is ready.",
 				apply: (setting) => {
 					setting.addToggle((toggle) =>
 						toggle.setValue(this.plugin.settings.syncOnStartup).onChange(async (value) => {
@@ -135,11 +135,11 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 			{
 				id: "auto-sync-interval",
 				name: "Auto-sync interval (minutes)",
-				desc: "Minutes between syncs. Use 0 to turn auto-sync off.",
+				desc: "Minutes between syncs. Defaults to 30. Use 0 to turn auto-sync off.",
 				apply: (setting) => {
 					setting.addText((text) =>
 						text
-							.setPlaceholder("0")
+							.setPlaceholder("30")
 							.setValue(String(this.plugin.settings.autoSyncIntervalMinutes))
 							.onChange(async (value) => {
 								const parsed = parseNonNegativeInt(value);
