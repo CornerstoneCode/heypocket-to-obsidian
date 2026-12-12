@@ -8,6 +8,33 @@ export interface ExistingNote {
 	heypocketUpdated: string | null;
 }
 
+export interface ExistingIndexInput {
+	/** Recording ids that the current sync run will look up. */
+	wantedIds: string[];
+	/** Notes already found by walking the configured notes folder. */
+	scoped: ExistingNote[];
+	/**
+	 * Lists notes that carry a `heypocket_id` anywhere in the vault. It is called at most once,
+	 * and only when at least one wanted id was not found in the notes folder.
+	 */
+	loadVaultWide: () => ExistingNote[];
+}
+
+/**
+ * Index existing notes by recording id. The configured folder is read first. When a wanted id
+ * is missing there, one vault-wide lookup by `heypocket_id` finds notes that were moved out of
+ * the folder, or that were written under a previous Folder setting, so they are updated in place
+ * and never duplicated. Vault-wide results only add ids the folder walk did not find.
+ */
+export function indexExistingNotes(input: ExistingIndexInput): ExistingNote[] {
+	const found = new Set(input.scoped.map((note) => note.heypocketId.trim()));
+	const missing = new Set(input.wantedIds.map((id) => id.trim()).filter((id) => id !== "" && !found.has(id)));
+	if (missing.size === 0) return input.scoped;
+	const known = new Set(input.scoped.map((note) => note.path));
+	const extra = input.loadVaultWide().filter((note) => missing.has(note.heypocketId.trim()) && !known.has(note.path));
+	return [...input.scoped, ...extra];
+}
+
 export interface SyncPlanInput {
 	recordings: Recording[];
 	existing: ExistingNote[];

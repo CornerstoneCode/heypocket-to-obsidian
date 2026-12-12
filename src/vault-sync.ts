@@ -8,6 +8,7 @@ import {
 	extractMindMapLinks,
 	extractSummaryMarkdown,
 	lookbackStartDate,
+	indexExistingNotes,
 	mergeMindMapEntries,
 	mergeNote,
 	mindMapEntryFromNote,
@@ -28,7 +29,7 @@ import {
 	type Recording,
 	type SpeakerAlias,
 } from "./core";
-import { filesInFolder, markdownFilesInFolder } from "./vault-scope";
+import { filesInFolder, markdownFilesInFolder, vaultWideMarkdownFiles } from "./vault-scope";
 import { linkRecordingsIntoDailyNotes, writeActionItemsRollup, writeBasesView, type DailyLinkInput } from "./vault-features";
 
 export interface VaultSyncSettings {
@@ -119,7 +120,11 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 	const visible = listed.filter((recording) =>
 		recordingMatchesTagFilter(recording, settings.includeTags, settings.excludeTags),
 	);
-	const existing = indexExisting(app, folder);
+	const existing = indexExistingNotes({
+		wantedIds: visible.map((recording) => recording.id),
+		scoped: indexNotes(markdownFilesInFolder(app, folder), app),
+		loadVaultWide: () => indexNotes(vaultWideMarkdownFiles(app), app),
+	});
 	const selection = selectForFetch(visible, existing, options.force);
 	const detailed: Recording[] = [];
 	const errors: string[] = [];
@@ -357,9 +362,10 @@ async function obsidianRequest(request: HttpRequest): Promise<HttpResponse> {
 	};
 }
 
-function indexExisting(app: App, notesFolder: string): ExistingNote[] {
+/** Read `heypocket_id` and `heypocket_updated` from the metadata cache for each file. */
+function indexNotes(files: TFile[], app: App): ExistingNote[] {
 	const notes: ExistingNote[] = [];
-	for (const file of markdownFilesInFolder(app, notesFolder)) {
+	for (const file of files) {
 		const frontmatter = readFrontmatter(app.metadataCache.getFileCache(file)?.frontmatter);
 		if (!frontmatter) continue;
 		const rawId = frontmatter["heypocket_id"];

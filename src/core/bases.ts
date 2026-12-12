@@ -1,26 +1,32 @@
 /**
- * Bases formula that shows `duration` (stored as seconds) as 45s, 46m, 1h, or 1h 12m.
+ * Bases formula that shows `note.duration` (stored as seconds) as 45s, 46m, 1h, or 1h 12m.
+ * It reads `note.duration` explicitly so it never collides with the Bases `duration()` function.
  * The note keeps the raw number, so sync and other tools are unaffected.
+ * The result is text, so clicking this column header sorts alphabetically. The Longest First view
+ * sorts on the numeric `note.duration` property instead.
  */
 export const DURATION_FORMULA =
-	'if(duration.isEmpty(), "", if(duration < 60, duration.floor().toString() + "s", ' +
-	'if(duration < 3600, (duration / 60).floor().toString() + "m", ' +
-	'(duration / 3600).floor().toString() + "h" + ' +
-	'if(((duration % 3600) / 60).floor() > 0, " " + ((duration % 3600) / 60).floor().toString() + "m", ""))))';
+	'if(note.duration.isEmpty(), "", if(note.duration < 60, note.duration.floor().toString() + "s", ' +
+	'if(note.duration < 3600, (note.duration / 60).floor().toString() + "m", ' +
+	'(note.duration / 3600).floor().toString() + "h" + ' +
+	'if(((note.duration % 3600) / 60).floor() > 0, " " + ((note.duration % 3600) / 60).floor().toString() + "m", ""))))';
 
 /**
- * Bases formula that shows `heypocket_updated` (an ISO UTC timestamp) as 2026-12-10 15:04 UTC.
- * It slices the stored text, so it does not depend on how Bases parses dates.
+ * Bases formula that shows `note.heypocket_updated` as 2026-12-10 09:04. The stored value is an
+ * ISO UTC timestamp. Obsidian Bases reads it as a Date and shows it in the viewer's local time,
+ * so the label carries no zone. `date()` accepts a Date or text, so the formula works whether
+ * the property is read as a Date and time or as Text. Zero padded year to minute text sorts
+ * chronologically, so the Updated column sorts correctly.
  */
 export const UPDATED_FORMULA =
-	'if(heypocket_updated.isEmpty(), "", heypocket_updated.slice(0, 10) + " " + heypocket_updated.slice(11, 16) + " UTC")';
+	'if(note.heypocket_updated, date(note.heypocket_updated).format("YYYY-MM-DD HH:mm"), "")';
 
 /**
  * Obsidian Bases file for recording notes this plugin wrote.
  * Global filter is `source == "heypocket"` and a non-empty `heypocket_id`.
  * Mind map hubs are excluded even when an older hub still has `source: heypocket`.
  * Duration and Updated columns come from formulas. The second view keeps notes that have
- * a tag other than the plugin tag.
+ * a tag other than the plugin tag. The third view lists the longest recordings first.
  */
 export function renderRecordingsBase(): string {
 	return [
@@ -59,7 +65,7 @@ export function renderRecordingsBase(): string {
 		"    name: Recordings with Tags",
 		"    filters:",
 		"      and:",
-		'        - \'list(tags).filter(value != "heypocket").length > 0\'',
+		'        - \'list(tags).filter(value.toString().replace("#", "") != "heypocket").length > 0\'',
 		"    order:",
 		"      - file.name",
 		"      - date",
@@ -68,6 +74,17 @@ export function renderRecordingsBase(): string {
 		"      - formula.updated_label",
 		"    sort:",
 		"      - property: date",
+		"        direction: DESC",
+		"  - type: table",
+		"    name: Longest First",
+		"    order:",
+		"      - file.name",
+		"      - date",
+		"      - formula.duration_label",
+		"      - tags",
+		"      - formula.updated_label",
+		"    sort:",
+		"      - property: note.duration",
 		"        direction: DESC",
 		"",
 	].join("\n");

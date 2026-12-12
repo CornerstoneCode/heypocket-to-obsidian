@@ -110,7 +110,7 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 			{
 				id: "folder",
 				name: "Folder",
-				desc: "Vault folder for new notes. Renamed or moved notes stay where they are and are updated in place.",
+				desc: "Vault folder for new notes. Renamed or moved notes stay where they are and are updated in place, even after you change this folder. The action items rollup and the mind map read only this folder.",
 				apply: (setting) => {
 					setting.addText((text) =>
 						text

@@ -141,8 +141,9 @@ export type {
 
 export { isOwnedFrontmatterKey, mergeNote, readTagBlock, splitFrontmatter } from "./merge";
 
-export { lookbackStartDate, planSync, selectForFetch } from "./sync";
+export { indexExistingNotes, lookbackStartDate, planSync, selectForFetch } from "./sync";
 export type {
+	ExistingIndexInput,
 	ExistingNote,
 	FetchSelection,
 	PlannedCreate,
