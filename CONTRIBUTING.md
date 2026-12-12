@@ -25,4 +25,4 @@ npm run build
 
 ## Docs
 
-User-facing behavior changes should update `README.md`, `docs/index.md`, `docs/index.html`, `llms.txt`, and `llms-full.txt` so the answers stay the same everywhere.
+User-facing behavior changes should update `README.md`, `docs/index.md`, `docs/index.html`, and `docs/preview/readme.html` so the answers stay the same everywhere.
