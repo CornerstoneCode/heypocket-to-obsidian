@@ -1,8 +1,27 @@
-import { PluginSettingTab, SecretComponent, Setting, normalizePath, requireApiVersion, type App, type SettingDefinitionItem } from "obsidian";
-import { DEFAULT_MIND_MAP_FOLDER } from "./core";
+import {
+	PluginSettingTab,
+	SecretComponent,
+	Setting,
+	normalizePath,
+	requireApiVersion,
+	type App,
+	type SettingDefinitionItem,
+	type TextAreaComponent,
+} from "obsidian";
+import {
+	DEFAULT_MIND_MAP_FOLDER,
+	NOTE_TEMPLATE_PLACEHOLDERS,
+	STARTER_NOTE_TEMPLATE,
+	SYNC_DATE_RANGES,
+	SYNC_DATE_RANGE_LABELS,
+	isSyncDateRange,
+	normalizeSinceDate,
+} from "./core";
 import type HeyPocketSyncPlugin from "./main";
 
 const FALLBACK_SECRET_ID = "heypocket-api-key";
+
+export const NOTE_TEMPLATE_HELP = `Leave this empty to keep the built-in layout. Placeholders: ${NOTE_TEMPLATE_PLACEHOLDERS.map((name) => `{{${name}}}`).join(", ")}. Keep an ## Action items heading above {{action_items}} so the rollup note finds open tasks. Tasks you check off stay checked on the next sync. Run resync all so existing notes pick up a change.`;
 
 interface SettingRow {
 	id: string;
@@ -229,9 +248,24 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 				},
 			},
 			{
+				id: "date-range",
+				name: "Date range",
+				desc: "Which recordings to import, by recording date in UTC. Choose all time for a full backfill, or a shorter range to keep a large history out of the vault. Notes already in the vault are left as they are when they fall outside the range.",
+				apply: (setting) => {
+					setting.addDropdown((dropdown) => {
+						for (const range of SYNC_DATE_RANGES) dropdown.addOption(range, SYNC_DATE_RANGE_LABELS[range]);
+						dropdown.setValue(this.plugin.settings.dateRange).onChange(async (value) => {
+							if (!isSyncDateRange(value)) return;
+							this.plugin.settings.dateRange = value;
+							await this.plugin.saveSettings();
+						});
+					});
+				},
+			},
+			{
 				id: "lookback-days",
 				name: "How far back (days)",
-				desc: "Fetch recordings on or after this many UTC days ago. Use 0 for all history. Pocket filters the list by recording date, so this window applies on every sync. Notes already in the vault are left as they are when they fall outside the window.",
+				desc: "Used when the date range is a custom number of days. Fetch recordings on or after this many UTC days ago. Use 0 for all history.",
 				apply: (setting) => {
 					setting.addText((text) =>
 						text
@@ -243,6 +277,78 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 								this.plugin.settings.lookbackDays = parsed;
 								await this.plugin.saveSettings();
 							}),
+					);
+				},
+			},
+			{
+				id: "since-date",
+				name: "Since date",
+				desc: "Used when the date range is since a date. Import recordings on or after this UTC day, written as YYYY-MM-DD.",
+				apply: (setting) => {
+					setting.addText((text) =>
+						text
+							.setPlaceholder("2026-01-01")
+							.setValue(this.plugin.settings.sinceDate)
+							.onChange(async (value) => {
+								const trimmed = value.trim();
+								const normalized = normalizeSinceDate(trimmed);
+								if (trimmed && !normalized) return;
+								this.plugin.settings.sinceDate = normalized;
+								await this.plugin.saveSettings();
+							}),
+					);
+				},
+			},
+			{
+				id: "min-duration",
+				name: "Minimum duration (seconds)",
+				desc: "Leave out recordings shorter than this, such as a few seconds recorded by accident in a pocket. Use 0 to sync every recording. The sync summary reports how many were left out.",
+				apply: (setting) => {
+					setting.addText((text) =>
+						text
+							.setPlaceholder("0")
+							.setValue(String(this.plugin.settings.minDurationSeconds))
+							.onChange(async (value) => {
+								const parsed = parseNonNegativeInt(value);
+								if (parsed === null) return;
+								this.plugin.settings.minDurationSeconds = parsed;
+								await this.plugin.saveSettings();
+							}),
+					);
+				},
+			},
+			{
+				id: "note-template-section",
+				name: "Note template",
+				desc: "Optional layout for the body of each recording note. Frontmatter is always written for you.",
+				apply: (setting) => {
+					setting.setHeading();
+				},
+			},
+			{
+				id: "note-template",
+				name: "Custom note template",
+				desc: NOTE_TEMPLATE_HELP,
+				apply: (setting) => {
+					setting.settingEl.addClass("heypocket-setting-wide");
+					const holder: { area?: TextAreaComponent } = {};
+					setting.addTextArea((text) => {
+						holder.area = text;
+						text.setPlaceholder(STARTER_NOTE_TEMPLATE)
+							.setValue(this.plugin.settings.noteTemplate)
+							.onChange(async (value) => {
+								this.plugin.settings.noteTemplate = value;
+								await this.plugin.saveSettings();
+							});
+						text.inputEl.rows = 10;
+						text.inputEl.addClass("heypocket-template-input");
+					});
+					setting.addButton((button) =>
+						button.setButtonText("Use starter template").onClick(async () => {
+							this.plugin.settings.noteTemplate = STARTER_NOTE_TEMPLATE;
+							holder.area?.setValue(STARTER_NOTE_TEMPLATE);
+							await this.plugin.saveSettings();
+						}),
 					);
 				},
 			},
@@ -362,6 +468,7 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 				name: "Speaker aliases",
 				desc: "One mapping per line: Pocket name, an equals sign, then the vault note. The transcript links to that note. A mind map link uses it too, instead of a new note under HeyPocket/Mind Map/People.",
 				apply: (setting) => {
+					setting.settingEl.addClass("heypocket-setting-wide");
 					setting.addTextArea((text) => {
 						text.setPlaceholder("e.g. Mike G = People/Mike Gotfryd")
 							.setValue(this.plugin.settings.speakerAliases)
@@ -397,7 +504,7 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 			{
 				id: "sync-now",
 				name: "Sync now",
-				desc: "Fetch recordings in the lookback window and update notes whose Pocket timestamp changed.",
+				desc: "Fetch recordings in the date range and update notes whose Pocket timestamp changed.",
 				apply: (setting) => {
 					setting.addButton((button) =>
 						button.setButtonText("Sync now").setCta().onClick(() => {
@@ -409,7 +516,7 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 			{
 				id: "resync-all",
 				name: "Resync all",
-				desc: "Rewrite managed blocks for every recording in the lookback window, even when the timestamp is unchanged.",
+				desc: "Rewrite managed blocks for every recording in the date range, even when the timestamp is unchanged. Notes whose content would not change are not written again.",
 				apply: (setting) => {
 					setting.addButton((button) =>
 						button.setButtonText("Resync all").onClick(() => {

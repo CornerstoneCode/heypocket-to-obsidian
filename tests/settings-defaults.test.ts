@@ -36,13 +36,18 @@ vi.mock("obsidian", () => {
 			return this;
 		}
 
-		inputEl: { type?: string } = {};
+		addOption(): this {
+			return this;
+		}
+
+		inputEl: { type?: string; rows?: number; addClass: () => void } = { addClass: () => {} };
 	}
 
 	class Setting {
 		name = "";
 		desc = "";
 		heading = false;
+		settingEl = { addClass: () => {} };
 
 		constructor() {
 			createdSettings.push(this);
@@ -76,6 +81,10 @@ vi.mock("obsidian", () => {
 		}
 
 		addTextArea(): Control {
+			return new Control();
+		}
+
+		addDropdown(): Control {
 			return new Control();
 		}
 
@@ -556,5 +565,83 @@ describe("settings copy", () => {
 		expect(settingsPreview).toContain('value="30" aria-label="Auto-sync interval"');
 		expect(settingsPreview).toContain('aria-checked="false" aria-label="Enable HeyPocket Mind Map"');
 		expect(settingsPreview).toContain('value="40" aria-label="Canvas max recordings"');
+	});
+});
+
+describe("1.4.0 power-user settings", () => {
+	it("keeps templates and the duration filter off, and keeps the 30 day window for a new install", async () => {
+		expect(DEFAULT_SETTINGS.noteTemplate).toBe("");
+		expect(DEFAULT_SETTINGS.minDurationSeconds).toBe(0);
+		expect(DEFAULT_SETTINGS.dateRange).toBe("last_30_days");
+		expect(DEFAULT_SETTINGS.sinceDate).toBe("");
+
+		const { plugin } = createPlugin(null);
+		await plugin.loadSettings();
+		expect(plugin.settings.noteTemplate).toBe("");
+		expect(plugin.settings.minDurationSeconds).toBe(0);
+		expect(plugin.settings.dateRange).toBe("last_30_days");
+	});
+
+	it("derives the date range from a saved 1.2.x lookback value", async () => {
+		const cases: Array<[number, string]> = [
+			[0, "all"],
+			[7, "last_7_days"],
+			[30, "last_30_days"],
+			[90, "last_90_days"],
+			[45, "custom_days"],
+		];
+		for (const [lookbackDays, expected] of cases) {
+			const { plugin } = createPlugin({ lookbackDays });
+			await plugin.loadSettings();
+			expect(plugin.settings.dateRange, String(lookbackDays)).toBe(expected);
+			expect(plugin.settings.lookbackDays).toBe(lookbackDays);
+		}
+	});
+
+	it("keeps saved 1.4.0 values and cleans invalid ones", async () => {
+		const { plugin } = createPlugin({
+			dateRange: "since_date",
+			sinceDate: "2026-03-01",
+			minDurationSeconds: 20,
+			noteTemplate: "# {{title}}",
+			lookbackDays: 30,
+		});
+		await plugin.loadSettings();
+		expect(plugin.settings.dateRange).toBe("since_date");
+		expect(plugin.settings.sinceDate).toBe("2026-03-01");
+		expect(plugin.settings.minDurationSeconds).toBe(20);
+		expect(plugin.settings.noteTemplate).toBe("# {{title}}");
+
+		const bad = createPlugin({ dateRange: "forever", sinceDate: "2026-02-30", minDurationSeconds: -5, noteTemplate: 7 });
+		await bad.plugin.loadSettings();
+		expect(bad.plugin.settings.dateRange).toBe("last_30_days");
+		expect(bad.plugin.settings.sinceDate).toBe("");
+		expect(bad.plugin.settings.minDurationSeconds).toBe(0);
+		expect(bad.plugin.settings.noteTemplate).toBe("");
+	});
+
+	it("explains every template placeholder and the new filters in settings", () => {
+		const { plugin } = createPlugin(null);
+		const tab = new HeyPocketSettingTab(plugin.app, plugin);
+		const items = tab.getSettingDefinitions();
+		const help = description(items, "note-template");
+		for (const name of ["title", "date", "duration", "summary", "action_items", "people", "topics", "tags", "transcript"]) {
+			expect(help).toContain(`{{${name}}}`);
+		}
+		expect(help).toContain("Leave this empty to keep the built-in layout.");
+		expect(description(items, "min-duration")).toContain("Use 0 to sync every recording.");
+		expect(description(items, "date-range")).toContain("all time");
+		expect(description(items, "since-date")).toContain("YYYY-MM-DD");
+		tab.display();
+	});
+
+	it("documents the new settings in the readme", () => {
+		const readme = readFileSync("README.md", "utf8");
+		expect(readme).toContain("| Date range | Last 30 days |");
+		expect(readme).toContain("| Since date | empty |");
+		expect(readme).toContain("| Minimum duration (seconds) | `0` |");
+		expect(readme).toContain("| Custom note template | empty |");
+		expect(readme).toContain("## Custom note templates");
+		expect(readme).toContain("## Multi-device sync");
 	});
 });

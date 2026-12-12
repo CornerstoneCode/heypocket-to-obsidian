@@ -2,7 +2,11 @@ import { Notice, Plugin, normalizePath } from "obsidian";
 import {
 	DEFAULT_MIND_MAP_FOLDER,
 	DEFAULT_MIND_MAP_MAX_RECORDINGS,
+	dateRangeFromLookbackDays,
 	filenamePatternToTemplate,
+	isSyncDateRange,
+	normalizeSinceDate,
+	type SyncDateRange,
 	formatStatusBar,
 	type SyncStatusKind,
 } from "./core";
@@ -22,6 +26,14 @@ export interface HeyPocketSettings {
 	includeTranscript: boolean;
 	includeActionItems: boolean;
 	lookbackDays: number;
+	/** Which recordings to import by recording date. Upgrades derive it from lookbackDays. */
+	dateRange: SyncDateRange;
+	/** YYYY-MM-DD, used when dateRange is since_date. */
+	sinceDate: string;
+	/** Seconds. Shorter recordings are left out. 0 syncs everything. */
+	minDurationSeconds: number;
+	/** Markdown template for the note body. Empty uses the built-in layout. */
+	noteTemplate: string;
 	notePathTemplate: string;
 	includeTags: string;
 	excludeTags: string;
@@ -51,6 +63,10 @@ export const DEFAULT_SETTINGS: HeyPocketSettings = {
 	includeTranscript: false,
 	includeActionItems: true,
 	lookbackDays: 30,
+	dateRange: "last_30_days",
+	sinceDate: "",
+	minDurationSeconds: 0,
+	noteTemplate: "",
 	notePathTemplate: "{{date}} {{title}}",
 	includeTags: "",
 	excludeTags: "",
@@ -157,6 +173,11 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			DEFAULT_SETTINGS.autoSyncIntervalMinutes,
 		);
 		this.settings.lookbackDays = nonNegativeInt(this.settings.lookbackDays, DEFAULT_SETTINGS.lookbackDays);
+		this.settings.dateRange =
+			data && isSyncDateRange(data.dateRange) ? data.dateRange : dateRangeFromLookbackDays(this.settings.lookbackDays);
+		this.settings.sinceDate = normalizeSinceDate(this.settings.sinceDate);
+		this.settings.minDurationSeconds = nonNegativeInt(this.settings.minDurationSeconds, 0);
+		this.settings.noteTemplate = settingString(this.settings.noteTemplate, "");
 		this.settings.includeTags = settingString(this.settings.includeTags, "");
 		this.settings.excludeTags = settingString(this.settings.excludeTags, "");
 		this.settings.dailyNotesFolder = settingString(this.settings.dailyNotesFolder, "");
@@ -232,6 +253,10 @@ export default class HeyPocketSyncPlugin extends Plugin {
 					includeTranscript: this.settings.includeTranscript,
 					includeActionItems: this.settings.includeActionItems,
 					lookbackDays: this.settings.lookbackDays,
+					dateRange: this.settings.dateRange,
+					sinceDate: this.settings.sinceDate,
+					minDurationSeconds: this.settings.minDurationSeconds,
+					noteTemplate: this.settings.noteTemplate,
 					includeTags: this.settings.includeTags,
 					excludeTags: this.settings.excludeTags,
 					linkDailyNotes: this.settings.linkDailyNotes,

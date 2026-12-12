@@ -53,6 +53,7 @@ export {
 	renderManagedBlock,
 	renderNewNote,
 	selectSummarization,
+	templateValues,
 	yamlString,
 } from "./note";
 export type { ActionItemFormatOptions, FrontmatterValues, NoteRenderOptions } from "./note";
@@ -136,7 +137,44 @@ export type {
 	MindMapNoteOptions,
 } from "./mind-map";
 
-export { isOwnedFrontmatterKey, mergeNote, readTagBlock, splitFrontmatter } from "./merge";
+export {
+	applyCompletedTasks,
+	collectCompletedTasks,
+	isOwnedFrontmatterKey,
+	managedInner,
+	mergeNote,
+	noteNeedsWrite,
+	readNoteIdentity,
+	readTagBlock,
+	splitFrontmatter,
+} from "./merge";
+export type { NoteIdentity } from "./merge";
+
+export {
+	NOTE_TEMPLATE_PLACEHOLDERS,
+	STARTER_NOTE_TEMPLATE,
+	formatDurationLabel,
+	hasCustomTemplate,
+	renderNoteTemplate,
+	stripTemplateFrontmatter,
+	templateUsesPlaceholder,
+	unknownTemplatePlaceholders,
+} from "./template";
+export type { NoteTemplatePlaceholder, NoteTemplateValues } from "./template";
+
+export {
+	SYNC_DATE_RANGES,
+	SYNC_DATE_RANGE_LABELS,
+	dateRangeFromLookbackDays,
+	filterRecordings,
+	isBeforeStartDate,
+	isBelowMinimumDuration,
+	isIsoCalendarDate,
+	isSyncDateRange,
+	normalizeSinceDate,
+	resolveSyncStartDate,
+} from "./filters";
+export type { DateRangeSettings, RecordingFilterOptions, RecordingFilterResult, SyncDateRange } from "./filters";
 
 export { lookbackStartDate, planSync, selectForFetch } from "./sync";
 export type {

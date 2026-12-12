@@ -7,26 +7,33 @@ import {
 	connectionSuccessMessage,
 	extractMindMapLinks,
 	extractSummaryMarkdown,
-	lookbackStartDate,
+	filterRecordings,
+	hasCustomTemplate,
 	mergeMindMapEntries,
 	mergeNote,
 	mindMapEntryFromNote,
 	parseSpeakerAliases,
 	isManagedHubBody,
 	planMindMapFiles,
+	noteNeedsWrite,
 	planSync,
+	readNoteIdentity,
 	recordingMatchesTagFilter,
 	recordingTimestamp,
 	recordingTitle,
 	renderNewNote,
+	resolveSyncStartDate,
 	selectForFetch,
 	shouldWriteCanvas,
+	templateUsesPlaceholder,
 	type ExistingNote,
 	type HttpRequest,
 	type HttpResponse,
 	type MindMapEntry,
+	type NoteRenderOptions,
 	type Recording,
 	type SpeakerAlias,
+	type SyncDateRange,
 } from "./core";
 import { linkRecordingsIntoDailyNotes, writeActionItemsRollup, writeBasesView, type DailyLinkInput } from "./vault-features";
 
@@ -38,6 +45,10 @@ export interface VaultSyncSettings {
 	includeTranscript: boolean;
 	includeActionItems: boolean;
 	lookbackDays: number;
+	dateRange: SyncDateRange;
+	sinceDate: string;
+	minDurationSeconds: number;
+	noteTemplate: string;
 	includeTags: string;
 	excludeTags: string;
 	linkDailyNotes: boolean;
@@ -59,6 +70,12 @@ export interface VaultSyncResult {
 	ok: boolean;
 	created: number;
 	updated: number;
+	/** Notes that were already identical, so nothing was written. */
+	unchanged: number;
+	/** Recordings shorter than the minimum duration. */
+	skippedShort: number;
+	/** Recordings dated before the date range. */
+	skippedOutOfRange: number;
 	errors: string[];
 }
 
@@ -102,38 +119,49 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 		apiKey,
 		request: (request) => obsidianRequest(request),
 	});
+	const startDate = resolveSyncStartDate(
+		{ dateRange: settings.dateRange, lookbackDays: settings.lookbackDays, sinceDate: settings.sinceDate },
+		options.now ?? new Date(),
+	);
+	const empty = { created: 0, updated: 0, unchanged: 0, skippedShort: 0, skippedOutOfRange: 0 };
 
 	let listed: Recording[];
 	try {
-		listed = await client.listRecordings({
-			startDate: lookbackStartDate(settings.lookbackDays, options.now ?? new Date()),
-			limit: 100,
-		});
+		listed = await client.listRecordings({ startDate, limit: 100 });
 	} catch (error) {
 		const message = redact(errorMessage(error), apiKey);
 		new Notice(`HeyPocket sync failed: ${message}`);
-		return { ok: false, created: 0, updated: 0, errors: [message] };
+		return { ok: false, ...empty, errors: [message] };
 	}
 
-	const visible = listed.filter((recording) =>
+	const tagged = listed.filter((recording) =>
 		recordingMatchesTagFilter(recording, settings.includeTags, settings.excludeTags),
 	);
-	const existing = indexExisting(app);
+	const filterOptions = { minDurationSeconds: settings.minDurationSeconds, startDate };
+	const listFilter = filterRecordings(tagged, filterOptions);
+	const shortIds = new Set(listFilter.tooShort.map((item) => item.id));
+	const outOfRangeIds = new Set(listFilter.outOfRange.map((item) => item.id));
+	const visible = listFilter.kept;
+	const existing = await indexExisting(app);
 	const selection = selectForFetch(visible, existing, options.force);
-	const detailed: Recording[] = [];
+	const fetched: Recording[] = [];
 	const errors: string[] = [];
+	const template = hasCustomTemplate(settings.noteTemplate) ? settings.noteTemplate : undefined;
+	const includeTranscript = settings.includeTranscript || templateUsesPlaceholder(template, "transcript");
 
 	for (const item of selection.fetch) {
 		try {
-			detailed.push(
-				await client.getRecording(item.id, {
-					includeTranscript: settings.includeTranscript,
-				}),
-			);
+			fetched.push(await client.getRecording(item.id, { includeTranscript }));
 		} catch (error) {
 			errors.push(`${item.id}: ${redact(errorMessage(error), apiKey)}`);
 		}
 	}
+
+	// The list response may omit duration. Check the detail response as well.
+	const detailFilter = filterRecordings(fetched, filterOptions);
+	for (const item of detailFilter.tooShort) shortIds.add(item.id);
+	for (const item of detailFilter.outOfRange) outOfRangeIds.add(item.id);
+	const detailed = detailFilter.kept;
 
 	const plan = planSync({
 		recordings: detailed,
@@ -147,15 +175,17 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 
 	let created = 0;
 	let updated = 0;
+	let unchanged = 0;
 	const aliases = parseSpeakerAliases(settings.speakerAliases);
 	const mindMapFolder = normalizePath(settings.mindMapFolder.trim() || DEFAULT_MIND_MAP_FOLDER) || DEFAULT_MIND_MAP_FOLDER;
 	const graphLinks = settings.enableMindMap && settings.mindMapGraphLinks;
-	const renderOptions = {
+	const renderOptions: NoteRenderOptions = {
 		includeTranscript: settings.includeTranscript,
 		includeActionItems: settings.includeActionItems,
 		tasksDueDate: settings.useTasksDueDateFormat,
 		speakerAliases: aliases,
 		...(graphLinks ? { mindMap: { folder: mindMapFolder, graphLinks: true } } : {}),
+		...(template ? { template } : {}),
 	};
 	const linked: DailyLinkInput[] = [];
 	const freshEntries: MindMapEntry[] = [];
@@ -163,9 +193,10 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 	for (const action of plan.creates) {
 		try {
 			const path = normalizePath(action.path);
-			await ensureFolder(app, parentFolder(path));
-			await app.vault.create(path, renderNewNote(action.recording, renderOptions));
-			created += 1;
+			const outcome = await createNoteSafely(app, path, action.recording, renderOptions);
+			if (outcome === "created") created += 1;
+			else if (outcome === "updated") updated += 1;
+			else unchanged += 1;
 			linked.push({ path, recording: action.recording });
 			if (settings.enableMindMap) freshEntries.push(entryFromRecording(action.recording, path));
 		} catch (error) {
@@ -180,8 +211,8 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 			continue;
 		}
 		try {
-			await app.vault.process(file, (data) => mergeNote(data, action.recording, renderOptions));
-			updated += 1;
+			if (await mergeIfChanged(app, file, action.recording, renderOptions)) updated += 1;
+			else unchanged += 1;
 			linked.push({ path: action.path, recording: action.recording });
 			if (settings.enableMindMap) freshEntries.push(entryFromRecording(action.recording, file.path));
 		} catch (error) {
@@ -215,18 +246,72 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 	}
 
 	const duplicates = uniqueDuplicates([...selection.duplicates, ...plan.duplicates]);
-	const skipped = selection.unchanged.length + plan.skips.length;
+	const skipped = selection.unchanged.length + plan.skips.length + unchanged;
+	const skippedShort = shortIds.size;
+	const skippedOutOfRange = outOfRangeIds.size;
 	reportSync(
 		{
 			created,
 			updated,
 			skipped,
+			skippedShort,
+			skippedOutOfRange,
+			minDurationSeconds: settings.minDurationSeconds,
 			duplicates,
 			errors,
 		},
 		options.reason,
 	);
-	return { ok: errors.length === 0, created, updated, errors };
+	return { ok: errors.length === 0, created, updated, unchanged, skippedShort, skippedOutOfRange, errors };
+}
+
+/**
+ * Create a note without ever making a second copy of a recording.
+ * Another device may have written this exact path through Obsidian Sync or
+ * iCloud after the vault was indexed. When the file at the path already holds
+ * the same `heypocket_id`, it is merged in place instead, and identical content
+ * is not written again, so sync services see no change and make no conflict copy.
+ */
+async function createNoteSafely(
+	app: App,
+	path: string,
+	recording: Recording,
+	renderOptions: NoteRenderOptions,
+): Promise<"created" | "updated" | "unchanged"> {
+	const adopt = async (): Promise<"updated" | "unchanged" | null> => {
+		const existing = app.vault.getAbstractFileByPath(path);
+		if (!(existing instanceof TFile)) return null;
+		const identity = readNoteIdentity(await app.vault.read(existing));
+		if (identity?.heypocketId !== recording.id.trim()) return null;
+		return (await mergeIfChanged(app, existing, recording, renderOptions)) ? "updated" : "unchanged";
+	};
+
+	const early = await adopt();
+	if (early) return early;
+	if (app.vault.getAbstractFileByPath(path)) {
+		throw new Error(`Cannot create ${path} because another file is already there.`);
+	}
+	await ensureFolder(app, parentFolder(path));
+	try {
+		await app.vault.create(path, renderNewNote(recording, renderOptions));
+		return "created";
+	} catch (error) {
+		const late = await adopt();
+		if (late) return late;
+		throw error;
+	}
+}
+
+/**
+ * Merge a recording into an existing note only when the result differs.
+ * The merge runs again inside vault.process on the latest file text, so an
+ * edit that lands between the read and the write is not lost.
+ */
+async function mergeIfChanged(app: App, file: TFile, recording: Recording, renderOptions: NoteRenderOptions): Promise<boolean> {
+	const current = await app.vault.read(file);
+	if (!noteNeedsWrite(current, mergeNote(current, recording, renderOptions))) return false;
+	await app.vault.process(file, (data) => mergeNote(data, recording, renderOptions));
+	return true;
 }
 
 /**
@@ -355,10 +440,26 @@ async function obsidianRequest(request: HttpRequest): Promise<HttpResponse> {
 	};
 }
 
-function indexExisting(app: App): ExistingNote[] {
+/**
+ * Every note that carries a heypocket id. Synced ids live in each note's own
+ * frontmatter, not in a shared state file, so two devices never overwrite each
+ * other's tracking. A file that Obsidian has not indexed yet, such as a note a
+ * peer device just delivered, is read directly so it is not created twice.
+ */
+async function indexExisting(app: App): Promise<ExistingNote[]> {
 	const notes: ExistingNote[] = [];
 	for (const file of app.vault.getMarkdownFiles()) {
-		const frontmatter = readFrontmatter(app.metadataCache.getFileCache(file)?.frontmatter);
+		const cache = app.metadataCache.getFileCache(file);
+		if (!cache) {
+			try {
+				const identity = readNoteIdentity(await app.vault.cachedRead(file));
+				if (identity) notes.push({ path: file.path, ...identity });
+			} catch {
+				// An unreadable file cannot be a synced note. Skip it.
+			}
+			continue;
+		}
+		const frontmatter = readFrontmatter(cache.frontmatter);
 		if (!frontmatter) continue;
 		const rawId = frontmatter["heypocket_id"];
 		if (typeof rawId !== "string" || rawId.trim() === "") continue;
@@ -435,6 +536,9 @@ function reportSync(
 		created: number;
 		updated: number;
 		skipped: number;
+		skippedShort: number;
+		skippedOutOfRange: number;
+		minDurationSeconds: number;
 		duplicates: { id: string; paths: string[] }[];
 		errors: string[];
 	},
@@ -447,6 +551,10 @@ function reportSync(
 	if (result.created > 0) parts.push(`created ${result.created}`);
 	if (result.updated > 0) parts.push(`updated ${result.updated}`);
 	if (result.skipped > 0) parts.push(`skipped ${result.skipped}`);
+	if (result.skippedShort > 0) {
+		parts.push(`${result.skippedShort} shorter than ${result.minDurationSeconds}s left out`);
+	}
+	if (result.skippedOutOfRange > 0) parts.push(`${result.skippedOutOfRange} outside the date range left out`);
 	if (result.duplicates.length > 0) {
 		parts.push(`${result.duplicates.length} duplicate ids left unchanged`);
 	}
