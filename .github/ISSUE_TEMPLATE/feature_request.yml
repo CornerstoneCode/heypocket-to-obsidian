@@ -1,22 +1,44 @@
 name: Feature request
-description: Suggest a change to how HeyPocket recordings sync into Obsidian.
+description: Suggest an improvement or a new capability for HeyPocket Sync.
 title: "Request: "
+labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Do not paste your Pocket API key or private recording text.
+        Thanks for the suggestion. Describe the workflow you have in mind so the idea can be evaluated in context.
+
+        **Privacy reminder:** Do not paste your HeyPocket API key or private transcripts, summaries, or recording content.
+
   - type: textarea
     id: problem
     attributes:
-      label: Problem
-      description: What you are trying to do with HeyPocket summaries, transcripts, or action items.
+      label: Problem or workflow
+      description: What are you trying to do with your HeyPocket recordings in Obsidian? What is missing or awkward today?
+      placeholder: "When I review my weekly meetings, I want to ..."
     validations:
       required: true
+
   - type: textarea
-    id: idea
+    id: solution
     attributes:
-      label: Idea
-      description: What you would like the plugin to do.
+      label: Proposed solution
+      description: How would you like the plugin to handle this? A short example of the note, setting, or command you have in mind helps.
     validations:
       required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Have you tried another approach, plugin, or workaround? What did or did not work about it?
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Anything else, such as screenshots with private content removed or links to related Obsidian features.
+    validations:
+      required: false
