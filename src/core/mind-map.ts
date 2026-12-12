@@ -213,6 +213,11 @@ export interface MindMapCanvasOptions {
 	maxRecordings: number;
 	hubFiles: boolean;
 	speakerAliases?: readonly SpeakerAlias[];
+	/**
+	 * Files already in the mind map folder. A hub that exists under a different letter case keeps
+	 * its real path, so a Canvas file node never points at a name that is only missing by case.
+	 */
+	existingPaths?: readonly string[];
 }
 
 export interface CanvasFileNode {
@@ -976,6 +981,7 @@ export function planMindMapFiles(input: {
 }): MindMapFilePlan {
 	const aliases = input.speakerAliases ?? [];
 	const existing = new Set(input.existingPaths.map(pathKey));
+	const existingByKey = existingPathMap(input.existingPaths);
 	const hubs: MindMapHubWrite[] = [];
 	const hubRefreshes: MindMapHubWrite[] = [];
 	const profileNotes: MindMapHubWrite[] = [];
@@ -985,8 +991,10 @@ export function planMindMapFiles(input: {
 		const details = buildHubDetails(input.entries, input.folder, aliases);
 		for (const hub of collectHubs(input.entries, aliases)) {
 			const profile = hub.kind === "person" ? personProfilePath(hub.name, input.folder, aliases) : undefined;
-			const path = hubNotePath(input.folder, hub.kind, hub.name);
-			if (!path && !profile) continue;
+			const plannedPath = hubNotePath(input.folder, hub.kind, hub.name);
+			if (!plannedPath && !profile) continue;
+			// A hub that already exists under another letter case keeps its real path.
+			const path = plannedPath ? existingByKey.get(pathKey(plannedPath)) ?? plannedPath : plannedPath;
 			const key = pathKey(path);
 			const related = hub.kind === "person"
 				? relations.topicsForPerson.get(hub.name.toLowerCase()) ?? []
@@ -1027,6 +1035,7 @@ export function planMindMapFiles(input: {
 		maxRecordings: input.maxRecordings,
 		hubFiles: input.graphLinks,
 		speakerAliases: aliases,
+		existingPaths: input.existingPaths,
 	});
 	return {
 		hubs,
@@ -1040,6 +1049,13 @@ export function planMindMapFiles(input: {
 
 export function buildMindMapCanvas(entries: MindMapEntry[], options: MindMapCanvasOptions): CanvasDocument {
 	const aliases = options.speakerAliases ?? [];
+	// Hub names come from the same resolver the hub planner uses, over every entry, so a
+	// Canvas file node always names a file the planner creates or finds, letter for letter.
+	const naming: HubNaming = {
+		names: new Map(collectHubs(entries, aliases).map((hub) => [hubKey(hub.kind, hub.name), hub.name])),
+		existing: existingPathMap(options.existingPaths ?? []),
+		aliases,
+	};
 	const prepared = prepareEntries(entries, aliases);
 	const selected = [...prepared].sort(byRecent).slice(0, recordingCap(options.maxRecordings));
 	if (selected.length === 0) return { nodes: [], edges: [] };
@@ -1057,9 +1073,9 @@ export function buildMindMapCanvas(entries: MindMapEntry[], options: MindMapCanv
 	addGroupNode("Topics", layout.topicBoxes, GROUP_COLORS.topic, used, nodes);
 	addGroupNode("Tags", layout.tagBoxes, GROUP_COLORS.tag, used, nodes);
 
-	const peopleIds = hubNodes(people, "person", layout.peopleBoxes, options, used, nodes);
-	const topicIds = hubNodes(topics, "topic", layout.topicBoxes, options, used, nodes);
-	const tagIds = hubNodes(tags, "tag", layout.tagBoxes, options, used, nodes);
+	const peopleIds = hubNodes(people, "person", layout.peopleBoxes, options, naming, used, nodes);
+	const topicIds = hubNodes(topics, "topic", layout.topicBoxes, options, naming, used, nodes);
+	const tagIds = hubNodes(tags, "tag", layout.tagBoxes, options, naming, used, nodes);
 	const recordingIds = new Map<string, string>();
 	for (const entry of recordings) {
 		const box = layout.recordingBoxes.get(entry.path);
@@ -1597,28 +1613,73 @@ function parseScalar(input: string): string {
 	return trimmed;
 }
 
+interface HubNaming {
+	/** Hub key to the one canonical hub name, shared by the hub planner and the Canvas. */
+	names: Map<string, string>;
+	/** Lower-case path key to the real path of a file that already exists. */
+	existing: Map<string, string>;
+	aliases: readonly SpeakerAlias[];
+}
+
+function hubKey(kind: MindMapHubKind, stem: string): string {
+	return `${kind}:${stem.toLowerCase()}`;
+}
+
+/** Hub name before any casing choice. Empty when the name cannot make a hub. */
+function hubStemFor(kind: MindMapHubKind, name: string, aliases: readonly SpeakerAlias[]): string {
+	const normalized = kind === "topic" ? canonicalTopicName(name) : kind === "person" ? canonicalPersonName(name, aliases) : name;
+	if (!normalized) return "";
+	return kind === "topic" ? normalized : hubStem(normalized);
+}
+
+/** The canonical spelling for a hub, or the given name when no entry produced one. */
+function canonicalHubName(kind: MindMapHubKind, name: string, naming: HubNaming): string {
+	const stem = hubStemFor(kind, name, naming.aliases);
+	if (!stem) return name;
+	return naming.names.get(hubKey(kind, stem)) ?? stem;
+}
+
+/** Better casing wins. A tie goes to the lower string, so the pick never depends on entry order. */
+function preferHubName(current: string, candidate: string): string {
+	const better = nameScore(candidate) - nameScore(current);
+	if (better !== 0) return better > 0 ? candidate : current;
+	return candidate < current ? candidate : current;
+}
+
+function existingPathMap(paths: readonly string[]): Map<string, string> {
+	const map = new Map<string, string>();
+	for (const path of paths) {
+		const clean = canvasPath(path);
+		if (!clean) continue;
+		const key = pathKey(clean);
+		const current = map.get(key);
+		map.set(key, current === undefined || clean < current ? clean : current);
+	}
+	return map;
+}
+
+/**
+ * One hub per kind and name, ignoring letter case. When recordings spell the same hub with
+ * different case, one spelling wins everywhere, whatever order the recordings arrive in.
+ */
 function collectHubs(
 	entries: MindMapEntry[],
 	aliases: readonly SpeakerAlias[],
 ): { kind: MindMapHubKind; name: string }[] {
-	const seen = new Set<string>();
-	const hubs: { kind: MindMapHubKind; name: string }[] = [];
+	const chosen = new Map<string, { kind: MindMapHubKind; name: string }>();
 	const add = (kind: MindMapHubKind, name: string) => {
-		const normalized = kind === "topic" ? canonicalTopicName(name) : kind === "person" ? canonicalPersonName(name, aliases) : name;
-		if (!normalized) return;
-		const stem = kind === "topic" ? normalized : hubStem(normalized);
+		const stem = hubStemFor(kind, name, aliases);
 		if (!stem) return;
-		const key = `${kind}:${stem.toLowerCase()}`;
-		if (seen.has(key)) return;
-		seen.add(key);
-		hubs.push({ kind, name: stem });
+		const key = hubKey(kind, stem);
+		const current = chosen.get(key);
+		chosen.set(key, { kind, name: current ? preferHubName(current.name, stem) : stem });
 	};
 	for (const entry of entries) {
 		for (const name of entry.people) add("person", name);
 		for (const name of entry.topics) add("topic", name);
 		for (const name of entry.tags) add("tag", name);
 	}
-	return hubs;
+	return [...chosen.values()];
 }
 
 function prepareEntries(entries: MindMapEntry[], aliases: readonly SpeakerAlias[]): MindMapEntry[] {
@@ -1940,6 +2001,7 @@ function hubNodes(
 	kind: MindMapHubKind,
 	boxes: Map<string, Box>,
 	options: MindMapCanvasOptions,
+	naming: HubNaming,
 	used: Set<string>,
 	nodes: Array<CanvasFileNode | CanvasTextNode | CanvasGroupNode>,
 ): Map<string, string> {
@@ -1951,9 +2013,11 @@ function hubNodes(
 		if (!box) continue;
 		const id = uniqueId(prefix, name, used);
 		ids.set(name.toLowerCase(), id);
-		const person = kind === "person" ? personNodeTarget(name, options.folder, options.speakerAliases ?? []) : null;
+		const hubName = options.hubFiles ? canonicalHubName(kind, name, naming) : name;
+		const person = kind === "person" ? personNodeTarget(hubName, options.folder, naming.aliases) : null;
 		if (options.hubFiles) {
-			const file = person ? person.file : hubNotePath(options.folder, kind, name);
+			const planned = person ? person.file : hubNotePath(options.folder, kind, hubName);
+			const file = naming.existing.get(pathKey(planned)) ?? planned;
 			nodes.push({
 				id,
 				type: "file",
