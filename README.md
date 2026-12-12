@@ -72,11 +72,11 @@ One note per recording, with properties, the summary, and action items that carr
 
 ### People and Topics knowledge graph
 
-HeyPocket Mind Map is optional and off until you turn it on. It reads the speakers, tags, and topics already in your recordings and links them with wikilinks, so Graph View connects people to the topics they discuss. Person hubs list their related topics, topic hubs list their related people, and each link shows a recording count. Speaker aliases point a Pocket name at a note you already have, so no duplicate people notes appear.
+HeyPocket Mind Map is optional and off until you turn it on. It reads the speakers, tags, and topics already in your recordings and links them with wikilinks, so Graph View connects people to the topics they discuss. Person hubs list their related topics, frequent collaborators, and open action items. Topic hubs list their related people and a timeline of recent meetings with a one-line takeaway. Speaker aliases turn a generic label such as `Speaker 1` into a real person, so `Speaker 1 = People/Maya Lin` feeds the `Maya Lin` person hub, the canvas, and Graph View.
 
 ### Obsidian Bases and Daily Notes integration
 
-- **Bases.** An optional `HeyPocket Recordings.base` file gives you a sortable table of every recording.
+- **Bases.** An optional `HeyPocket Recordings.base` file gives you a sortable table of every recording. With the mind map on, `HeyPocket People.base` and `HeyPocket Topics.base` sit next to it, so you can sort people by recordings or open action items and topics by their latest meeting.
 - **Daily Notes.** Link each day's recordings under a heading you choose. The link is added once and the rest of the daily note stays as you wrote it.
 - **Action items rollup.** One note gathers open tasks, grouped by recording, newest first, with a link back to each source note.
 - **Canvas.** The mind map is written as a native Obsidian canvas file.
@@ -111,7 +111,7 @@ Each recording's title, date, duration, tags, summary, and action items are impo
 
 ### Does it work with Obsidian Bases, Canvas, Graph View, and Daily Notes?
 
-Yes, and each one is optional. The plugin can write a `HeyPocket Recordings.base` table for Bases, a mind map canvas for Canvas, wikilinks that connect people, topics, and recordings in Graph View, and links to each day's recordings in your daily note. Opening the canvas requires the core Canvas plugin to be enabled.
+Yes, and each one is optional. The plugin can write `HeyPocket Recordings.base`, `HeyPocket People.base`, and `HeyPocket Topics.base` tables for Bases, a mind map canvas for Canvas, wikilinks that connect people, topics, and recordings in Graph View, and links to each day's recordings in your daily note. Opening the canvas requires the core Canvas plugin to be enabled.
 
 ### Will syncing again overwrite my edits or create duplicate notes?
 
@@ -156,8 +156,8 @@ On Obsidian 1.11.4 and later the key is stored in Obsidian secret storage and is
 | Maintain action items rollup note | off | Rewrites the rollup with open tasks, grouped by recording, newest first. |
 | Action items rollup path | `HeyPocket/HeyPocket Action Items.md` | Replaced on each rebuild. |
 | Use Obsidian Tasks due-date format | off | Due dates use `📅 YYYY-MM-DD`. |
-| Speaker aliases | empty | One `Pocket name = vault note` mapping per line. Mapped people link to that note instead of a new people hub. |
-| Generate Obsidian Bases view | off | Writes `HeyPocket Recordings.base` in the notes folder. Turning it off leaves an existing file alone. |
+| Speaker aliases | empty | One `Pocket name = vault note` mapping per line. The transcript links to that note, and the mind map uses its name for the person hub. |
+| Generate Obsidian Bases view | off | Writes `HeyPocket Recordings.base` in the notes folder. With mind map graph links on, it also writes `HeyPocket People.base` and `HeyPocket Topics.base`. Turning it off leaves existing files alone. |
 | Enable HeyPocket Mind Map | off | Local links for people, tags, and topics, plus an optional canvas. Existing notes stay unchanged until you turn it on. |
 | Mind map folder | `HeyPocket/Mind Map` | Folder for hub notes and the canvas file. |
 | Add Graph View links to notes | on | Adds a Connections section when the mind map is on. Run **Resync all** after changing this. |
@@ -169,6 +169,8 @@ On Obsidian 1.11.4 and later the key is stored in Obsidian secret storage and is
 Commands: **Sync now**, **Resync all**, **Rebuild HeyPocket Bases view**, **Rebuild HeyPocket action items**, and **Rebuild HeyPocket Mind Map**. A microphone ribbon icon runs Sync now. The status bar shows `HeyPocket: syncing...`, `HeyPocket: synced 8:30 AM`, or `HeyPocket: sync failed`. Click it to sync. Obsidian hides that item on mobile.
 
 The Bases file has two tables, All Recordings and Recordings with Tags, sorted by date descending. Columns are the file name, date, duration, tags, and `heypocket_updated`, with display names Name, Date, Duration, Tags, and Updated. The filter is `source == "heypocket"` plus a non-empty `heypocket_id`, so mind map hub notes stay out of the table.
+
+`HeyPocket People.base` filters on `type == "heypocket-person"` and has three tables: All People sorted by recording count, People with Open Action Items, and Recently Active People. Columns are Person, Recordings, Top topics, Frequent collaborators, Open action items, and Last meeting. `HeyPocket Topics.base` filters on `type == "heypocket-topic"` and has All Topics and Recent Topics, with Topic, Recordings, Key people, and Latest meeting columns. Both read the properties the plugin writes on each hub note.
 
 The list API filters by recording date, not by "changed since last sync". Notes already in the vault are left alone when their recording falls outside the window.
 
@@ -221,7 +223,7 @@ Write anything you want here. The plugin will not change it.
 - A completed action item is written as `- [x]` and an open one as `- [ ]`.
 - An assignee or due date is appended when Pocket sends one, for example `(Dana, due 2026-03-01)`. With **Use Obsidian Tasks due-date format** on, that due date is written as `📅 2026-03-01` instead.
 - A transcript speaker name from Pocket is kept. A raw label such as `SPEAKER_00` or `SPEAKER_01` is written as `Speaker 1` or `Speaker 2`.
-- A speaker alias such as `Mike G = People/Mike Gotfryd` links that speaker to the note you already have. The transcript uses a wikilink. Without an alias, the name stays plain text. A mind map link for an unmapped speaker points at `HeyPocket/Mind Map/People/` instead of copying a mapped person into a second note.
+- A speaker alias such as `Mike G = People/Mike Gotfryd` or `Speaker 1 = People/Maya Lin` links that speaker to the note you already have. The transcript uses a wikilink. Without an alias, the name stays plain text. In the mind map, the alias resolves to the last part of the note path, so the speaker joins the `HeyPocket/Mind Map/People/Mike Gotfryd` person hub, and that hub links back to your note.
 
 File names drop characters that are illegal on Windows. New notes use the note path template inside the folder you chose. If the target name is already used by a different note, the recording id is appended. An existing note is not renamed.
 
@@ -231,7 +233,7 @@ HeyPocket Mind Map is off by default. Turn it on in settings when you want it. I
 
 Three kinds of links are taken from each recording:
 
-- **People.** Named speakers from the transcript and from the recording's speaker list. Generic labels such as `SPEAKER_00`, `Speaker 1`, and `Me` are skipped. The same name with different capitalization is one person. A speaker alias links that person to a note you already have, and the plugin does not create a second hub for them.
+- **People.** Named speakers from the transcript and from the recording's speaker list. Generic labels such as `SPEAKER_00`, `Speaker 1`, and `Me` are skipped unless a speaker alias names them. The same name with different capitalization is one person. A speaker alias maps the speaker to one canonical person, so `Speaker 1 = People/Maya Lin` and `Maya = People/Maya Lin` both land on the `Maya Lin` person hub.
 - **Tags.** The recording's Pocket tags.
 - **Topics.** Up to five per recording. Headings at `##` and `###` come first, then a phrase that shows up more than once in the title and the summary. Boilerplate headings such as Summary, Action items, Overview, Key takeaways, Transcript, and Next steps are skipped. Different capitalization of the same topic uses one Title Case name, so the wikilink and the hub file match. Acronyms stay uppercase, including API, Q1, B2B, CI/CD, and APIs. A repeated single word is skipped when it already sits inside a multi-word topic, and generic words such as Launch, Review, and Update are not turned into topics. If a recording already has two multi-word topics, it is not padded with extra single words.
 
@@ -247,7 +249,17 @@ Tags: [[HeyPocket/Mind Map/Tags/meeting|meeting]]
 Topics: [[HeyPocket/Mind Map/Topics/Key Decisions|Key Decisions]]
 ```
 
-The first time a person, topic, or tag appears, the plugin creates a hub note under `HeyPocket/Mind Map/People`, `Topics`, or `Tags`. The note has a type of `heypocket-person`, `heypocket-topic`, or `heypocket-tag`. It does not set `source` to heypocket. A person note lists the topics that show up in the same recordings, and a topic note lists the people, each as a wikilink with a recording count. That gives Graph View a direct link between people and topics. A hub note that still contains only the generated text is refreshed when those links change. A hub note you have added to is left alone. A speaker alias keeps pointing at the note you named, including after **Rebuild HeyPocket Mind Map**, and does not add a second people hub. Run **Resync all** after turning graph links on so existing recording notes pick up the section. Turn the mind map off and run **Resync all** to remove it.
+The first time a person, topic, or tag appears, the plugin creates a hub note under `HeyPocket/Mind Map/People`, `Topics`, or `Tags`. The note has a type of `heypocket-person`, `heypocket-topic`, or `heypocket-tag`. It does not set `source` to heypocket. A person note lists the topics that show up in the same recordings, and a topic note lists the people, each as a wikilink with a recording count. That gives Graph View a direct link between people and topics. A hub note that still contains only the generated text is refreshed when those links change. A hub note you have added to is left alone. An aliased speaker gets a person hub named after the alias note, with a **Vault note** link back to the note you named, including after **Rebuild HeyPocket Mind Map**.
+
+A person hub has these sections:
+
+- **Topics.** Topics from the recordings this person is in, with recording counts.
+- **Frequent collaborators.** Other people from the same recordings, with a meeting count, most frequent first.
+- **Open action items.** Unchecked items from recording notes. **Assigned or mentioned** lists items that name the person, such as an assignee, from any recording. **From shared recordings** lists the other open items from recordings the person is in. Each item links to its source recording and date. Check an item off in the recording note and it leaves the hub on the next sync or rebuild.
+
+A topic hub has a **People** section and a **Timeline of recent meetings**, newest first, with the date, a link to the recording, the people in it, and the first sentence of its summary.
+
+Hub notes also carry properties for Bases: `recording_count` and `last_meeting` on both, plus `top_topics`, `collaborators`, and `open_action_items` on person hubs and `key_people` on topic hubs. Run **Resync all** after turning graph links on so existing recording notes pick up the section. Turn the mind map off and run **Resync all** to remove it.
 
 ### Canvas
 

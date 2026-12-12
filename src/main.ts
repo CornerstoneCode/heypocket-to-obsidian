@@ -273,7 +273,8 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			new Notice("Enable the Bases view in settings, then run this command again.");
 			return;
 		}
-		const errors = await writeBasesView(this.app, this.settings.folder, true);
+		const hubViews = this.settings.enableMindMap && this.settings.mindMapGraphLinks;
+		const errors = await writeBasesView(this.app, this.settings.folder, true, hubViews);
 		new Notice(errors[0] ? `HeyPocket Bases view failed: ${errors[0]}` : "HeyPocket Bases view updated.");
 	}
 

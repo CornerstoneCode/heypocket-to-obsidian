@@ -5,19 +5,16 @@ import {
 	PocketClient,
 	connectionFailureMessage,
 	connectionSuccessMessage,
-	extractMindMapLinks,
-	extractSummaryMarkdown,
 	lookbackStartDate,
 	mergeMindMapEntries,
 	mergeNote,
 	mindMapEntryFromNote,
+	mindMapEntryFromRecording,
 	parseSpeakerAliases,
 	isManagedHubBody,
 	planMindMapFiles,
 	planSync,
 	recordingMatchesTagFilter,
-	recordingTimestamp,
-	recordingTitle,
 	renderNewNote,
 	selectForFetch,
 	shouldWriteCanvas,
@@ -157,6 +154,11 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 		speakerAliases: aliases,
 		...(graphLinks ? { mindMap: { folder: mindMapFolder, graphLinks: true } } : {}),
 	};
+	const entryOptions = {
+		speakerAliases: aliases,
+		includeActionItems: settings.includeActionItems,
+		tasksDueDate: settings.useTasksDueDateFormat,
+	};
 	const linked: DailyLinkInput[] = [];
 	const freshEntries: MindMapEntry[] = [];
 
@@ -167,7 +169,7 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 			await app.vault.create(path, renderNewNote(action.recording, renderOptions));
 			created += 1;
 			linked.push({ path, recording: action.recording });
-			if (settings.enableMindMap) freshEntries.push(entryFromRecording(action.recording, path));
+			if (settings.enableMindMap) freshEntries.push(mindMapEntryFromRecording(action.recording, path, entryOptions));
 		} catch (error) {
 			errors.push(`${action.id}: ${redact(errorMessage(error), apiKey)}`);
 		}
@@ -183,7 +185,7 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 			await app.vault.process(file, (data) => mergeNote(data, action.recording, renderOptions));
 			updated += 1;
 			linked.push({ path: action.path, recording: action.recording });
-			if (settings.enableMindMap) freshEntries.push(entryFromRecording(action.recording, file.path));
+			if (settings.enableMindMap) freshEntries.push(mindMapEntryFromRecording(action.recording, file.path, entryOptions));
 		} catch (error) {
 			errors.push(`${action.id}: ${redact(errorMessage(error), apiKey)}`);
 		}
@@ -206,7 +208,7 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 			linked,
 		)),
 	);
-	errors.push(...(await writeBasesView(app, folder, settings.enableBasesView)));
+	errors.push(...(await writeBasesView(app, folder, settings.enableBasesView, graphLinks)));
 	errors.push(...(await writeActionItemsRollup(app, settings.actionItemsRollupPath, settings.enableActionItemsRollup)));
 
 	if (settings.enableMindMap) {
@@ -315,17 +317,6 @@ export async function applyMindMap(
 	}
 
 	return { hubsCreated, canvasWritten, errors };
-}
-
-function entryFromRecording(recording: Recording, path: string): MindMapEntry {
-	const title = recordingTitle(recording);
-	return {
-		id: recording.id.trim(),
-		path,
-		title,
-		recordedAt: recordingTimestamp(recording),
-		...extractMindMapLinks(recording, extractSummaryMarkdown(recording), title),
-	};
 }
 
 async function readMindMapEntries(app: App, aliases: readonly SpeakerAlias[]): Promise<MindMapEntry[]> {

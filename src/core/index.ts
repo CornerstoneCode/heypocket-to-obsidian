@@ -41,6 +41,7 @@ export type { FilenameParts, NotePathParts, UtcParts } from "./filename";
 export {
 	extractActionItems,
 	extractSummaryMarkdown,
+	mindMapEntryFromRecording,
 	extractTranscript,
 	formatActionItem,
 	isActionItemCompleted,
@@ -55,7 +56,7 @@ export {
 	selectSummarization,
 	yamlString,
 } from "./note";
-export type { ActionItemFormatOptions, FrontmatterValues, NoteRenderOptions } from "./note";
+export type { ActionItemFormatOptions, FrontmatterValues, MindMapEntryOptions, NoteRenderOptions } from "./note";
 
 export {
 	PEOPLE_HUB_ROOT,
@@ -79,7 +80,14 @@ export {
 } from "./daily-note";
 export type { DailyNoteLocation, DailyNoteLocationInput } from "./daily-note";
 
-export { BASES_FILE_NAME, renderRecordingsBase } from "./bases";
+export {
+	BASES_FILE_NAME,
+	PEOPLE_BASE_FILE_NAME,
+	TOPICS_BASE_FILE_NAME,
+	renderPeopleBase,
+	renderRecordingsBase,
+	renderTopicsBase,
+} from "./bases";
 
 export { extractOpenActionItems, renderActionItemsRollup } from "./action-rollup";
 export type { ActionRollupNote } from "./action-rollup";
@@ -118,6 +126,7 @@ export {
 	isManagedHubBody,
 	serializeMindMapCanvas,
 	shouldWriteCanvas,
+	summaryTakeaway,
 } from "./mind-map";
 export type {
 	CanvasDocument,
@@ -126,7 +135,12 @@ export type {
 	CanvasGroupNode,
 	CanvasSide,
 	CanvasTextNode,
+	HubActionItem,
+	HubDetails,
 	HubRelatedLink,
+	HubTimelineItem,
+	PersonHubDetails,
+	TopicHubDetails,
 	MindMapCanvasOptions,
 	MindMapEntry,
 	MindMapFilePlan,
