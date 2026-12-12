@@ -7,8 +7,17 @@ import {
 	type SummarizationPackage,
 } from "./types";
 import { parseUtcParts } from "./filename";
-import { extractMindMapLinks, renderConnectionsSection, type MindMapNoteOptions } from "./mind-map";
 import {
+	extractMindMapLinks,
+	extractSpeakerNames,
+	extractTopics,
+	hubNotePath,
+	renderConnectionsSection,
+	type MindMapNoteOptions,
+} from "./mind-map";
+import { formatDurationLabel, hasCustomTemplate, renderNoteTemplate, type NoteTemplateValues } from "./template";
+import {
+	resolveSpeaker,
 	resolveTranscriptSpeaker,
 	speakerWikilink,
 	type SpeakerAlias,
@@ -22,6 +31,11 @@ export interface NoteRenderOptions {
 	speakerAliases?: readonly SpeakerAlias[];
 	/** Present only when HeyPocket Mind Map graph links are on. */
 	mindMap?: MindMapNoteOptions;
+	/**
+	 * Optional Markdown template for the managed block body.
+	 * Empty or whitespace means the built-in layout.
+	 */
+	template?: string;
 }
 
 export interface ActionItemFormatOptions {
@@ -74,6 +88,14 @@ export function pocketTagNames(recording: Recording): string[] {
 
 export function renderManagedBlock(recording: Recording, options: NoteRenderOptions): string {
 	const summary = extractSummaryMarkdown(recording);
+	if (hasCustomTemplate(options.template)) {
+		const body = neutralizeMarkers(renderNoteTemplate(options.template, templateValues(recording, summary, options)));
+		const templated: string[] = [MANAGED_BLOCK_START, body];
+		const connections = connectionsFor(recording, summary, options);
+		if (connections) templated.push("", connections);
+		templated.push("", MANAGED_BLOCK_END);
+		return templated.join("\n");
+	}
 	const lines: string[] = [MANAGED_BLOCK_START, "## Summary", "", summary];
 	if (options.includeActionItems) {
 		lines.push("", "## Action items", "");
@@ -87,16 +109,69 @@ export function renderManagedBlock(recording: Recording, options: NoteRenderOpti
 	if (options.includeTranscript) {
 		lines.push("", "## Transcript", "", extractTranscript(recording, options.speakerAliases ?? []));
 	}
-	if (options.mindMap?.graphLinks) {
-		const connections = renderConnectionsSection(
-			extractMindMapLinks(recording, summary, recordingTitle(recording)),
-			options.mindMap.folder,
-			options.speakerAliases ?? [],
-		);
-		if (connections) lines.push("", connections);
-	}
+	const connections = connectionsFor(recording, summary, options);
+	if (connections) lines.push("", connections);
 	lines.push("", MANAGED_BLOCK_END);
 	return lines.join("\n");
+}
+
+function connectionsFor(recording: Recording, summary: string, options: NoteRenderOptions): string {
+	if (!options.mindMap?.graphLinks) return "";
+	return renderConnectionsSection(
+		extractMindMapLinks(recording, summary, recordingTitle(recording)),
+		options.mindMap.folder,
+		options.speakerAliases ?? [],
+	);
+}
+
+/**
+ * Values for a custom note template. A template is explicit, so every
+ * placeholder is filled even when the matching built-in section is turned off.
+ */
+export function templateValues(recording: Recording, summary: string, options: NoteRenderOptions): NoteTemplateValues {
+	const title = recordingTitle(recording);
+	const aliases = options.speakerAliases ?? [];
+	const items = extractActionItems(recording);
+	const people = extractSpeakerNames(recording).map((name) => {
+		const resolved = resolveSpeaker(name, aliases);
+		if (resolved.aliased) return speakerWikilink(resolved);
+		return options.mindMap?.graphLinks ? hubLink(options.mindMap.folder, "person", name) : name;
+	});
+	const topics = extractTopics(title, summary).map((topic) =>
+		options.mindMap?.graphLinks ? hubLink(options.mindMap.folder, "topic", topic) : topic,
+	);
+	return {
+		title,
+		date: recordingDate(recording) ?? "",
+		duration: formatDurationLabel(finiteDuration(recording.duration)),
+		summary,
+		action_items:
+			items.length === 0
+				? "No action items."
+				: items.map((item) => formatActionItem(item, { tasksDueDate: options.tasksDueDate })).join("\n"),
+		people: people.join(", "),
+		topics: topics.join(", "),
+		tags: pocketTagNames(recording).map(inlineTag).filter((tag) => tag.length > 1).join(" "),
+		transcript: extractTranscript(recording, aliases),
+	};
+}
+
+function hubLink(folder: string, kind: "person" | "topic", name: string): string {
+	const path = hubNotePath(folder, kind, name).replace(/\.md$/i, "");
+	if (!path) return name;
+	const base = path.split("/").pop() ?? path;
+	const label = name.replace(/[\]|#]/g, " ").replace(/\s+/g, " ").trim();
+	return base === label ? `[[${path}]]` : `[[${path}|${label}]]`;
+}
+
+/** Obsidian inline tag: letters, numbers, underscore, hyphen, and slash. Spaces become hyphens. */
+function inlineTag(name: string): string {
+	const cleaned = name
+		.trim()
+		.replace(/\s+/g, "-")
+		.replace(/[^\p{L}\p{N}_\-/]/gu, "")
+		.replace(/^[-/]+|[-/]+$/g, "");
+	return `#${cleaned}`;
 }
 
 export function renderNewNote(recording: Recording, options: NoteRenderOptions): string {

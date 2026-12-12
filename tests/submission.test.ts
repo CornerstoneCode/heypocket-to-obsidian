@@ -65,6 +65,21 @@ describe("release workflow", () => {
 	});
 });
 
+describe("mobile styles", () => {
+	it("scopes every style rule to a heypocket class and keeps the plugin available on mobile", () => {
+		const css = readFileSync("styles.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+		const selectors = [...css.matchAll(/([^{}]+)\{/g)]
+			.map((match) => (match[1] ?? "").trim())
+			.filter((selector) => selector.length > 0 && !selector.startsWith("@media"));
+		expect(selectors.length).toBeGreaterThan(0);
+		for (const selector of selectors) {
+			for (const part of selector.split(",")) expect(part, part).toMatch(/\.heypocket-/);
+		}
+		const manifest = JSON.parse(readFileSync("manifest.json", "utf8")) as { isDesktopOnly: boolean };
+		expect(manifest.isDesktopOnly).toBe(false);
+	});
+});
+
 describe("plugin source safety", () => {
 	it("keeps desktop-only APIs, raw HTML injection, fetch, and console.log out of src", () => {
 		const files = typescriptFiles("src");

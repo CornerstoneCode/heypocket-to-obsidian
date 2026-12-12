@@ -68,7 +68,8 @@ One note per recording, with properties, the summary, and action items that carr
 - **Action items.** A checklist with completed items checked, plus the assignee and due date when Pocket provides them. Due dates can use the Obsidian Tasks format.
 - **Transcript.** Optional, with speaker names. Unnamed speakers appear as Speaker 1, Speaker 2, and so on.
 - **Properties.** Title, date, duration, tags, recording id, and last update time, written as frontmatter.
-- **Filters and filing.** Include and exclude tags choose which recordings sync. A path template with year, month, day, date, title, and id files each note into the folders you want.
+- **Filters and filing.** Include and exclude tags choose which recordings sync. A date range imports all time, the last 7, 30, or 90 days, or everything since a date you pick. A minimum duration leaves out accidental pocket recordings. A path template with year, month, day, date, title, and id files each note into the folders you want.
+- **Custom note templates.** Lay out the note body your way with `{{title}}`, `{{date}}`, `{{duration}}`, `{{summary}}`, `{{action_items}}`, `{{people}}`, `{{topics}}`, `{{tags}}`, and `{{transcript}}`. Leave it empty to keep the built-in layout.
 
 ### People and Topics knowledge graph
 
@@ -85,11 +86,11 @@ HeyPocket Mind Map is optional and off until you turn it on. It reads the speake
 
 - **Local-first.** The plugin has no servers and no telemetry. Notes are written only to your vault, and the only network requests go from your device to Pocket's public API with your own key.
 - **Idempotent.** Notes are matched by recording id anywhere in your vault, so a renamed or moved note still updates and a re-run never creates a duplicate.
-- **Your writing is safe.** The plugin updates only its own managed block. Anything you write outside it is left alone.
+- **Your writing is safe.** The plugin updates only its own managed block. Anything you write outside it is left alone, and tasks you check off in Obsidian stay checked on the next sync.
 
 ### Mobile and desktop compatibility
 
-HeyPocket Sync is not desktop-only. It uses Obsidian's own request API, so the same plugin runs on Windows, macOS, Linux, iOS, and Android with Obsidian 1.5.0 or later.
+HeyPocket Sync is not desktop-only. It uses Obsidian's own request API, so the same plugin runs on Windows, macOS, Linux, iOS, and Android with Obsidian 1.5.0 or later. Settings wrap cleanly on narrow screens, and a vault shared through Obsidian Sync or iCloud stays free of duplicate notes and conflict copies. See [Multi-device sync](#multi-device-sync).
 
 ## Frequently asked questions
 
@@ -115,7 +116,7 @@ Yes, and each one is optional. The plugin can write a `HeyPocket Recordings.base
 
 ### Will syncing again overwrite my edits or create duplicate notes?
 
-No duplicates: notes are matched by recording id anywhere in your vault, so renaming or moving a note does not break the match. A sync rewrites only the managed block between the plugin's markers, plus a few properties it owns. Text you write outside that block, and your other properties, are left alone.
+No duplicates: notes are matched by recording id anywhere in your vault, so renaming or moving a note does not break the match. A sync rewrites only the managed block between the plugin's markers, plus a few properties it owns. Text you write outside that block, and your other properties, are left alone. Tasks you check off inside the block stay checked, and a note whose content would not change is not written again.
 
 ### Does HeyPocket Sync work on Obsidian Mobile?
 
@@ -149,7 +150,11 @@ On Obsidian 1.11.4 and later the key is stored in Obsidian secret storage and is
 | Auto-sync interval (minutes) | `30` | `0` turns the timer off. |
 | Include transcript | off | Adds a Transcript section. Run **Resync all** after changing this. |
 | Include action items | on | Adds checklist tasks. Run **Resync all** after changing this. |
-| How far back (days) | `30` | Passed as `start_date` on every sync. `0` fetches all history. |
+| Date range | Last 30 days | All time, Last 7 days, Last 30 days, Last 90 days, a custom number of days, or since a date. Passed as `start_date` on every sync. An upgrade keeps your saved window. |
+| How far back (days) | `30` | Used when the date range is a custom number of days. `0` fetches all history. |
+| Since date | empty | `YYYY-MM-DD`. Used when the date range is since a date. |
+| Minimum duration (seconds) | `0` | Recordings shorter than this are left out and counted in the sync summary. `0` syncs every recording. |
+| Custom note template | empty | Markdown layout for the note body. Empty keeps the built-in layout. See [Custom note templates](#custom-note-templates). |
 | Link recordings in Daily Notes | off | Adds `- [[note\|title]]` under the heading in that day's daily note. Existing links stay put. |
 | Daily Notes heading | `## Conversations` | Heading that receives those links. |
 | Daily Notes folder | empty | Overrides the core Daily Notes folder. Blank uses that plugin's folder and format, or the vault root and `YYYY-MM-DD`. |
@@ -170,15 +175,60 @@ Commands: **Sync now**, **Resync all**, **Rebuild HeyPocket Bases view**, **Rebu
 
 The Bases file has two tables, All Recordings and Recordings with Tags, sorted by date descending. Columns are the file name, date, duration, tags, and `heypocket_updated`, with display names Name, Date, Duration, Tags, and Updated. The filter is `source == "heypocket"` plus a non-empty `heypocket_id`, so mind map hub notes stay out of the table.
 
-The list API filters by recording date, not by "changed since last sync". Notes already in the vault are left alone when their recording falls outside the window.
+The list API filters by recording date, not by "changed since last sync". Notes already in the vault are left alone when their recording falls outside the date range or below the minimum duration.
 
 ## How a sync works
 
-1. The plugin lists your recordings from Pocket, limited to the lookback window.
-2. It fetches details for recordings that are new or whose last update changed.
-3. It creates or updates one Markdown note per recording, matched by `heypocket_id` anywhere in the vault.
+1. The plugin lists your recordings from Pocket, limited to the date range.
+2. Tag filters and the minimum duration leave out recordings you do not want. Those cost no further requests.
+3. It fetches details for recordings that are new or whose last update changed.
+4. It creates or updates one Markdown note per recording, matched by `heypocket_id` anywhere in the vault.
 
-**Sync now** skips notes whose `heypocket_updated` is unchanged. **Resync all** rewrites the managed block even when the timestamp matches. If two notes share an id, both are left unchanged and the duplicate is reported.
+**Sync now** skips notes whose `heypocket_updated` is unchanged. **Resync all** rewrites the managed block even when the timestamp matches, and still leaves a note untouched when its content would not change. If two notes share an id, both are left unchanged and the duplicate is reported.
+
+## Custom note templates
+
+The **Custom note template** setting replaces the layout inside the managed block. Frontmatter is always written by the plugin, so properties, Bases, and idempotent sync keep working. A template that starts with its own frontmatter has that part ignored. Leave the setting empty to keep the built-in layout. **Use starter template** fills in a template that matches it.
+
+| Placeholder | Value |
+| --- | --- |
+| `{{title}}` | Recording title. |
+| `{{date}}` | Recording date, `YYYY-MM-DD` in UTC. |
+| `{{duration}}` | Readable length, such as `46m` or `1h 5m`. |
+| `{{summary}}` | The Pocket summary as Markdown. |
+| `{{action_items}}` | Checklist tasks, one per line. |
+| `{{people}}` | Named speakers. Aliased speakers, and mind map hubs when graph links are on, become wikilinks. |
+| `{{topics}}` | Topics from the summary, linked to mind map hubs when graph links are on. |
+| `{{tags}}` | Pocket tags as inline tags, such as `#meeting`. |
+| `{{transcript}}` | Transcript with speaker names. Using it fetches the transcript even when **Include transcript** is off. |
+
+```markdown
+# {{title}}
+
+Recorded {{date}} ({{duration}}) with {{people}}
+
+## Summary
+
+{{summary}}
+
+## Action items
+
+{{action_items}}
+```
+
+Keep an `## Action items` heading above `{{action_items}}` so the action items rollup finds open tasks. Unknown placeholders are left as typed. Run **Resync all** after you change the template so existing notes pick it up.
+
+## Multi-device sync
+
+HeyPocket Sync is safe to run on several devices that share one vault through Obsidian Sync, iCloud, or another file sync service.
+
+- **No shared state file.** Each note carries its own `heypocket_id` and `heypocket_updated` properties. There is no sync database that two devices could overwrite.
+- **Same path, same bytes.** A recording renders to the same path and the same content on every device, so two devices that sync the same recording write one identical file.
+- **No-op syncs write nothing.** A note, daily note link, Bases file, or canvas whose content would not change is not written again, so sync services see no change and make no conflict copies.
+- **Late arrivals are adopted.** Before it creates a note, the plugin checks the target path. A note another device already delivered there, even one Obsidian has not indexed yet, is updated in place instead of copied.
+- **One sync at a time.** A sync that starts while another is running on the same device is skipped.
+
+To keep traffic low, you can turn on **Sync on startup** and auto-sync on one main device and run **Sync now** by hand on the others.
 
 ## Recording note format
 

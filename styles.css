@@ -1,8 +1,62 @@
 /*
 HeyPocket Sync uses ordinary Markdown notes.
 This file is part of the plugin bundle so theme snippets can override it later.
+Every rule is scoped to a heypocket class and uses theme variables, so it
+follows light, dark, and custom themes on desktop, iOS, and Android.
 */
 
 .heypocket-status {
 	cursor: pointer;
+}
+
+/* Settings rows with a large text area: put the control under the label. */
+.setting-item.heypocket-setting-wide {
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+}
+
+.setting-item.heypocket-setting-wide .setting-item-info {
+	flex: 1 1 100%;
+}
+
+.setting-item.heypocket-setting-wide .setting-item-control {
+	flex: 1 1 100%;
+	flex-wrap: wrap;
+	justify-content: flex-start;
+	gap: var(--size-4-2);
+	min-width: 0;
+}
+
+.setting-item.heypocket-setting-wide textarea {
+	width: 100%;
+	max-width: 100%;
+	box-sizing: border-box;
+	min-height: 8em;
+	resize: vertical;
+}
+
+.heypocket-template-input {
+	min-height: 14em;
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-small);
+	line-height: var(--line-height-normal);
+	tab-size: 4;
+	white-space: pre;
+	overflow-x: auto;
+}
+
+/* Phones and tablets: comfortable touch targets and no horizontal overflow. */
+.is-mobile .setting-item.heypocket-setting-wide .setting-item-control button {
+	min-height: 44px;
+}
+
+.is-mobile .setting-item.heypocket-setting-wide textarea {
+	/* 16px or larger stops iOS from zooming the page when the field gets focus. */
+	font-size: max(16px, var(--font-ui-medium));
+}
+
+@media (max-width: 600px) {
+	.setting-item.heypocket-setting-wide .setting-item-control button {
+		flex: 1 1 auto;
+	}
 }

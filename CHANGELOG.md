@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased (planned 1.4.0)
+
+- Custom note templates. An optional Markdown template lays out the note body with `{{title}}`, `{{date}}`, `{{duration}}`, `{{summary}}`, `{{action_items}}`, `{{people}}`, `{{topics}}`, `{{tags}}`, and `{{transcript}}`. Frontmatter is still written by the plugin. An empty template keeps the built-in layout, so existing notes do not change.
+- Tasks you check off in Obsidian stay checked when the note syncs again, with the built-in layout or a template.
+- Date range setting: all time, the last 7, 30, or 90 days, a custom number of days, or since a date. An upgrade keeps the saved lookback window.
+- Minimum duration setting leaves out short accidental recordings before any detail request. The sync summary reports how many were left out, and how many fell outside the date range.
+- Multi-device safety for Obsidian Sync and iCloud. A note whose content would not change is not written again, a daily note that already has the link is not touched, and a note another device delivered to the target path is updated in place instead of copied, even before Obsidian indexes it.
+- Settings with a text area wrap under their label on narrow screens, with larger touch targets and a 16px font on mobile so iOS does not zoom.
+
 ## 1.2.2
 
 - HeyPocket Recordings.base sets column names with `note.date`, `note.duration`, `note.tags`, and `note.heypocket_updated`, so Obsidian Bases shows Date, Duration, Tags, and Updated.

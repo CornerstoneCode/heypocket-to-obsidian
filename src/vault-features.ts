@@ -92,6 +92,8 @@ async function writeDailyLink(
 ): Promise<void> {
 	const existing = app.vault.getAbstractFileByPath(dailyPath);
 	if (existing instanceof TFile) {
+		const current = await app.vault.read(existing);
+		if (appendDailyNoteLink(current, heading, notePath, title) === current) return;
 		await app.vault.process(existing, (data) => appendDailyNoteLink(data, heading, notePath, title));
 		return;
 	}
