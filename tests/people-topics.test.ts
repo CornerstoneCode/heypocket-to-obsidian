@@ -16,6 +16,7 @@ import {
 	renderPeopleBase,
 	renderTopicsBase,
 	summaryTakeaway,
+	topicTakeaways,
 	type CanvasFileNode,
 	type MindMapEntry,
 	type Recording,
@@ -302,6 +303,60 @@ describe("topic hub timelines", () => {
 		].join("\n"))).toBe(true);
 		const budget = hubBody(result, "/Topics/Budget Review.md");
 		expect(budget).toContain("- 2026-12-03: [[HeyPocket/Budget check-in|Budget check-in]] with Maya Lin and Jordan Rivera. Vendor quotes are due Friday.");
+	});
+});
+
+describe("topic hub timelines use the text under each topic heading", () => {
+	const summary = [
+		"## Q2 Launch",
+		"",
+		"The beta list is confirmed and the launch brief is approved.",
+		"",
+		"## Mobile Redesign",
+		"",
+		"Home and navigation are done. Profile screens are in review.",
+	].join("\n");
+
+	it("keys one sentence per heading by topic name", () => {
+		expect(topicTakeaways(summary)).toEqual({
+			"q2 launch": "The beta list is confirmed and the launch brief is approved.",
+			"mobile redesign": "Home and navigation are done.",
+		});
+		expect(topicTakeaways("No headings here.")).toEqual({});
+	});
+
+	it("shows the matching topic line on each topic hub and falls back to the summary line", () => {
+		const shared = entry({
+			id: "rec_t",
+			path: "HeyPocket/Launch check-in.md",
+			title: "Launch check-in",
+			recordedAt: "2026-12-10T16:00:00.000Z",
+			people: ["Maya Lin"],
+			topics: ["Q2 Launch", "Mobile Redesign", "Pricing"],
+			takeaway: "The beta list is confirmed and the launch brief is approved.",
+			topicTakeaways: topicTakeaways(summary),
+		});
+		const result = plan([shared]);
+		expect(hubBody(result, "/Topics/Mobile Redesign.md")).toContain(
+			"- 2026-12-10: [[HeyPocket/Launch check-in|Launch check-in]] with Maya Lin. Home and navigation are done.",
+		);
+		expect(hubBody(result, "/Topics/Q2 Launch.md")).toContain(
+			"with Maya Lin. The beta list is confirmed and the launch brief is approved.",
+		);
+		expect(hubBody(result, "/Topics/Pricing.md")).toContain(
+			"with Maya Lin. The beta list is confirmed and the launch brief is approved.",
+		);
+	});
+
+	it("reads topic lines back from a written note", () => {
+		const note = renderNewNote({
+			id: "rec_t",
+			title: "Launch check-in",
+			recording_at: "2026-12-10T16:00:00.000Z",
+			summarizations: { s: { v2: { summary: { markdown: summary } } } },
+		}, { includeTranscript: false, includeActionItems: true });
+		const parsed = mindMapEntryFromNote("HeyPocket/Launch check-in.md", note);
+		expect(parsed?.topicTakeaways?.["mobile redesign"]).toBe("Home and navigation are done.");
 	});
 });
 

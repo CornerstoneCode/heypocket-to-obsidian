@@ -95,7 +95,12 @@ export {
 	UPDATED_FORMULA,
 } from "./bases";
 
-export { extractOpenActionItems, renderActionItemsRollup } from "./action-rollup";
+export {
+	extractCheckedActionItems,
+	extractOpenActionItems,
+	renderActionItemsRollup,
+	withoutCheckedActionItems,
+} from "./action-rollup";
 export type { ActionRollupNote } from "./action-rollup";
 
 export { parseTagFilter, recordingMatchesTagFilter } from "./tags";
@@ -151,6 +156,7 @@ export {
 	serializeMindMapCanvas,
 	shouldWriteCanvas,
 	summaryTakeaway,
+	topicTakeaways,
 } from "./mind-map";
 export type {
 	CanvasDocument,

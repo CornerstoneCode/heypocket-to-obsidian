@@ -14,6 +14,7 @@ import {
 	mergeNote,
 	mindMapEntryFromNote,
 	mindMapEntryFromRecording,
+	withoutCheckedActionItems,
 	parseSpeakerAliases,
 	isGeneratedOnlyHub,
 	refreshHubFile,
@@ -210,7 +211,7 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 			else if (outcome === "updated") updated += 1;
 			else unchanged += 1;
 			linked.push({ path, recording: action.recording });
-			if (settings.enableMindMap) freshEntries.push(mindMapEntryFromRecording(action.recording, path, entryOptions));
+			if (settings.enableMindMap) freshEntries.push(await syncedMindMapEntry(app, action.recording, path, entryOptions));
 		} catch (error) {
 			errors.push(`${action.id}: ${redact(errorMessage(error), apiKey)}`);
 		}
@@ -226,7 +227,7 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 			if (await mergeIfChanged(app, file, action.recording, renderOptions)) updated += 1;
 			else unchanged += 1;
 			linked.push({ path: action.path, recording: action.recording });
-			if (settings.enableMindMap) freshEntries.push(mindMapEntryFromRecording(action.recording, file.path, entryOptions));
+			if (settings.enableMindMap) freshEntries.push(await syncedMindMapEntry(app, action.recording, file.path, entryOptions));
 		} catch (error) {
 			errors.push(`${action.id}: ${redact(errorMessage(error), apiKey)}`);
 		}
@@ -324,6 +325,28 @@ async function mergeIfChanged(app: App, file: TFile, recording: Recording, rende
 	if (!noteNeedsWrite(current, mergeNote(current, recording, renderOptions))) return false;
 	await app.vault.process(file, (data) => mergeNote(data, recording, renderOptions));
 	return true;
+}
+
+/**
+ * Hub entry for a recording that was just synced. Items you checked off in the note stay off
+ * person hubs, even while Pocket still reports them as open, so hubs, the rollup, and a
+ * later Rebuild HeyPocket Mind Map all agree.
+ */
+async function syncedMindMapEntry(
+	app: App,
+	recording: Recording,
+	path: string,
+	options: Parameters<typeof mindMapEntryFromRecording>[2],
+): Promise<MindMapEntry> {
+	const entry = mindMapEntryFromRecording(recording, path, options);
+	if (!entry.actionItems || entry.actionItems.length === 0) return entry;
+	const file = app.vault.getAbstractFileByPath(path);
+	if (!(file instanceof TFile)) return entry;
+	const actionItems = withoutCheckedActionItems(entry.actionItems, await app.vault.read(file));
+	if (actionItems.length === entry.actionItems.length) return entry;
+	const next: MindMapEntry = { ...entry, actionItems };
+	if (actionItems.length === 0) delete next.actionItems;
+	return next;
 }
 
 /**

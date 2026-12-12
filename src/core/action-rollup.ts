@@ -10,10 +10,34 @@ export interface ActionRollupNote {
 }
 
 const OPEN_TASK = /^\s*-\s+\[ \]\s+(.+)$/;
+const DONE_TASK = /^\s*-\s+\[[xX]\]\s+(.+)$/;
 const ACTION_HEADING = /^##\s+Action items\s*$/;
 
 /** Open checklist lines from the managed Action items section. */
 export function extractOpenActionItems(markdown: string): string[] {
+	return actionItemLines(markdown, OPEN_TASK);
+}
+
+/** Checklist lines you checked off in the managed Action items section. */
+export function extractCheckedActionItems(markdown: string): string[] {
+	return actionItemLines(markdown, DONE_TASK);
+}
+
+/**
+ * Drops items that are checked off in the note. Pocket can still report an item as open after
+ * you check it off in Obsidian, and the note is what you see, so hubs follow the note.
+ */
+export function withoutCheckedActionItems(items: readonly string[], noteMarkdown: string): string[] {
+	const checked = new Set(extractCheckedActionItems(noteMarkdown).map(taskKey));
+	if (checked.size === 0) return [...items];
+	return items.filter((item) => !checked.has(taskKey(item)));
+}
+
+function taskKey(text: string): string {
+	return text.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function actionItemLines(markdown: string, task: RegExp): string[] {
 	const block = managedBlock(markdown);
 	if (!block) return [];
 	const lines = block.split(/\r?\n/);
@@ -26,7 +50,7 @@ export function extractOpenActionItems(markdown: string): string[] {
 		}
 		if (inItems && /^##\s+\S/.test(line.trim())) break;
 		if (!inItems) continue;
-		const match = OPEN_TASK.exec(line);
+		const match = task.exec(line);
 		const text = match?.[1]?.trim();
 		if (text) items.push(text);
 	}

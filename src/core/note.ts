@@ -14,6 +14,7 @@ import {
 	aliasForPerson,
 	renderConnectionsSection,
 	summaryTakeaway,
+	topicTakeaways,
 	type MindMapEntry,
 	type MindMapNoteOptions,
 } from "./mind-map";
@@ -69,6 +70,7 @@ export function mindMapEntryFromRecording(
 			.filter((item) => !isActionItemCompleted(item))
 			.map((item) => formatActionItem(item, { tasksDueDate: options.tasksDueDate }).replace(/^- \[ \] /, ""));
 	const takeaway = summaryTakeaway(summary);
+	const byTopic = topicTakeaways(summary);
 	return {
 		id: recording.id.trim(),
 		path,
@@ -77,6 +79,7 @@ export function mindMapEntryFromRecording(
 		...extractMindMapLinks(recording, summary, title, options.speakerAliases ?? []),
 		...(actionItems.length > 0 ? { actionItems } : {}),
 		...(takeaway ? { takeaway } : {}),
+		...(Object.keys(byTopic).length > 0 ? { topicTakeaways: byTopic } : {}),
 	};
 }
 

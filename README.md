@@ -73,7 +73,7 @@ One note per recording, with properties, the summary, and action items that carr
 
 ### People and Topics knowledge graph
 
-The people and topics mind map is on for new installs. It reads the speakers, tags, and topics already in your recordings and links them with wikilinks, so Graph View connects people to the topics they discuss. Person hubs list their related topics, frequent collaborators, and the open action items that are actually theirs. Topic hubs list their related people and a timeline of recent meetings with a one-line takeaway. Speaker aliases turn a generic label such as `Speaker 1` into a real person: `Speaker 1 = People/Maya Lin` makes your own `People/Maya Lin` note the person hub, so there is never a second Maya Lin note. Hub sections live between HeyPocket markers, and anything you write around them stays yours.
+The people and topics mind map is on for new installs. It reads the speakers, tags, and topics already in your recordings and links them with wikilinks, so Graph View connects people to the topics they discuss. Person hubs list their related topics, frequent collaborators, and the open action items that are actually theirs. Topic hubs list their related people and a timeline of recent meetings with a one-line takeaway on that topic. Speaker aliases turn a generic label such as `Speaker 1` into a real person: `Speaker 1 = People/Maya Lin` makes your own `People/Maya Lin` note the person hub, so there is never a second Maya Lin note. Hub sections live between HeyPocket markers, and anything you write around them stays yours.
 
 ### Obsidian Bases and Daily Notes integration
 

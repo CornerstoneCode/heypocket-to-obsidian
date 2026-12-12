@@ -45,7 +45,7 @@ export interface HeyPocketSettings {
 	actionItemsRollupPath: string;
 	useTasksDueDateFormat: boolean;
 	speakerAliases: string;
-	/** Off by default so existing vaults stay unchanged until the user opts in. */
+	/** On for new installs. A vault with saved settings keeps its saved choice. */
 	enableMindMap: boolean;
 	mindMapFolder: string;
 	mindMapGraphLinks: boolean;

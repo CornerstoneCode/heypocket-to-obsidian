@@ -170,6 +170,8 @@ export interface MindMapEntry extends MindMapLinks {
 	actionItems?: string[];
 	/** One line from the summary, used on topic hub timelines. */
 	takeaway?: string;
+	/** One line from the text under each summary heading, keyed by lowercase topic name. */
+	topicTakeaways?: Record<string, string>;
 }
 
 export interface MindMapNoteOptions {
@@ -405,6 +407,39 @@ export function summaryTakeaway(summaryMarkdown: string): string {
 		return truncateTakeaway(plain);
 	}
 	return "";
+}
+
+/**
+ * One plain sentence per summary heading, taken from the text under that heading, so a topic
+ * hub timeline shows what was said about that topic rather than the first line of the summary.
+ * Keys are lowercase topic names, matching the topic hub names.
+ */
+export function topicTakeaways(summaryMarkdown: string): Record<string, string> {
+	const result: Record<string, string> = {};
+	let key = "";
+	let body: string[] = [];
+	let fence = false;
+	const flush = (): void => {
+		if (key && !(key in result)) {
+			const line = summaryTakeaway(body.join("\n"));
+			if (line) result[key] = line;
+		}
+		body = [];
+	};
+	for (const line of summaryMarkdown.split(/\r?\n/)) {
+		const trimmed = line.trim();
+		if (/^```/.test(trimmed)) fence = !fence;
+		const match = fence ? null : /^#{2,6}\s+(.+?)\s*#*\s*$/.exec(trimmed);
+		if (match) {
+			flush();
+			const text = cleanHeadingText(match[1] ?? "");
+			key = text && !isBoilerplateHeading(text) ? canonicalTopicName(text).toLowerCase() : "";
+			continue;
+		}
+		body.push(line);
+	}
+	flush();
+	return result;
 }
 
 function truncateTakeaway(text: string): string {
@@ -891,7 +926,9 @@ export function mindMapEntryFromNote(
 		? collectNames([...links.people, ...peopleFromTranscript(sectionUntilNextH2(inner, "transcript"), aliases)], "person")
 		: links.people;
 	const actionItems = extractOpenActionItems(content);
-	const takeaway = summaryTakeaway(summarySection(inner));
+	const summary = summarySection(inner);
+	const takeaway = summaryTakeaway(summary);
+	const byTopic = topicTakeaways(summary);
 	return {
 		id,
 		path,
@@ -902,6 +939,7 @@ export function mindMapEntryFromNote(
 		tags: links.tags,
 		...(actionItems.length > 0 ? { actionItems } : {}),
 		...(takeaway ? { takeaway } : {}),
+		...(Object.keys(byTopic).length > 0 ? { topicTakeaways: byTopic } : {}),
 	};
 }
 
@@ -2031,6 +2069,7 @@ function buildHubDetails(
 		for (const topic of orderedUniqueTopics(entry.topics)) {
 			const key = topic.toLowerCase();
 			const item = topics.get(key) ?? { recordingCount: 0, lastMeeting: "", timeline: [] };
+			const topicLine = (entry.topicTakeaways?.[key] ?? entry.takeaway ?? "").trim();
 			item.recordingCount += 1;
 			if (date > item.lastMeeting) item.lastMeeting = date;
 			item.timeline.push({
@@ -2038,7 +2077,7 @@ function buildHubDetails(
 				label,
 				...(date ? { date } : {}),
 				people: names,
-				...(entry.takeaway?.trim() ? { takeaway: entry.takeaway.trim() } : {}),
+				...(topicLine ? { takeaway: topicLine } : {}),
 			});
 			topics.set(key, item);
 		}
