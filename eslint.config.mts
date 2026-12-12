@@ -53,8 +53,6 @@ export default defineConfig(
 					patterns: ["obsidian/*"],
 				},
 			],
-			// Core is also imported by tests and a future CLI, so it cannot call window.setTimeout.
-			"obsidianmd/prefer-window-timers": "off",
 		},
 	},
 	{

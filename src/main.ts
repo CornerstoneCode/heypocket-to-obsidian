@@ -2,7 +2,11 @@ import { Notice, Plugin, normalizePath } from "obsidian";
 import {
 	DEFAULT_MIND_MAP_FOLDER,
 	DEFAULT_MIND_MAP_MAX_RECORDINGS,
+	dateRangeFromLookbackDays,
 	filenamePatternToTemplate,
+	isSyncDateRange,
+	normalizeSinceDate,
+	type SyncDateRange,
 	formatStatusBar,
 	type SyncStatusKind,
 } from "./core";
@@ -22,6 +26,14 @@ export interface HeyPocketSettings {
 	includeTranscript: boolean;
 	includeActionItems: boolean;
 	lookbackDays: number;
+	/** Which recordings to import by recording date. Upgrades derive it from lookbackDays. */
+	dateRange: SyncDateRange;
+	/** YYYY-MM-DD, used when dateRange is since_date. */
+	sinceDate: string;
+	/** Seconds. Shorter recordings are left out. 0 syncs everything. */
+	minDurationSeconds: number;
+	/** Markdown template for the note body. Empty uses the built-in layout. */
+	noteTemplate: string;
 	notePathTemplate: string;
 	includeTags: string;
 	excludeTags: string;
@@ -33,7 +45,7 @@ export interface HeyPocketSettings {
 	actionItemsRollupPath: string;
 	useTasksDueDateFormat: boolean;
 	speakerAliases: string;
-	/** Off by default so existing vaults stay unchanged until the user opts in. */
+	/** On for new installs. A vault with saved settings keeps its saved choice. */
 	enableMindMap: boolean;
 	mindMapFolder: string;
 	mindMapGraphLinks: boolean;
@@ -51,18 +63,22 @@ export const DEFAULT_SETTINGS: HeyPocketSettings = {
 	includeTranscript: false,
 	includeActionItems: true,
 	lookbackDays: 30,
+	dateRange: "last_30_days",
+	sinceDate: "",
+	minDurationSeconds: 0,
+	noteTemplate: "",
 	notePathTemplate: "{{date}} {{title}}",
 	includeTags: "",
 	excludeTags: "",
 	linkDailyNotes: false,
 	dailyNotesHeading: "## Conversations",
 	dailyNotesFolder: "",
-	enableBasesView: false,
+	enableBasesView: true,
 	enableActionItemsRollup: false,
 	actionItemsRollupPath: "HeyPocket/HeyPocket Action Items.md",
 	useTasksDueDateFormat: false,
 	speakerAliases: "",
-	enableMindMap: false,
+	enableMindMap: true,
 	mindMapFolder: DEFAULT_MIND_MAP_FOLDER,
 	mindMapGraphLinks: true,
 	mindMapCanvas: true,
@@ -157,6 +173,11 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			DEFAULT_SETTINGS.autoSyncIntervalMinutes,
 		);
 		this.settings.lookbackDays = nonNegativeInt(this.settings.lookbackDays, DEFAULT_SETTINGS.lookbackDays);
+		this.settings.dateRange =
+			data && isSyncDateRange(data.dateRange) ? data.dateRange : dateRangeFromLookbackDays(this.settings.lookbackDays);
+		this.settings.sinceDate = normalizeSinceDate(this.settings.sinceDate);
+		this.settings.minDurationSeconds = nonNegativeInt(this.settings.minDurationSeconds, 0);
+		this.settings.noteTemplate = settingString(this.settings.noteTemplate, "");
 		this.settings.includeTags = settingString(this.settings.includeTags, "");
 		this.settings.excludeTags = settingString(this.settings.excludeTags, "");
 		this.settings.dailyNotesFolder = settingString(this.settings.dailyNotesFolder, "");
@@ -170,7 +191,10 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			DEFAULT_SETTINGS.actionItemsRollupPath,
 		);
 		this.settings.linkDailyNotes = this.settings.linkDailyNotes === true;
-		this.settings.enableBasesView = this.settings.enableBasesView === true;
+		// New installs get the mind map, Graph View links, and Bases views on. A vault that already
+		// has saved settings keeps exactly what it had: a value it never saved stays off.
+		const freshInstall = data === null || data === undefined;
+		this.settings.enableBasesView = freshInstall ? DEFAULT_SETTINGS.enableBasesView : data.enableBasesView === true;
 		this.settings.enableActionItemsRollup = this.settings.enableActionItemsRollup === true;
 		this.settings.useTasksDueDateFormat = this.settings.useTasksDueDateFormat === true;
 		if (data && typeof data.notePathTemplate === "string") {
@@ -180,7 +204,7 @@ export default class HeyPocketSyncPlugin extends Plugin {
 				data && typeof data.filenamePattern === "string" ? data.filenamePattern : DEFAULT_SETTINGS.filenamePattern;
 			this.settings.notePathTemplate = filenamePatternToTemplate(pattern);
 		}
-		this.settings.enableMindMap = this.settings.enableMindMap === true;
+		this.settings.enableMindMap = freshInstall ? DEFAULT_SETTINGS.enableMindMap : data.enableMindMap === true;
 		this.settings.mindMapGraphLinks = this.settings.mindMapGraphLinks !== false;
 		this.settings.mindMapCanvas = this.settings.mindMapCanvas !== false;
 		this.settings.mindMapFolder = normalizeMindMapFolder(this.settings.mindMapFolder);
@@ -232,6 +256,10 @@ export default class HeyPocketSyncPlugin extends Plugin {
 					includeTranscript: this.settings.includeTranscript,
 					includeActionItems: this.settings.includeActionItems,
 					lookbackDays: this.settings.lookbackDays,
+					dateRange: this.settings.dateRange,
+					sinceDate: this.settings.sinceDate,
+					minDurationSeconds: this.settings.minDurationSeconds,
+					noteTemplate: this.settings.noteTemplate,
 					includeTags: this.settings.includeTags,
 					excludeTags: this.settings.excludeTags,
 					linkDailyNotes: this.settings.linkDailyNotes,
@@ -273,7 +301,8 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			new Notice("Enable the Bases view in settings, then run this command again.");
 			return;
 		}
-		const errors = await writeBasesView(this.app, this.settings.folder, true);
+		const hubViews = this.settings.enableMindMap && this.settings.mindMapGraphLinks;
+		const errors = await writeBasesView(this.app, this.settings.folder, true, hubViews);
 		new Notice(errors[0] ? `HeyPocket Bases view failed: ${errors[0]}` : "HeyPocket Bases view updated.");
 	}
 
@@ -282,7 +311,7 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			new Notice("Enable the action items rollup in settings, then run this command again.");
 			return;
 		}
-		const errors = await writeActionItemsRollup(this.app, this.settings.actionItemsRollupPath, true);
+		const errors = await writeActionItemsRollup(this.app, this.settings.actionItemsRollupPath, true, this.settings.folder);
 		new Notice(errors[0] ? `HeyPocket action items failed: ${errors[0]}` : "HeyPocket action items updated.");
 	}
 

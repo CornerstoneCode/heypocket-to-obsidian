@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	demoteSummaryHeadings,
 	extractActionItems,
 	extractSummaryMarkdown,
 	extractTranscript,
@@ -28,7 +29,8 @@ describe("recording to note mapping", () => {
 		expect(note).toContain('heypocket_updated: "2026-02-18T12:00:05.000Z"');
 		expect(note).toContain("source: heypocket");
 		expect(note).toContain("## Summary");
-		expect(note).toContain("## Key Decisions");
+		expect(note).toContain("\n### Key Decisions\n");
+		expect(note).not.toMatch(/^## Key Decisions$/m);
 		expect(note).toContain("Ship the notes plugin.");
 		expect(note).not.toContain("Older summary that should lose.");
 		expect(note).not.toContain("## Transcript");
@@ -328,5 +330,40 @@ describe("transcript speaker labels", () => {
 		expect(transcript).toContain("**Host:** Custom");
 		expect(transcript).toContain("**SPEAKER_A:** Not a number");
 		expect(transcript).toContain("**SPEAKER_00 notes:** Not the whole label");
+	});
+});
+
+describe("summary topic headings", () => {
+	function withSummary(markdown: string): Recording {
+		return {
+			id: "rec_h3",
+			title: "Heading check",
+			summarizations: { s1: { v2: { summary: { markdown } } } },
+		};
+	}
+
+	it("renders topic headings as H3 under the Summary heading", () => {
+		const block = renderManagedBlock(withSummary("## Roadmap\n\nShip it.\n\n## Risks\n\nNone."), optionsOff);
+		expect(block).toContain("## Summary\n\n### Roadmap\n\nShip it.\n\n### Risks\n\nNone.");
+		expect(block).not.toMatch(/^## (Roadmap|Risks)$/m);
+	});
+
+	it("moves H1 and H2 headings down together so nesting is kept", () => {
+		expect(demoteSummaryHeadings("# Plan\n\n## Scope\n\n### Detail")).toBe("### Plan\n\n#### Scope\n\n##### Detail");
+	});
+
+	it("leaves headings that are already H3 or deeper alone", () => {
+		const markdown = "### Done\n\n#### Notes";
+		expect(demoteSummaryHeadings(markdown)).toBe(markdown);
+	});
+
+	it("caps headings at H6 and ignores hashes in code fences and plain text", () => {
+		expect(demoteSummaryHeadings("## A\n\n###### Deep")).toBe("### A\n\n###### Deep");
+		const fenced = "## Topic\n\n```\n# not a heading\n```\n\nIssue #5 and #hashtag stay.";
+		expect(demoteSummaryHeadings(fenced)).toBe("### Topic\n\n```\n# not a heading\n```\n\nIssue #5 and #hashtag stay.");
+	});
+
+	it("applies to the summary used for the mind map as well", () => {
+		expect(extractSummaryMarkdown(withSummary("## Budget\n\nTwo quotes."))).toBe("### Budget\n\nTwo quotes.");
 	});
 });

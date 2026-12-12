@@ -305,8 +305,12 @@ function shouldFetchNextPage(
 	return pageCount >= limit;
 }
 
-function defaultSleep(ms: number): Promise<void> {
+/**
+ * Wait with the window timer so Obsidian can run this in a popout window.
+ * Outside Obsidian, pass `sleep` in the client options. Tests do that too.
+ */
+export function defaultSleep(ms: number): Promise<void> {
 	return new Promise((resolve) => {
-		setTimeout(resolve, ms);
+		window.setTimeout(resolve, ms);
 	});
 }

@@ -1,6 +1,8 @@
 import { TFile, TFolder, normalizePath, type App } from "obsidian";
 import {
 	BASES_FILE_NAME,
+	PEOPLE_BASE_FILE_NAME,
+	TOPICS_BASE_FILE_NAME,
 	appendDailyNoteLink,
 	dailyNoteFilePath,
 	extractOpenActionItems,
@@ -8,12 +10,15 @@ import {
 	recordingDate,
 	recordingTitle,
 	renderActionItemsRollup,
+	renderPeopleBase,
 	renderRecordingsBase,
+	renderTopicsBase,
 	resolveDailyNoteLocation,
 	sanitizeVaultFilePath,
 	type ActionRollupNote,
 	type Recording,
 } from "./core";
+import { markdownFilesInFolder } from "./vault-scope";
 
 export interface DailyLinkInput {
 	path: string;
@@ -27,6 +32,7 @@ export interface DailyNotesPreferences {
 }
 
 const DEFAULT_ROLLUP_PATH = "HeyPocket/HeyPocket Action Items.md";
+const DEFAULT_NOTES_FOLDER = "HeyPocket";
 
 export async function linkRecordingsIntoDailyNotes(
 	app: App,
@@ -59,22 +65,46 @@ export async function linkRecordingsIntoDailyNotes(
 	return errors;
 }
 
-export async function writeBasesView(app: App, folder: string, enabled: boolean): Promise<string[]> {
+/**
+ * Write the recordings base. With mind map hubs on, also write the People and Topics bases
+ * next to it, so person and topic hubs can be sorted and filtered in Obsidian Bases.
+ */
+export async function writeBasesView(
+	app: App,
+	folder: string,
+	enabled: boolean,
+	hubViews = false,
+): Promise<string[]> {
 	if (!enabled) return [];
-	try {
-		const path = normalizePath(joinVaultPath(folder, BASES_FILE_NAME));
-		await writeVaultFile(app, path, renderRecordingsBase());
-		return [];
-	} catch (error) {
-		return [errorText(error)];
+	const files: Array<[string, string]> = [[BASES_FILE_NAME, renderRecordingsBase()]];
+	if (hubViews) {
+		files.push([PEOPLE_BASE_FILE_NAME, renderPeopleBase()], [TOPICS_BASE_FILE_NAME, renderTopicsBase()]);
 	}
+	const errors: string[] = [];
+	for (const [name, body] of files) {
+		try {
+			await writeVaultFile(app, normalizePath(joinVaultPath(folder, name)), body);
+		} catch (error) {
+			errors.push(errorText(error));
+		}
+	}
+	return errors;
 }
 
-export async function writeActionItemsRollup(app: App, rollupPath: string, enabled: boolean): Promise<string[]> {
+/**
+ * Rebuild the open action items note from recording notes under the HeyPocket notes folder.
+ * The rest of the vault is not scanned.
+ */
+export async function writeActionItemsRollup(
+	app: App,
+	rollupPath: string,
+	enabled: boolean,
+	notesFolder: string,
+): Promise<string[]> {
 	if (!enabled) return [];
 	try {
 		const path = normalizePath(sanitizeVaultFilePath(rollupPath, DEFAULT_ROLLUP_PATH));
-		const notes = await collectRollupNotes(app, path);
+		const notes = await collectRollupNotes(app, path, notesFolder.trim() || DEFAULT_NOTES_FOLDER);
 		await writeVaultFile(app, path, renderActionItemsRollup(notes));
 		return [];
 	} catch (error) {
@@ -92,6 +122,8 @@ async function writeDailyLink(
 ): Promise<void> {
 	const existing = app.vault.getAbstractFileByPath(dailyPath);
 	if (existing instanceof TFile) {
+		const current = await app.vault.read(existing);
+		if (appendDailyNoteLink(current, heading, notePath, title) === current) return;
 		await app.vault.process(existing, (data) => appendDailyNoteLink(data, heading, notePath, title));
 		return;
 	}
@@ -102,9 +134,9 @@ async function writeDailyLink(
 	await app.vault.create(dailyPath, appendDailyNoteLink(template, heading, notePath, title));
 }
 
-async function collectRollupNotes(app: App, rollupPath: string): Promise<ActionRollupNote[]> {
+async function collectRollupNotes(app: App, rollupPath: string, notesFolder: string): Promise<ActionRollupNote[]> {
 	const notes: ActionRollupNote[] = [];
-	for (const file of app.vault.getMarkdownFiles()) {
+	for (const file of markdownFilesInFolder(app, notesFolder)) {
 		if (normalizePath(file.path) === rollupPath) continue;
 		const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
 		if (!isHeyPocketNote(frontmatter)) continue;

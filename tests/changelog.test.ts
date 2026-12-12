@@ -46,4 +46,18 @@ describe("changelog extraction", () => {
 		expect(release).toContain("--generate-notes");
 		expect(release).toContain("--notes-file");
 	});
+
+	it("attests main.js, manifest.json, and styles.css in the release workflow", () => {
+		const release = readFileSync(".github/workflows/release.yml", "utf8");
+		expect(release).toMatch(/^ {2}id-token: write$/m);
+		expect(release).toMatch(/^ {2}attestations: write$/m);
+		expect(release).toMatch(/^ {2}contents: write$/m);
+		const attest = release.indexOf("actions/attest-build-provenance@v");
+		expect(attest).toBeGreaterThan(release.indexOf("npm run build"));
+		expect(attest).toBeLessThan(release.indexOf("gh release create"));
+		const subjects = release.slice(attest, release.indexOf("- name: Publish release"));
+		for (const file of ["main.js", "manifest.json", "styles.css"]) {
+			expect(subjects).toContain(file);
+		}
+	});
 });
