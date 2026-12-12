@@ -28,7 +28,7 @@ Every recording in your date range (the last 30 days by default) becomes a note,
 
 ## See it in Obsidian
 
-The screenshots were taken in Obsidian 1.15.1 with HeyPocket Sync 1.2.2. The vault is a sample with made-up people and meetings.
+The screenshots were taken in Obsidian 1.15.1 with HeyPocket Sync 1.3.0. The vault is a sample with made-up people and meetings.
 
 ### People and the topics they discuss
 

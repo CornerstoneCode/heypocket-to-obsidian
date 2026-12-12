@@ -5,6 +5,17 @@ import { extractChangelogSection } from "../src/core";
 const changelog = readFileSync("CHANGELOG.md", "utf8");
 
 describe("changelog extraction", () => {
+	it("returns the dated 1.3.0 notes with their subsections and stops before 1.2.2", () => {
+		const notes = extractChangelogSection(changelog, "1.3.0");
+		expect(notes).toBeTruthy();
+		expect(notes?.startsWith("### New installs work out of the box")).toBe(true);
+		expect(notes).toContain("### Speaker aliases");
+		expect(notes).toContain("### Maintenance");
+		expect(notes).not.toContain("## 1.2.2");
+		expect(notes).not.toContain("2026-12-12");
+		expect(notes).not.toMatch(/[\u2013\u2014]/);
+	});
+
 	it("returns the 1.2.1 notes and stops before 1.2.0", () => {
 		const notes = extractChangelogSection(changelog, "1.2.1");
 		expect(notes).toBeTruthy();
