@@ -141,7 +141,7 @@ On Obsidian 1.11.4 and later the key is stored in Obsidian secret storage and is
 | Setting | Default | What it does |
 | --- | --- | --- |
 | API key | empty | Bearer token for the Pocket public API. |
-| Folder | `HeyPocket` | Folder for new notes. Existing notes are not moved. |
+| Folder | `HeyPocket` | Folder for new notes. Existing notes are not moved. Sync, the action items rollup, and the mind map read only this folder, so keep recording notes inside it. |
 | Note path template | `{{date}} {{title}}` | Tokens: `{{year}}`, `{{month}}`, `{{day}}`, `{{date}}`, `{{title}}`, `{{id}}`. Slashes add folders. A saved `YYYY-MM-DD Title` pattern is copied here on upgrade. |
 | Include tags | empty | Comma-separated. When set, only recordings with one of these tags sync. |
 | Exclude tags | empty | Comma-separated. A matching tag skips the recording, even if it is also included. |
@@ -168,7 +168,7 @@ On Obsidian 1.11.4 and later the key is stored in Obsidian secret storage and is
 
 Commands: **Sync now**, **Resync all**, **Rebuild HeyPocket Bases view**, **Rebuild HeyPocket action items**, and **Rebuild HeyPocket Mind Map**. A microphone ribbon icon runs Sync now. The status bar shows `HeyPocket: syncing...`, `HeyPocket: synced 8:30 AM`, or `HeyPocket: sync failed`. Click it to sync. Obsidian hides that item on mobile.
 
-The Bases file has two tables, All Recordings and Recordings with Tags, sorted by date descending. Columns are the file name, date, duration, tags, and `heypocket_updated`, with display names Name, Date, Duration, Tags, and Updated. The filter is `source == "heypocket"` plus a non-empty `heypocket_id`, so mind map hub notes stay out of the table.
+The Bases file has two tables, All Recordings and Recordings with Tags, sorted by date descending. Columns are the file name, date, duration, tags, and the last update time, with display names Name, Date, Duration, Tags, and Updated. Duration reads as `46m` or `1h 12m` and Updated reads as `2026-12-10 15:04 UTC`. The notes keep the raw `duration` seconds and `heypocket_updated` values in frontmatter. The filter is `source == "heypocket"` plus a non-empty `heypocket_id`, so mind map hub notes stay out of the table.
 
 The list API filters by recording date, not by "changed since last sync". Notes already in the vault are left alone when their recording falls outside the window.
 

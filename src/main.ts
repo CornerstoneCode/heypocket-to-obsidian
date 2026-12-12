@@ -282,7 +282,7 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			new Notice("Enable the action items rollup in settings, then run this command again.");
 			return;
 		}
-		const errors = await writeActionItemsRollup(this.app, this.settings.actionItemsRollupPath, true);
+		const errors = await writeActionItemsRollup(this.app, this.settings.actionItemsRollupPath, true, this.settings.folder);
 		new Notice(errors[0] ? `HeyPocket action items failed: ${errors[0]}` : "HeyPocket action items updated.");
 	}
 

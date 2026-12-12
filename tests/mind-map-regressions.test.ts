@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TFile, type App } from "obsidian";
+import { TFile, TFolder, type App } from "obsidian";
 import {
 	MIND_MAP_COLORS,
 	buildMindMapCanvas,
@@ -30,9 +30,16 @@ import { teamStandupRecording } from "./fixtures";
 vi.mock("obsidian", () => {
 	class File {
 		path = "";
+		get extension(): string {
+			const dot = this.path.lastIndexOf(".");
+			return dot < 0 ? "" : this.path.slice(dot + 1);
+		}
 	}
 
-	class Folder {}
+	class Folder {
+		path = "";
+		children: unknown[] = [];
+	}
 
 	class Notice {
 		constructor(message: string) {
@@ -642,6 +649,7 @@ function vaultFile(path: string): TFile {
 describe("unchanged canvas file", () => {
 	const files = new Map<string, string>();
 	const writes: { op: "create" | "modify"; path: string }[] = [];
+	const reads: string[] = [];
 
 	function fileId(content: string): string {
 		const match = /^heypocket_id:\s*(.+)$/m.exec(content);
@@ -665,21 +673,38 @@ describe("unchanged canvas file", () => {
 			}
 		};
 		syncObjects();
+		const buildFolders = () => {
+			syncObjects();
+			const folders = new Map<string, TFolder>();
+			const folderAt = (path: string): TFolder => {
+				const known = folders.get(path);
+				if (known) return known;
+				const created = new TFolder();
+				created.path = path;
+				folders.set(path, created);
+				if (path !== "") {
+					const parent = folderAt(path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
+					parent.children.push(created);
+				}
+				return created;
+			};
+			folderAt("");
+			for (const file of objects.values()) {
+				folderAt(file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/")) : "").children.push(file);
+			}
+			return folders;
+		};
 		return {
 			vault: {
-				getMarkdownFiles: () => {
-					syncObjects();
-					return [...objects.values()].filter((file) => file.path.endsWith(".md"));
-				},
-				getFiles: () => {
-					syncObjects();
-					return [...objects.values()];
-				},
+				getRoot: () => buildFolders().get("") as TFolder,
 				getAbstractFileByPath: (path: string) => {
 					syncObjects();
-					return objects.get(path) ?? null;
+					return objects.get(path) ?? buildFolders().get(path) ?? null;
 				},
-				cachedRead: async (file: TFile) => files.get(file.path) ?? "",
+				cachedRead: async (file: TFile) => {
+					reads.push(file.path);
+					return files.get(file.path) ?? "";
+				},
 				read: async (file: TFile) => files.get(file.path) ?? "",
 				modify: async (file: TFile, data: string) => {
 					writes.push({ op: "modify", path: file.path });
@@ -706,6 +731,7 @@ describe("unchanged canvas file", () => {
 	beforeEach(() => {
 		files.clear();
 		writes.length = 0;
+		reads.length = 0;
 	});
 
 	it("does not rewrite the canvas when a rebuild sees the same notes", async () => {
@@ -825,5 +851,42 @@ describe("unchanged canvas file", () => {
 		expect(second.hubsCreated).toBe(0);
 		expect(writes.filter((write) => write.path.endsWith("/People/Ada.md"))).toEqual([]);
 		expect(files.get("HeyPocket/Mind Map/People/Ada.md")).toContain("## Topics");
+	});
+
+	it("reads only notes under the configured HeyPocket folder", async () => {
+		const recording = summaryRecording("Voice note", "## Launch Plan\n\nShip it.", {
+			id: "rec_voice",
+			title: "Voice note",
+			recording_at: "2026-05-04T09:00:00.000Z",
+			created_at: "2026-05-04T09:00:00.000Z",
+			updated_at: "2026-05-04T09:00:00.000Z",
+			speakers: { SPEAKER_00: { name: "Ada" } },
+			transcript: { segments: [{ speakerName: "Ada", text: "Ada speaking." }] },
+		});
+		const body = renderNewNote(recording, {
+			includeTranscript: true,
+			includeActionItems: false,
+			mindMap: { folder: "Voice/Mind Map", graphLinks: true },
+		});
+		files.set("Voice/2026/Voice note.md", body);
+		files.set("Journal/Day.md", "A personal journal entry.");
+		files.set("Elsewhere/Other.md", body.replace("rec_voice", "rec_elsewhere"));
+		const result = await applyMindMap(
+			app(),
+			{
+				enableMindMap: true,
+				folder: "Voice",
+				mindMapFolder: "Voice/Mind Map",
+				mindMapGraphLinks: true,
+				mindMapCanvas: false,
+				mindMapMaxRecordings: 40,
+				speakerAliases: "",
+			},
+			[],
+		);
+		expect(result.errors).toEqual([]);
+		expect(reads).toEqual(["Voice/2026/Voice note.md"]);
+		expect(files.has("Voice/Mind Map/People/Ada.md")).toBe(true);
+		expect(files.has("Voice/Mind Map/Topics/Launch Plan.md")).toBe(true);
 	});
 });

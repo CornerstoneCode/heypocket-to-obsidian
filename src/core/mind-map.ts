@@ -262,12 +262,17 @@ export function extractMindMapLinks(recording: Recording, summaryMarkdown: strin
 	return {
 		people: extractSpeakerNames(recording),
 		tags: extractMindMapTags(recording),
-		topics: extractTopics(resolvedTitle, summaryMarkdown),
+		topics: extractTopics(resolvedTitle, summaryMarkdown, RENDERED_HEADING_LEVEL),
 	};
 }
 
-export function extractTopics(title: string, summaryMarkdown: string): string[] {
-	const headings = headingTopics(summaryMarkdown);
+/** Deepest heading that counts as a topic in raw summary text. */
+const RAW_HEADING_LEVEL = 3;
+/** Rendered notes sit one level deeper, because the summary lives under a Summary heading. */
+const RENDERED_HEADING_LEVEL = 4;
+
+export function extractTopics(title: string, summaryMarkdown: string, deepestHeading = RAW_HEADING_LEVEL): string[] {
+	const headings = headingTopics(summaryMarkdown, deepestHeading);
 	if (headings.length >= MAX_TOPICS_PER_RECORDING) return headings.slice(0, MAX_TOPICS_PER_RECORDING);
 	const recurring = recurringTopics(title, summaryMarkdown, headings);
 	return [...headings, ...recurring].slice(0, MAX_TOPICS_PER_RECORDING);
@@ -568,7 +573,7 @@ function linkLine(
 	return `${label}: ${links.join(" ")}`;
 }
 
-function headingTopics(markdown: string): string[] {
+function headingTopics(markdown: string, deepestHeading: number): string[] {
 	const topics: string[] = [];
 	const seen = new Set<string>();
 	let fence = false;
@@ -579,7 +584,7 @@ function headingTopics(markdown: string): string[] {
 			continue;
 		}
 		if (fence) continue;
-		const match = /^(#{2,3})\s+(.+?)\s*#*\s*$/.exec(trimmed);
+		const match = new RegExp("^(#{2," + deepestHeading + "})\\s+(.+?)\\s*#*\\s*$").exec(trimmed);
 		if (!match) continue;
 		const text = cleanHeadingText(match[2] ?? "");
 		if (!text || isBoilerplateHeading(text)) continue;
@@ -821,7 +826,7 @@ function nameScore(value: string): number {
 function linksFromNoteBody(content: string, inner: string, title: string, aliases: readonly SpeakerAlias[]): MindMapLinks {
 	return {
 		people: peopleFromTranscript(sectionUntilNextH2(inner, "transcript"), aliases),
-		topics: extractTopics(title, topicSource(inner)),
+		topics: extractTopics(title, topicSource(inner), RENDERED_HEADING_LEVEL),
 		tags: collectNames(
 			frontmatterTags(content).filter((tag) => tag.toLowerCase() !== "heypocket"),
 			"label",

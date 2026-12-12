@@ -28,6 +28,7 @@ import {
 	type Recording,
 	type SpeakerAlias,
 } from "./core";
+import { filesInFolder, markdownFilesInFolder } from "./vault-scope";
 import { linkRecordingsIntoDailyNotes, writeActionItemsRollup, writeBasesView, type DailyLinkInput } from "./vault-features";
 
 export interface VaultSyncSettings {
@@ -118,7 +119,7 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 	const visible = listed.filter((recording) =>
 		recordingMatchesTagFilter(recording, settings.includeTags, settings.excludeTags),
 	);
-	const existing = indexExisting(app);
+	const existing = indexExisting(app, folder);
 	const selection = selectForFetch(visible, existing, options.force);
 	const detailed: Recording[] = [];
 	const errors: string[] = [];
@@ -207,7 +208,7 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 		)),
 	);
 	errors.push(...(await writeBasesView(app, folder, settings.enableBasesView)));
-	errors.push(...(await writeActionItemsRollup(app, settings.actionItemsRollupPath, settings.enableActionItemsRollup)));
+	errors.push(...(await writeActionItemsRollup(app, settings.actionItemsRollupPath, settings.enableActionItemsRollup, folder)));
 
 	if (settings.enableMindMap) {
 		const mindMap = await applyMindMap(app, { ...settings, mindMapFolder }, freshEntries);
@@ -239,7 +240,8 @@ export async function applyMindMap(
 	settings: Pick<
 		VaultSyncSettings,
 		"enableMindMap" | "mindMapFolder" | "mindMapGraphLinks" | "mindMapCanvas" | "mindMapMaxRecordings" | "speakerAliases"
-	>,
+	> &
+		Partial<Pick<VaultSyncSettings, "folder">>,
 	fresh: MindMapEntry[],
 ): Promise<MindMapApplyResult> {
 	const empty = { hubsCreated: 0, canvasWritten: false, errors: [] as string[] };
@@ -250,7 +252,7 @@ export async function applyMindMap(
 	const aliases = parseSpeakerAliases(settings.speakerAliases);
 	let scanned: MindMapEntry[] = [];
 	try {
-		scanned = await readMindMapEntries(app, aliases);
+		scanned = await readMindMapEntries(app, (settings.folder ?? "").trim() || DEFAULT_FOLDER, aliases);
 	} catch (error) {
 		return { ...empty, errors: [`Mind map: ${errorMessage(error)}`] };
 	}
@@ -261,7 +263,7 @@ export async function applyMindMap(
 		graphLinks: settings.mindMapGraphLinks,
 		canvas: settings.mindMapCanvas,
 		maxRecordings: settings.mindMapMaxRecordings,
-		existingPaths: app.vault.getFiles().map((file) => file.path),
+		existingPaths: filesInFolder(app, folder).map((file) => file.path),
 		speakerAliases: aliases,
 	});
 
@@ -328,9 +330,9 @@ function entryFromRecording(recording: Recording, path: string): MindMapEntry {
 	};
 }
 
-async function readMindMapEntries(app: App, aliases: readonly SpeakerAlias[]): Promise<MindMapEntry[]> {
+async function readMindMapEntries(app: App, notesFolder: string, aliases: readonly SpeakerAlias[]): Promise<MindMapEntry[]> {
 	const entries: MindMapEntry[] = [];
-	for (const file of app.vault.getMarkdownFiles()) {
+	for (const file of markdownFilesInFolder(app, notesFolder)) {
 		const frontmatter = readFrontmatter(app.metadataCache.getFileCache(file)?.frontmatter);
 		const rawId = frontmatter?.["heypocket_id"];
 		if (typeof rawId !== "string" || rawId.trim() === "") continue;
@@ -355,9 +357,9 @@ async function obsidianRequest(request: HttpRequest): Promise<HttpResponse> {
 	};
 }
 
-function indexExisting(app: App): ExistingNote[] {
+function indexExisting(app: App, notesFolder: string): ExistingNote[] {
 	const notes: ExistingNote[] = [];
-	for (const file of app.vault.getMarkdownFiles()) {
+	for (const file of markdownFilesInFolder(app, notesFolder)) {
 		const frontmatter = readFrontmatter(app.metadataCache.getFileCache(file)?.frontmatter);
 		if (!frontmatter) continue;
 		const rawId = frontmatter["heypocket_id"];
