@@ -376,7 +376,7 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 			{
 				id: "bases",
 				name: "Bases",
-				desc: "A table of synced recordings.",
+				desc: "Tables of synced recordings, people, and topics.",
 				apply: (setting) => {
 					setting.setHeading();
 				},
@@ -384,7 +384,7 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 			{
 				id: "enable-bases-view",
 				name: "Generate Obsidian Bases view",
-				desc: "Write HeyPocket Recordings.base in the notes folder. It lists recordings with a heypocket id, and it leaves mind map hubs out. Turn this off to leave an existing base file alone.",
+				desc: "Write HeyPocket Recordings.base in the notes folder. It lists recordings with a heypocket id, and it leaves mind map hubs out. With mind map graph links on, HeyPocket People.base and HeyPocket Topics.base are written next to it. Turn this off to leave existing base files alone.",
 				apply: (setting) => {
 					setting.addToggle((toggle) =>
 						toggle.setValue(this.plugin.settings.enableBasesView).onChange(async (value) => {

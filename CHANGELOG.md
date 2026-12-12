@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+- A speaker alias now feeds the mind map instead of bypassing it. `Speaker 1 = People/Maya Lin` maps that speaker to the `Maya Lin` person hub, so the Connections section, the canvas, and Graph View all point at one person. The hub links back to the alias note. Unaliased generic labels such as `Speaker 2` still do not create hubs.
+- An alias added after a note was written is picked up by **Rebuild HeyPocket Mind Map** without a resync.
+- Person hubs list frequent collaborators with meeting counts and open action items, split into items that name the person and items from recordings they joined. Every item links to its source recording.
+- Topic hubs show a timeline of recent meetings, newest first, with the date, the people, and a one-line takeaway from the summary.
+- Hub notes carry `recording_count`, `last_meeting`, `top_topics`, `collaborators`, `open_action_items`, and `key_people` properties.
+- With the Bases view and mind map graph links on, `HeyPocket People.base` and `HeyPocket Topics.base` are written next to `HeyPocket Recordings.base`.
+
 ## 1.2.2
 
 - HeyPocket Recordings.base sets column names with `note.date`, `note.duration`, `note.tags`, and `note.heypocket_updated`, so Obsidian Bases shows Date, Duration, Tags, and Updated.

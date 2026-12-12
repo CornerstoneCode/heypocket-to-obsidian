@@ -1,5 +1,6 @@
+import { extractOpenActionItems } from "./action-rollup";
 import { sanitizeFilename, sanitizePathSegment } from "./filename";
-import { resolveSpeaker, type SpeakerAlias } from "./speakers";
+import { resolveSpeaker, resolveTranscriptSpeaker, type SpeakerAlias } from "./speakers";
 import { MANAGED_BLOCK_END, MANAGED_BLOCK_START, type Recording } from "./types";
 
 /**
@@ -32,6 +33,13 @@ const CARD_GAP_Y = 60;
 const COLUMN_GAP = 160;
 const GROUP_PAD = 48;
 const TAG_LANE_GAP = 96;
+
+/** Caps that keep generated hub notes readable. */
+const MAX_HUB_PROPERTY_LINKS = 5;
+const MAX_HUB_COLLABORATORS = 15;
+const MAX_HUB_ACTION_ITEMS = 15;
+const MAX_HUB_TIMELINE = 20;
+const MAX_TAKEAWAY_LENGTH = 160;
 
 /** Light frames so the column reads as a group without competing with the cards. */
 const GROUP_COLORS = {
@@ -140,6 +148,10 @@ export interface MindMapEntry extends MindMapLinks {
 	path: string;
 	title: string;
 	recordedAt?: string;
+	/** Open (unchecked) action item text, without the checkbox. */
+	actionItems?: string[];
+	/** One line from the summary, used on topic hub timelines. */
+	takeaway?: string;
 }
 
 export interface MindMapNoteOptions {
@@ -222,6 +234,44 @@ export interface HubRelatedLink {
 	count: number;
 }
 
+/** An open action item on a person hub, always tied to the recording it came from. */
+export interface HubActionItem {
+	text: string;
+	sourceTarget: string;
+	sourceLabel: string;
+	date?: string;
+	/** True when the item names this person, for example as the assignee. */
+	assigned: boolean;
+}
+
+/** One recording on a topic hub timeline. */
+export interface HubTimelineItem {
+	target: string;
+	label: string;
+	date?: string;
+	people: string[];
+	takeaway?: string;
+}
+
+export interface PersonHubDetails {
+	kind: "person";
+	recordingCount: number;
+	lastMeeting?: string;
+	collaborators: HubRelatedLink[];
+	openActionItems: HubActionItem[];
+	/** The vault note a speaker alias points at, when it is not the hub itself. */
+	profile?: { target: string; label: string };
+}
+
+export interface TopicHubDetails {
+	kind: "topic";
+	recordingCount: number;
+	lastMeeting?: string;
+	timeline: HubTimelineItem[];
+}
+
+export type HubDetails = PersonHubDetails | TopicHubDetails;
+
 interface Box {
 	x: number;
 	y: number;
@@ -235,18 +285,30 @@ export function isGenericSpeakerName(name: string): boolean {
 	return GENERIC_SPEAKER.test(cleaned);
 }
 
-/** Named speakers from transcript speakerName values and the recording speaker list. */
-export function extractSpeakerNames(recording: Recording): string[] {
+/**
+ * Named speakers from transcript speakerName values and the recording speaker list.
+ * A speaker alias turns a generic label such as Speaker 1 into the person it names,
+ * so an aliased speaker still reaches the people hubs. Unaliased generic labels are skipped.
+ */
+export function extractSpeakerNames(recording: Recording, aliases: readonly SpeakerAlias[] = []): string[] {
 	const raw: string[] = [];
 	for (const segment of recording.transcript?.segments ?? []) {
-		if (segment?.speakerName) raw.push(segment.speakerName);
+		if (!segment) continue;
+		const resolved = aliases.length > 0 ? resolveTranscriptSpeaker(segment, aliases) : null;
+		if (resolved?.aliased) raw.push(resolved.displayName);
+		else if (segment.speakerName) raw.push(segment.speakerName);
 	}
 	const speakers = recording.speakers ?? {};
 	for (const key of Object.keys(speakers).sort()) {
-		const name = speakers[key]?.name;
-		if (name) raw.push(name);
+		const speaker = speakers[key];
+		const name = speaker?.name;
+		const resolved = aliases.length > 0
+			? resolveTranscriptSpeaker({ speaker: key, speakerName: name }, aliases)
+			: null;
+		if (resolved?.aliased) raw.push(resolved.displayName);
+		else if (name) raw.push(name);
 	}
-	return collectNames(raw, "person");
+	return collectNames(raw.map((name) => canonicalPersonName(name, aliases)), "person");
 }
 
 export function extractMindMapTags(recording: Recording): string[] {
@@ -257,10 +319,15 @@ export function extractMindMapTags(recording: Recording): string[] {
 	return collectNames(raw, "label");
 }
 
-export function extractMindMapLinks(recording: Recording, summaryMarkdown: string, title?: string): MindMapLinks {
+export function extractMindMapLinks(
+	recording: Recording,
+	summaryMarkdown: string,
+	title?: string,
+	aliases: readonly SpeakerAlias[] = [],
+): MindMapLinks {
 	const resolvedTitle = title?.trim() || recording.title?.trim() || "";
 	return {
-		people: extractSpeakerNames(recording),
+		people: extractSpeakerNames(recording, aliases),
 		tags: extractMindMapTags(recording),
 		topics: extractTopics(resolvedTitle, summaryMarkdown),
 	};
@@ -271,6 +338,44 @@ export function extractTopics(title: string, summaryMarkdown: string): string[] 
 	if (headings.length >= MAX_TOPICS_PER_RECORDING) return headings.slice(0, MAX_TOPICS_PER_RECORDING);
 	const recurring = recurringTopics(title, summaryMarkdown, headings);
 	return [...headings, ...recurring].slice(0, MAX_TOPICS_PER_RECORDING);
+}
+
+/**
+ * One plain sentence from a summary for a topic hub timeline.
+ * Headings, empty lines, and placeholder text are skipped. Markdown markup is removed.
+ */
+export function summaryTakeaway(summaryMarkdown: string): string {
+	let fence = false;
+	for (const line of summaryMarkdown.split(/\r?\n/)) {
+		const trimmed = line.trim();
+		if (/^```/.test(trimmed)) {
+			fence = !fence;
+			continue;
+		}
+		if (fence || !trimmed || /^#{1,6}\s/.test(trimmed) || /^<!--/.test(trimmed)) continue;
+		if (/^-\s+\[[ xX]\]\s+/.test(trimmed)) continue;
+		const plain = trimmed
+			.replace(/^>\s*/, "")
+			.replace(/^(?:[-*+]|\d+[.)])\s+/, "")
+			.replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+			.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2")
+			.replace(/\[\[([^\]]+)\]\]/g, "$1")
+			.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+			.replace(/[*_`]/g, "")
+			.replace(/\s+/g, " ")
+			.trim();
+		if (!plain || /^no summary is available yet/i.test(plain)) continue;
+		return truncateTakeaway(plain);
+	}
+	return "";
+}
+
+function truncateTakeaway(text: string): string {
+	const sentence = /^(.+?[.!?])(\s|$)/.exec(text)?.[1] ?? text;
+	if (sentence.length <= MAX_TAKEAWAY_LENGTH) return sentence;
+	const cut = sentence.slice(0, MAX_TAKEAWAY_LENGTH);
+	const space = cut.lastIndexOf(" ");
+	return `${(space > 40 ? cut.slice(0, space) : cut).replace(/[\s,;:.]+$/, "")}...`;
 }
 
 /**
@@ -312,7 +417,12 @@ export function hubNotePath(folder: string, kind: MindMapHubKind, name: string):
 	return [...(base ? [base] : []), group, `${stem}.md`].join("/");
 }
 
-export function renderHubNote(kind: MindMapHubKind, name: string, related: readonly HubRelatedLink[] = []): string {
+export function renderHubNote(
+	kind: MindMapHubKind,
+	name: string,
+	related: readonly HubRelatedLink[] = [],
+	details?: HubDetails,
+): string {
 	const stem = hubStem(name) || name.trim();
 	const type = kind === "person" ? "heypocket-person" : kind === "topic" ? "heypocket-topic" : "heypocket-tag";
 	const blurb =
@@ -321,9 +431,23 @@ export function renderHubNote(kind: MindMapHubKind, name: string, related: reado
 			: kind === "topic"
 				? "Recordings that share this topic link here."
 				: "Recordings with this tag link here.";
-	const lines = ["---", `type: ${type}`, "---", "", `# ${stem}`, "", blurb];
+	const rich = details && details.kind === kind ? details : undefined;
+	const lines = ["---", `type: ${type}`, ...(rich ? hubProperties(rich, related) : []), "---", "", `# ${stem}`, "", blurb];
+	if (rich?.kind === "person" && rich.profile) {
+		lines.push("", `Vault note: [[${rich.profile.target}|${wikiText(rich.profile.label)}]]`);
+	}
 	const section = relatedSection(kind, related);
 	if (section) lines.push("", section);
+	if (rich?.kind === "person") {
+		const collaborators = collaboratorsSection(rich.collaborators);
+		if (collaborators) lines.push("", collaborators);
+		const actions = actionItemsSection(rich.openActionItems);
+		if (actions) lines.push("", actions);
+	}
+	if (rich?.kind === "topic") {
+		const timeline = timelineSection(rich.timeline);
+		if (timeline) lines.push("", timeline);
+	}
 	lines.push("");
 	return lines.join("\n");
 }
@@ -334,31 +458,179 @@ const HUB_BLURBS = new Set([
 	"Recordings with this tag link here.",
 ]);
 
+const HUB_PROPERTY_KEYS: Record<MindMapHubKind, ReadonlySet<string>> = {
+	person: new Set(["recording_count", "last_meeting", "top_topics", "collaborators", "open_action_items"]),
+	topic: new Set(["recording_count", "last_meeting", "key_people"]),
+	tag: new Set(),
+};
+const HUB_LIST_KEYS = new Set(["top_topics", "collaborators", "key_people"]);
+const HUB_COUNT_KEYS = new Set(["recording_count", "open_action_items"]);
+
+const HUB_SECTIONS: Record<MindMapHubKind, ReadonlySet<string>> = {
+	person: new Set(["Topics", "Frequent collaborators", "Open action items"]),
+	topic: new Set(["People", "Timeline of recent meetings"]),
+	tag: new Set(),
+};
+const ACTION_SUBHEADINGS = new Set(["Assigned or mentioned", "From shared recordings"]);
+const HUB_ITEM_PATTERNS: Record<string, RegExp> = {
+	Topics: /^- \[\[[^\]\n]+\]\] \(\d+ recordings?\)$/,
+	People: /^- \[\[[^\]\n]+\]\] \(\d+ recordings?\)$/,
+	"Frequent collaborators": /^- \[\[[^\]\n]+\]\] \(\d+ meetings?\)$/,
+	"Open action items": /^- .+ \(source: \[\[[^\]\n]+\]\](?:, \d{4}-\d{2}-\d{2})?\)$/,
+	"Timeline of recent meetings": /^- (?:\d{4}-\d{2}-\d{2}|Undated): \[\[[^\]\n]+\]\]/,
+};
+const PROFILE_LINE = /^Vault note: \[\[[^\]\n]+\]\]$/;
+
 /**
  * True when the file is still a hub this plugin wrote.
- * A note with any extra paragraph, heading, or frontmatter key is left alone.
+ * Generated frontmatter properties, sections, and list items are allowed.
+ * A note with any extra paragraph, heading, list item, or frontmatter key is left alone.
  */
 export function isManagedHubBody(content: string): boolean {
 	const lines = content.replace(/\r\n/g, "\n").replace(/\n+$/g, "").split("\n");
-	if (lines.length < 7) return false;
 	if (lines[0] !== "---") return false;
-	if (!/^type: heypocket-(person|topic|tag)$/.test(lines[1] ?? "")) return false;
-	if (lines[2] !== "---") return false;
-	if (lines[3] !== "") return false;
-	if (!/^# \S/.test(lines[4] ?? "")) return false;
-	if (lines[5] !== "") return false;
-	if (!HUB_BLURBS.has(lines[6] ?? "")) return false;
-	if (lines.length === 7) return true;
-	if ((lines[7] ?? "") !== "") return false;
-	const heading = lines[8] ?? "";
-	if (heading !== "## Topics" && heading !== "## People") return false;
-	if ((lines[9] ?? "") !== "") return false;
-	if (lines.length < 11) return false;
-	const item = /^- \[\[[^\]\n]+\]\] \(\d+ recordings?\)$/;
-	for (let index = 10; index < lines.length; index++) {
-		if (!item.test(lines[index] ?? "")) return false;
+	const close = lines.indexOf("---", 1);
+	if (close < 2) return false;
+	const typeMatch = /^type: heypocket-(person|topic|tag)$/.exec(lines[1] ?? "");
+	const kind = typeMatch?.[1] as MindMapHubKind | undefined;
+	if (!kind) return false;
+	if (!isManagedHubProperties(lines.slice(2, close), kind)) return false;
+	let index = close + 1;
+	if (lines[index] !== "") return false;
+	if (!/^# \S/.test(lines[index + 1] ?? "")) return false;
+	if (lines[index + 2] !== "") return false;
+	if (!HUB_BLURBS.has(lines[index + 3] ?? "")) return false;
+	index += 4;
+	let heading: string | null = null;
+	let subheading: string | null = null;
+	let sawProfile = false;
+	for (; index < lines.length; index++) {
+		const line = lines[index] ?? "";
+		if (line === "") continue;
+		if (heading === null && !sawProfile && kind === "person" && PROFILE_LINE.test(line)) {
+			sawProfile = true;
+			continue;
+		}
+		const h2 = /^## (.+)$/.exec(line);
+		if (h2) {
+			const name = h2[1] ?? "";
+			if (!HUB_SECTIONS[kind].has(name)) return false;
+			heading = name;
+			subheading = null;
+			continue;
+		}
+		const h3 = /^### (.+)$/.exec(line);
+		if (h3) {
+			if (heading !== "Open action items" || !ACTION_SUBHEADINGS.has(h3[1] ?? "")) return false;
+			subheading = h3[1] ?? null;
+			continue;
+		}
+		if (heading === null) return false;
+		if (heading === "Open action items" && subheading === null) return false;
+		const pattern = HUB_ITEM_PATTERNS[heading];
+		if (!pattern || !pattern.test(line)) return false;
 	}
 	return true;
+}
+
+function isManagedHubProperties(lines: readonly string[], kind: MindMapHubKind): boolean {
+	const allowed = HUB_PROPERTY_KEYS[kind];
+	const seen = new Set<string>();
+	let listKey: string | null = null;
+	for (const line of lines) {
+		if (/^ {2}- "(?:[^"\\]|\\.)*"$/.test(line)) {
+			if (listKey === null) return false;
+			continue;
+		}
+		const match = /^([a-z_]+):(?: (.*))?$/.exec(line);
+		if (!match) return false;
+		const key = match[1] ?? "";
+		const value = (match[2] ?? "").trim();
+		if (!allowed.has(key) || seen.has(key)) return false;
+		seen.add(key);
+		listKey = null;
+		if (HUB_COUNT_KEYS.has(key)) {
+			if (!/^\d+$/.test(value)) return false;
+		} else if (key === "last_meeting") {
+			if (!/^"\d{4}-\d{2}-\d{2}"$/.test(value)) return false;
+		} else if (HUB_LIST_KEYS.has(key)) {
+			if (value === "") listKey = key;
+			else if (value !== "[]") return false;
+		} else {
+			return false;
+		}
+	}
+	return true;
+}
+
+function hubProperties(details: HubDetails, related: readonly HubRelatedLink[]): string[] {
+	const lines = [`recording_count: ${details.recordingCount}`];
+	if (details.lastMeeting) lines.push(`last_meeting: ${JSON.stringify(details.lastMeeting)}`);
+	if (details.kind === "person") {
+		lines.push(...propertyLinks("top_topics", sortRelated(related)));
+		lines.push(...propertyLinks("collaborators", sortRelated(details.collaborators)));
+		lines.push(`open_action_items: ${details.openActionItems.length}`);
+	} else {
+		lines.push(...propertyLinks("key_people", sortRelated(related)));
+	}
+	return lines;
+}
+
+function propertyLinks(key: string, links: readonly HubRelatedLink[]): string[] {
+	const items = links
+		.slice(0, MAX_HUB_PROPERTY_LINKS)
+		.map((link) => `  - ${JSON.stringify(`[[${link.target}|${wikiText(link.label)}]]`)}`);
+	return items.length === 0 ? [`${key}: []`] : [`${key}:`, ...items];
+}
+
+function collaboratorsSection(links: readonly HubRelatedLink[]): string {
+	const items = sortRelated(links)
+		.slice(0, MAX_HUB_COLLABORATORS)
+		.map((link) => `- [[${link.target}|${wikiText(link.label)}]] (${link.count} ${link.count === 1 ? "meeting" : "meetings"})`);
+	if (items.length === 0) return "";
+	return ["## Frequent collaborators", "", ...items].join("\n");
+}
+
+function actionItemsSection(items: readonly HubActionItem[]): string {
+	const assigned = items.filter((item) => item.assigned).slice(0, MAX_HUB_ACTION_ITEMS);
+	const shared = items.filter((item) => !item.assigned).slice(0, MAX_HUB_ACTION_ITEMS);
+	if (assigned.length === 0 && shared.length === 0) return "";
+	const lines = ["## Open action items"];
+	if (assigned.length > 0) lines.push("", "### Assigned or mentioned", "", ...assigned.map(formatHubActionItem));
+	if (shared.length > 0) lines.push("", "### From shared recordings", "", ...shared.map(formatHubActionItem));
+	return lines.join("\n");
+}
+
+function formatHubActionItem(item: HubActionItem): string {
+	const date = item.date ? `, ${item.date}` : "";
+	return `- ${item.text} (source: [[${item.sourceTarget}|${wikiText(item.sourceLabel)}]]${date})`;
+}
+
+function timelineSection(items: readonly HubTimelineItem[]): string {
+	const lines = items.slice(0, MAX_HUB_TIMELINE).map((item) => {
+		const people = item.people.length > 0 ? ` with ${joinNames(item.people)}` : "";
+		const takeaway = item.takeaway ? ` ${item.takeaway}` : "";
+		return `- ${item.date ?? "Undated"}: [[${item.target}|${wikiText(item.label)}]]${people}.${takeaway}`;
+	});
+	if (lines.length === 0) return "";
+	return ["## Timeline of recent meetings", "", ...lines].join("\n");
+}
+
+function joinNames(names: readonly string[]): string {
+	if (names.length <= 1) return names[0] ?? "";
+	if (names.length === 2) return `${names[0]} and ${names[1]}`;
+	return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+}
+
+/** Safe text for the label side of a wikilink. */
+function wikiText(value: string): string {
+	return value.replace(/[\][|#^]/g, " ").replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim() || "Untitled";
+}
+
+function sortRelated(links: readonly HubRelatedLink[]): HubRelatedLink[] {
+	return [...links]
+		.filter((link) => link.label.trim() && link.target.trim() && link.count > 0)
+		.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label) || a.target.localeCompare(b.target));
 }
 
 export function mindMapCanvasPath(folder: string): string {
@@ -381,15 +653,23 @@ export function mindMapEntryFromNote(
 	const title = frontmatterScalar(content, "title")?.trim() || "Untitled";
 	const recordedAt = frontmatterScalar(content, "date")?.trim() || undefined;
 	const inner = managedInner(content);
-	const links = hasConnections(inner) ? parseConnections(inner, aliases) : linksFromNoteBody(content, inner, title, aliases);
+	const connected = hasConnections(inner);
+	const links = connected ? parseConnections(inner, aliases) : linksFromNoteBody(content, inner, title, aliases);
+	const people = connected
+		? collectNames([...links.people, ...peopleFromTranscript(sectionUntilNextH2(inner, "transcript"), aliases)], "person")
+		: links.people;
+	const actionItems = extractOpenActionItems(content);
+	const takeaway = summaryTakeaway(summarySection(inner));
 	return {
 		id,
 		path,
 		title,
 		recordedAt,
-		people: links.people,
+		people,
 		topics: links.topics,
 		tags: links.tags,
+		...(actionItems.length > 0 ? { actionItems } : {}),
+		...(takeaway ? { takeaway } : {}),
 	};
 }
 
@@ -430,6 +710,7 @@ export function planMindMapFiles(input: {
 	const hubRefreshes: MindMapHubWrite[] = [];
 	if (input.graphLinks) {
 		const relations = buildHubRelations(input.entries, input.folder, aliases);
+		const details = buildHubDetails(input.entries, input.folder, aliases);
 		for (const hub of collectHubs(input.entries, aliases)) {
 			const path = hubNotePath(input.folder, hub.kind, hub.name);
 			if (!path) continue;
@@ -439,7 +720,12 @@ export function planMindMapFiles(input: {
 				: hub.kind === "topic"
 					? relations.peopleForTopic.get(hub.name.toLowerCase()) ?? []
 					: [];
-			const body = renderHubNote(hub.kind, hub.name, related);
+			const detail = hub.kind === "person"
+				? details.people.get(hub.name.toLowerCase())
+				: hub.kind === "topic"
+					? details.topics.get(hub.name.toLowerCase())
+					: undefined;
+			const body = renderHubNote(hub.kind, hub.name, related, detail);
 			if (existing.has(key)) {
 				if (hub.kind === "person" || hub.kind === "topic") hubRefreshes.push({ path, body });
 				continue;
@@ -558,10 +844,6 @@ function linkLine(
 	const labels = kind === "topic" ? orderedUniqueTopics(names) : kind === "person" ? orderedUniquePeople(names, aliases) : uniqueNames(names);
 	if (labels.length === 0) return "";
 	const links = labels.map((name) => {
-		if (kind === "person") {
-			const resolved = resolveSpeaker(name, aliases);
-			if (resolved.aliased) return `[[${resolved.linkPath}|${resolved.displayName}]]`;
-		}
 		const path = hubNotePath(folder, kind, name).replace(/\.md$/i, "");
 		return `[[${path}|${name}]]`;
 	});
@@ -834,7 +1116,7 @@ function peopleFromTranscript(transcript: string, aliases: readonly SpeakerAlias
 	const pattern = /\*\*([^*]+):\*\*/g;
 	let match: RegExpExecArray | null = pattern.exec(transcript);
 	while (match) {
-		const name = personFromSpeakerLabel(match[1] ?? "", aliases);
+		const name = canonicalPersonName(personFromSpeakerLabel(match[1] ?? "", aliases), aliases);
 		if (name) names.push(name);
 		match = pattern.exec(transcript);
 	}
@@ -848,7 +1130,7 @@ function personFromSpeakerLabel(raw: string, aliases: readonly SpeakerAlias[]): 
 	const target = (wiki[1] ?? "").trim();
 	const label = (wiki[2] ?? "").trim();
 	const alias = pickAliasForTarget(target, label, aliases);
-	if (alias) return alias.pocketName;
+	if (alias) return aliasDisplayName(alias);
 	return label || target.split("/").pop() || "";
 }
 
@@ -891,6 +1173,23 @@ function sectionUntilNextH2(markdown: string, name: string): string {
 	return kept.join("\n");
 }
 
+/** The Summary section of a recording note. Headings inside the summary stay in it. */
+function summarySection(inner: string): string {
+	const kept: string[] = [];
+	let active = false;
+	for (const line of inner.split(/\r?\n/)) {
+		const match = /^##\s+(.+?)\s*#*\s*$/.exec(line.trim());
+		const key = match ? headingKey(match[1] ?? "") : "";
+		if (!active) {
+			if (key === "summary") active = true;
+			continue;
+		}
+		if (key === "action items" || key === "transcript" || key === "connections") break;
+		kept.push(line);
+	}
+	return kept.join("\n");
+}
+
 function hasConnections(inner: string): boolean {
 	return /^## Connections\s*$/m.test(inner);
 }
@@ -916,9 +1215,9 @@ function namesFromPeopleWikilinks(line: string, aliases: readonly SpeakerAlias[]
 		const target = (match[1] ?? "").trim();
 		const label = (match[2] ?? "").trim();
 		const alias = pickAliasForTarget(target, label, aliases);
-		if (alias) names.push(alias.pocketName);
+		if (alias) names.push(aliasDisplayName(alias));
 		else {
-			const stem = label || target.split("/").pop() || "";
+			const stem = canonicalPersonName(label || target.split("/").pop() || "", aliases);
 			if (stem) names.push(stem);
 		}
 		match = pattern.exec(line);
@@ -1022,7 +1321,6 @@ function collectHubs(
 	const add = (kind: MindMapHubKind, name: string) => {
 		const normalized = kind === "topic" ? canonicalTopicName(name) : kind === "person" ? canonicalPersonName(name, aliases) : name;
 		if (!normalized) return;
-		if (kind === "person" && resolveSpeaker(normalized, aliases).aliased) return;
 		const stem = kind === "topic" ? normalized : hubStem(normalized);
 		if (!stem) return;
 		const key = `${kind}:${stem.toLowerCase()}`;
@@ -1111,9 +1409,10 @@ function columnNames(entries: MindMapEntry[], field: "people" | "topics" | "tags
 function canonicalPersonName(name: string, aliases: readonly SpeakerAlias[]): string {
 	const cleaned = name.trim();
 	if (!cleaned) return "";
-	if (resolveSpeaker(cleaned, aliases).aliased) return cleaned;
+	const resolved = resolveSpeaker(cleaned, aliases);
+	if (resolved.aliased) return resolved.displayName;
 	const match = aliasMatchingPersonName(cleaned, aliases);
-	return match ? match.pocketName : cleaned;
+	return match ? aliasDisplayName(match) : cleaned;
 }
 
 function personNodeTarget(
@@ -1122,8 +1421,6 @@ function personNodeTarget(
 	aliases: readonly SpeakerAlias[],
 ): { file: string; text: string } {
 	const normalized = canonicalPersonName(name, aliases);
-	const resolved = resolveSpeaker(normalized, aliases);
-	if (resolved.aliased) return { file: markdownPath(resolved.linkPath), text: resolved.displayName };
 	return { file: hubNotePath(folder, "person", normalized), text: normalized };
 }
 
@@ -1172,8 +1469,10 @@ function aliasTargetKey(path: string): string {
 		.toLowerCase();
 }
 
-function markdownPath(path: string): string {
-	return path.toLowerCase().endsWith(".md") ? path : `${path}.md`;
+/** The person an alias names: the last segment of its note path. */
+function aliasDisplayName(alias: SpeakerAlias): string {
+	const parts = alias.notePath.split("/");
+	return parts[parts.length - 1] ?? alias.notePath;
 }
 
 function recordingCap(value: number): number {
@@ -1423,15 +1722,176 @@ function linkEdges(
 function relatedSection(kind: MindMapHubKind, related: readonly HubRelatedLink[]): string {
 	if (kind === "tag" || related.length === 0) return "";
 	const heading = kind === "person" ? "## Topics" : "## People";
-	const items = [...related]
-		.filter((link) => link.label.trim() && link.target.trim() && link.count > 0)
-		.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label) || a.target.localeCompare(b.target))
+	const items = sortRelated(related)
 		.map((link) => {
 			const noun = link.count === 1 ? "recording" : "recordings";
-			return `- [[${link.target}|${link.label}]] (${link.count} ${noun})`;
+			return `- [[${link.target}|${wikiText(link.label)}]] (${link.count} ${noun})`;
 		});
 	if (items.length === 0) return "";
 	return [heading, "", ...items].join("\n");
+}
+
+interface PersonAccumulator {
+	recordingCount: number;
+	lastMeeting: string;
+	collaborators: Map<string, HubRelatedLink>;
+	openActionItems: HubActionItem[];
+}
+
+interface TopicAccumulator {
+	recordingCount: number;
+	lastMeeting: string;
+	timeline: HubTimelineItem[];
+}
+
+/**
+ * Recording counts, last meeting dates, frequent collaborators, open action items,
+ * and topic timelines. Every item points back at the recording note it came from.
+ */
+function buildHubDetails(
+	entries: MindMapEntry[],
+	folder: string,
+	aliases: readonly SpeakerAlias[],
+): { people: Map<string, PersonHubDetails>; topics: Map<string, TopicHubDetails> } {
+	const people = new Map<string, PersonAccumulator>();
+	const topics = new Map<string, TopicAccumulator>();
+	const displayNames = new Map<string, string>();
+	const ordered = uniqueEntries(entries).sort(byRecent);
+	const perEntryPeople = new Map<MindMapEntry, string[]>();
+
+	for (const entry of ordered) {
+		const names = orderedUniquePeople(entry.people, aliases);
+		perEntryPeople.set(entry, names);
+		const date = dateKey(entry.recordedAt);
+		const target = wikiTarget(canvasPath(entry.path));
+		const label = entry.title.trim() || "Untitled";
+		for (const name of names) {
+			const key = name.toLowerCase();
+			if (!displayNames.has(key)) displayNames.set(key, name);
+			const person = people.get(key) ?? { recordingCount: 0, lastMeeting: "", collaborators: new Map<string, HubRelatedLink>(), openActionItems: [] };
+			person.recordingCount += 1;
+			if (date > person.lastMeeting) person.lastMeeting = date;
+			for (const other of names) {
+				const otherKey = other.toLowerCase();
+				if (otherKey === key) continue;
+				const link = personRelationLink(other, folder, aliases);
+				const current = person.collaborators.get(otherKey);
+				if (current) current.count += 1;
+				else person.collaborators.set(otherKey, { label: link.label, target: link.target, count: 1 });
+			}
+			people.set(key, person);
+		}
+		for (const topic of orderedUniqueTopics(entry.topics)) {
+			const key = topic.toLowerCase();
+			const item = topics.get(key) ?? { recordingCount: 0, lastMeeting: "", timeline: [] };
+			item.recordingCount += 1;
+			if (date > item.lastMeeting) item.lastMeeting = date;
+			item.timeline.push({
+				target,
+				label,
+				...(date ? { date } : {}),
+				people: names,
+				...(entry.takeaway?.trim() ? { takeaway: entry.takeaway.trim() } : {}),
+			});
+			topics.set(key, item);
+		}
+	}
+
+	const matchers = new Map<string, RegExp[]>();
+	for (const [key, name] of displayNames) matchers.set(key, personMentionPatterns(name, aliases));
+	for (const entry of ordered) {
+		const items = (entry.actionItems ?? []).map((text) => cleanLabel(text)).filter((text) => text.length > 0);
+		if (items.length === 0) continue;
+		const participants = new Set((perEntryPeople.get(entry) ?? []).map((name) => name.toLowerCase()));
+		const date = dateKey(entry.recordedAt);
+		const sourceTarget = wikiTarget(canvasPath(entry.path));
+		const sourceLabel = entry.title.trim() || "Untitled";
+		for (const [key, person] of people) {
+			const patterns = matchers.get(key) ?? [];
+			for (const text of items) {
+				const assigned = patterns.some((pattern) => pattern.test(text));
+				if (!assigned && !participants.has(key)) continue;
+				person.openActionItems.push({ text, sourceTarget, sourceLabel, ...(date ? { date } : {}), assigned });
+			}
+		}
+	}
+
+	const finishedPeople = new Map<string, PersonHubDetails>();
+	for (const [key, person] of people) {
+		const name = displayNames.get(key) ?? key;
+		const profile = aliasProfile(name, folder, aliases);
+		finishedPeople.set(key, {
+			kind: "person",
+			recordingCount: person.recordingCount,
+			...(person.lastMeeting ? { lastMeeting: person.lastMeeting } : {}),
+			collaborators: [...person.collaborators.values()],
+			openActionItems: person.openActionItems,
+			...(profile ? { profile } : {}),
+		});
+	}
+	const finishedTopics = new Map<string, TopicHubDetails>();
+	for (const [key, topic] of topics) {
+		finishedTopics.set(key, {
+			kind: "topic",
+			recordingCount: topic.recordingCount,
+			...(topic.lastMeeting ? { lastMeeting: topic.lastMeeting } : {}),
+			timeline: topic.timeline,
+		});
+	}
+	return { people: finishedPeople, topics: finishedTopics };
+}
+
+function uniqueEntries(entries: MindMapEntry[]): MindMapEntry[] {
+	const seen = new Set<string>();
+	const result: MindMapEntry[] = [];
+	for (const entry of entries) {
+		const key = entry.id.trim() || pathKey(entry.path);
+		if (!key || seen.has(key)) continue;
+		seen.add(key);
+		result.push(entry);
+	}
+	return result;
+}
+
+/**
+ * Case-sensitive whole-word patterns for a person: the hub name, any non-generic
+ * Pocket name aliased to them, and the first name of a multi-word name.
+ */
+function personMentionPatterns(name: string, aliases: readonly SpeakerAlias[]): RegExp[] {
+	const forms = new Set<string>([name]);
+	for (const alias of aliases) {
+		if (canonicalPersonName(alias.pocketName, aliases).toLowerCase() !== name.toLowerCase()) continue;
+		if (!isGenericSpeakerName(alias.pocketName)) forms.add(cleanPerson(alias.pocketName));
+	}
+	const words = name.split(" ").filter((word) => word.length > 0);
+	const first = words[0] ?? "";
+	if (words.length >= 2 && first.length >= 3 && !STOPWORDS.has(first.toLowerCase())) forms.add(first);
+	return [...forms]
+		.filter((form) => form.length > 0)
+		.map((form) => new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(form)}(?=$|[^\\p{L}\\p{N}])`, "u"));
+}
+
+function escapeRegExp(value: string): string {
+	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * The vault note a speaker alias names. A bare name such as Maya Lin only names the person,
+ * and a path that is the hub itself would link to itself, so neither gets a vault note line.
+ */
+function aliasProfile(
+	name: string,
+	folder: string,
+	aliases: readonly SpeakerAlias[],
+): { target: string; label: string } | undefined {
+	const hubKey = aliasTargetKey(hubNotePath(folder, "person", name));
+	const matches = aliases
+		.filter((alias) => canonicalPersonName(alias.pocketName, aliases).toLowerCase() === name.toLowerCase())
+		.map((alias) => alias.notePath)
+		.filter((path) => path.includes("/") && aliasTargetKey(path) !== hubKey)
+		.sort((a, b) => a.localeCompare(b));
+	const target = matches[0];
+	return target ? { target, label: name } : undefined;
 }
 
 function buildHubRelations(
@@ -1471,8 +1931,6 @@ function personRelationLink(
 	aliases: readonly SpeakerAlias[],
 ): { label: string; target: string } {
 	const normalized = canonicalPersonName(name, aliases);
-	const resolved = resolveSpeaker(normalized, aliases);
-	if (resolved.aliased) return { label: resolved.displayName, target: wikiTarget(resolved.linkPath) };
 	return { label: normalized, target: wikiTarget(hubNotePath(folder, "person", normalized)) };
 }
 

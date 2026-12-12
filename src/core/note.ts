@@ -7,7 +7,13 @@ import {
 	type SummarizationPackage,
 } from "./types";
 import { parseUtcParts } from "./filename";
-import { extractMindMapLinks, renderConnectionsSection, type MindMapNoteOptions } from "./mind-map";
+import {
+	extractMindMapLinks,
+	renderConnectionsSection,
+	summaryTakeaway,
+	type MindMapEntry,
+	type MindMapNoteOptions,
+} from "./mind-map";
 import {
 	resolveTranscriptSpeaker,
 	speakerWikilink,
@@ -26,6 +32,42 @@ export interface NoteRenderOptions {
 
 export interface ActionItemFormatOptions {
 	tasksDueDate?: boolean;
+}
+
+export interface MindMapEntryOptions {
+	speakerAliases?: readonly SpeakerAlias[];
+	/** False when recording notes leave out the Action items section. */
+	includeActionItems?: boolean;
+	tasksDueDate?: boolean;
+}
+
+/**
+ * Mind map entry for a recording that was just written.
+ * Open action items use the same text as the note checklist, so a hub never lists
+ * an item the recording note does not show.
+ */
+export function mindMapEntryFromRecording(
+	recording: Recording,
+	path: string,
+	options: MindMapEntryOptions = {},
+): MindMapEntry {
+	const title = recordingTitle(recording);
+	const summary = extractSummaryMarkdown(recording);
+	const actionItems = options.includeActionItems === false
+		? []
+		: extractActionItems(recording)
+			.filter((item) => !isActionItemCompleted(item))
+			.map((item) => formatActionItem(item, { tasksDueDate: options.tasksDueDate }).replace(/^- \[ \] /, ""));
+	const takeaway = summaryTakeaway(summary);
+	return {
+		id: recording.id.trim(),
+		path,
+		title,
+		recordedAt: recordingTimestamp(recording),
+		...extractMindMapLinks(recording, summary, title, options.speakerAliases ?? []),
+		...(actionItems.length > 0 ? { actionItems } : {}),
+		...(takeaway ? { takeaway } : {}),
+	};
 }
 
 export function recordingTimestamp(recording: Recording): string | undefined {
@@ -89,7 +131,7 @@ export function renderManagedBlock(recording: Recording, options: NoteRenderOpti
 	}
 	if (options.mindMap?.graphLinks) {
 		const connections = renderConnectionsSection(
-			extractMindMapLinks(recording, summary, recordingTitle(recording)),
+			extractMindMapLinks(recording, summary, recordingTitle(recording), options.speakerAliases ?? []),
 			options.mindMap.folder,
 			options.speakerAliases ?? [],
 		);
