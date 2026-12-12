@@ -6,7 +6,7 @@ The plugin runs inside Obsidian. It has no servers and no telemetry. The only ne
 
 Version 1.2.0 adds a Test connection button, a clickable status bar item, optional daily note links, an optional Obsidian Bases file, an optional action items rollup, Obsidian Tasks due dates, speaker aliases, a note path template, and include and exclude tag filters. Audio is not downloaded. Sync still uses the lookback window, and 0 days means the full history. New options are off until the user turns them on.
 
-The plugin id is heypocket-sync. It is not in the Obsidian community directory yet.
+The plugin id is heypocket-sync. It is available in the Obsidian Community Plugins directory at https://community.obsidian.md/plugins/heypocket-sync.
 
 ## Start here
 

@@ -8,7 +8,7 @@ HeyPocket Sync copies summaries, action items, and optional transcripts from Hey
 
 HeyPocket Mind Map is optional. When you turn it on, those notes link to the people, tags, and topics in them, and Obsidian can open the same links on a canvas. The map is built on your device. It does not call an AI service and it does not need another key.
 
-The plugin id is `heypocket-sync`. It is free, MIT licensed, and not in the Obsidian community directory yet.
+The plugin id is `heypocket-sync`. It is free, MIT licensed, and available in the [Obsidian Community Plugins directory](https://community.obsidian.md/plugins/heypocket-sync).
 
 HeyPocket Sync is not affiliated with or endorsed by HeyPocket or Obsidian. HeyPocket, Pocket, and Obsidian are trademarks of their respective owners.
 
@@ -54,6 +54,12 @@ One note per recording, with properties, the summary, and action items. The next
 
 Obsidian 1.5.0 or later. Desktop and mobile.
 
+### Community plugins
+
+1. Open **Settings > Community plugins** in Obsidian.
+2. Select **Browse** and search for **HeyPocket Sync** (or open the [Obsidian Community listing](https://community.obsidian.md/plugins/heypocket-sync)).
+3. Select **Install**, then **Enable**.
+
 ### Manual
 
 1. Download `main.js`, `manifest.json`, and `styles.css` from the latest GitHub release.
@@ -78,16 +84,6 @@ A manual install does not update itself.
 3. Enable HeyPocket Sync.
 
 BRAT installs from GitHub releases, so a published release tag has to exist first. To try the plugin before that, clone the repo, run `npm run build`, and copy the three files into the plugin folder.
-
-### Community directory
-
-Not listed yet. After it is accepted, install it from Settings, Community plugins. The directory entry uses the manifest name and description, which cannot contain the words Obsidian or plugin. This README is where that wording lives.
-
-The downloads badge stays out of the header until `heypocket-sync` exists in `community-plugin-stats.json`. Paste this after listing:
-
-```markdown
-[![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%27heypocket-sync%27%5D.downloads&label=downloads)](https://community.obsidian.md/plugins/heypocket-sync)
-```
 
 ## API key
 

@@ -16,13 +16,19 @@ a { color: #0969da; }
 
 <h1>HeyPocket Sync</h1>
 <p>HeyPocket Sync copies summaries, action items, and optional transcripts from HeyPocket (Pocket AI) voice recordings into your Obsidian vault as Markdown notes.</p>
-<p>The plugin id is <code>heypocket-sync</code>. It is free, MIT licensed, and not in the Obsidian community directory yet.</p>
+<p>The plugin id is <code>heypocket-sync</code>. It is free, MIT licensed, and available in the <a href="https://community.obsidian.md/plugins/heypocket-sync">Obsidian Community Plugins directory</a>.</p>
 <p>HeyPocket Sync is not affiliated with or endorsed by HeyPocket or Obsidian. HeyPocket, Pocket, and Obsidian are trademarks of their respective owners.</p>
 <p><a href="https://github.com/CornerstoneCode/heypocket-to-obsidian/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/CornerstoneCode/heypocket-to-obsidian/actions/workflows/ci.yml/badge.svg" /></a>
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/CornerstoneCode/heypocket-to-obsidian" /></a>
 <a href="https://github.com/CornerstoneCode/heypocket-to-obsidian/releases"><img alt="GitHub release" src="https://img.shields.io/github/v/release/CornerstoneCode/heypocket-to-obsidian?display_name=tag" /></a></p>
 <h2>Install</h2>
 <p>Obsidian 1.5.0 or later. Desktop and mobile.</p>
+<h3>Community plugins</h3>
+<ol>
+<li>Open <strong>Settings &gt; Community plugins</strong> in Obsidian.</li>
+<li>Select <strong>Browse</strong> and search for <strong>HeyPocket Sync</strong> (or open the <a href="https://community.obsidian.md/plugins/heypocket-sync">Obsidian Community listing</a>).</li>
+<li>Select <strong>Install</strong>, then <strong>Enable</strong>.</li>
+</ol>
 <h3>Manual</h3>
 <ol>
 <li>Download <code>main.js</code>, <code>manifest.json</code>, and <code>styles.css</code> from the latest GitHub release.</li>
@@ -43,11 +49,6 @@ Copy-Item main.js, manifest.json, styles.css -Destination $pluginDir
 <li>Enable HeyPocket Sync.</li>
 </ol>
 <p>BRAT installs from GitHub releases, so a published release tag has to exist first. To try the plugin before that, clone the repo, run <code>npm run build</code>, and copy the three files into the plugin folder.</p>
-<h3>Community directory</h3>
-<p>Not listed yet. After it is accepted, install it from Settings, Community plugins. The directory entry uses the manifest name and description, which cannot contain the words Obsidian or plugin. This README is where that wording lives.</p>
-<p>The downloads badge stays out of the header until <code>heypocket-sync</code> exists in <code>community-plugin-stats.json</code>. Paste this after listing:</p>
-<pre><code class="language-markdown">[![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&amp;query=%24%5B%27heypocket-sync%27%5D.downloads&amp;label=downloads)](https://community.obsidian.md/plugins/heypocket-sync)
-</code></pre>
 <h2>API key</h2>
 <ol>
 <li>Open the Pocket app.</li>
