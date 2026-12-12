@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0
+## 1.3.0 - 2026-12-12
 
 ### New installs work out of the box
 
@@ -42,6 +42,10 @@
 - Multi-device safety for Obsidian Sync and iCloud. A note whose content would not change is not written again, a daily note that already has the link is not touched, and a note another device delivered to the target path is updated in place instead of copied, even before Obsidian indexes it.
 - Notes are looked up in the notes folder first. The rest of the vault is read only when a recording is missing there, so a moved note is still found without scanning a large vault on every sync.
 - Settings with a text area wrap under their label on narrow screens, with larger touch targets and a 16px font on mobile so iOS does not zoom.
+
+### Maintenance
+
+- Development dependencies are updated to clear moderate security advisories in Vitest and minimatch. These packages are used only to build and test the plugin and are not part of the installed plugin.
 
 ## 1.2.2
 

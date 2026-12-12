@@ -28,13 +28,13 @@ Every recording in your date range (the last 30 days by default) becomes a note,
 
 ## See it in Obsidian
 
-The screenshots were taken in Obsidian 1.15.1 with HeyPocket Sync 1.2.2. The vault is a sample with made-up people and meetings.
+The screenshots were taken in Obsidian 1.15.1 with HeyPocket Sync 1.3.0. The vault is a sample with made-up people and meetings.
 
 ### People and the topics they discuss
 
-![Obsidian person hub note for Maya Lin created by HeyPocket Sync, listing the topics she discusses with recording counts, such as Mobile Redesign in 3 recordings and API Performance in 2, beside a local graph and linked recordings](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/person-hub.png)
+![Obsidian person hub note for Maya Lin created by HeyPocket Sync, listing the topics she discusses with recording counts, such as Mobile Redesign in 3 recordings and API Performance in 2, her frequent collaborators, and her open action items, beside a local graph of her people and topics and her linked recordings](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/person-hub.png)
 
-Open any person and see the topics from every recording they were part of, ranked by how often they come up. Topic notes list the people who discuss them, so the correlation works in both directions.
+Open any person and see the topics from every recording they were part of, ranked by how often they come up, the people they meet with most, and the action items they own. Topic notes list the people who discuss them, so the correlation works in both directions.
 
 ### Mind Map canvas
 
@@ -48,11 +48,11 @@ People, recordings, and topics sit in separate framed columns on a native Obsidi
 
 Graph View shows your whole vault at once. People who share a topic end up close together.
 
-### Obsidian Bases table
+### Obsidian Bases tables
 
-![HeyPocket Recordings.base open in Obsidian Bases, listing seven synced voice recordings with Name, Date, Duration, Tags, and Updated columns](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/bases-view.png)
+![HeyPocket Recordings.base and HeyPocket People.base open in Obsidian Bases, listing seven synced voice recordings with Name, Date, Duration, Tags, and Updated columns, and four people with recording counts, top topics, frequent collaborators, open action items, and last meeting date](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/bases-view.png)
 
-`HeyPocket Recordings.base` lists every synced recording with its date, duration, tags, and last update. Sort, filter, and group it like any Base.
+`HeyPocket Recordings.base` lists every synced recording with its date, duration, tags, and last update. `HeyPocket People.base` and `HeyPocket Topics.base` do the same for people and topics, with meeting counts, top topics, collaborators, and open action items. Sort, filter, and group them like any Base.
 
 ### Structured recording notes
 
