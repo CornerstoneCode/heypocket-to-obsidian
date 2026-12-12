@@ -114,7 +114,7 @@ export function renderNewNote(recording: Recording, options: NoteRenderOptions):
 export function extractSummaryMarkdown(recording: Recording): string {
 	const summary = selectSummarization(recording)?.v2?.summary;
 	const markdown = summary?.markdown?.trim();
-	if (markdown) return neutralizeMarkers(markdown);
+	if (markdown) return neutralizeMarkers(demoteSummaryHeadings(markdown));
 	const bullets = (summary?.bulletPoints ?? []).map((item) => item.trim()).filter((item) => item.length > 0);
 	if (bullets.length > 0) {
 		return neutralizeMarkers(bullets.map((item) => `- ${item}`).join("\n"));
@@ -298,4 +298,42 @@ function neutralizeMarkers(text: string): string {
 	return text
 		.replaceAll(MANAGED_BLOCK_START, "<!-- heypocket:start (escaped) -->")
 		.replaceAll(MANAGED_BLOCK_END, "<!-- heypocket:end (escaped) -->");
+}
+
+const SUMMARY_TOPIC_LEVEL = 3;
+
+/**
+ * The note puts the summary under `## Summary`, so topic headings inside it start at `###`.
+ * Every heading shifts by the same amount, which keeps nesting intact. Headings that are
+ * already `###` or deeper stay as they are, and fenced code is left alone.
+ */
+export function demoteSummaryHeadings(markdown: string): string {
+	const lines = markdown.split(/\r?\n/);
+	let shallowest = 7;
+	let fence = false;
+	for (const line of lines) {
+		if (/^\s{0,3}(?:```|~~~)/.test(line)) {
+			fence = !fence;
+			continue;
+		}
+		if (fence) continue;
+		const match = /^ {0,3}(#{1,6})(?=\s|$)/.exec(line);
+		if (match?.[1]) shallowest = Math.min(shallowest, match[1].length);
+	}
+	if (shallowest >= SUMMARY_TOPIC_LEVEL) return markdown;
+	const shift = SUMMARY_TOPIC_LEVEL - shallowest;
+	fence = false;
+	return lines
+		.map((line) => {
+			if (/^\s{0,3}(?:```|~~~)/.test(line)) {
+				fence = !fence;
+				return line;
+			}
+			if (fence) return line;
+			const match = /^( {0,3})(#{1,6})(?=\s|$)/.exec(line);
+			if (!match?.[2]) return line;
+			const level = Math.min(6, match[2].length + shift);
+			return `${match[1] ?? ""}${"#".repeat(level)}${line.slice(match[0].length)}`;
+		})
+		.join("\n");
 }

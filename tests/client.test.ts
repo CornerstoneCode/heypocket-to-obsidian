@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { PocketApiError, PocketClient, retryDelayMs, type HttpRequest, type HttpResponse } from "../src/core";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { PocketApiError, PocketClient, defaultSleep, retryDelayMs, type HttpRequest, type HttpResponse } from "../src/core";
 
 function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}): HttpResponse {
 	return {
@@ -301,5 +301,37 @@ describe("connection probe", () => {
 		const rejectedClient = new PocketClient({ apiKey: "pk_bad", request: rejected.request });
 		await expect(rejectedClient.probeConnection()).rejects.toMatchObject({ status: 401 });
 		expect(rejected.calls).toHaveLength(1);
+	});
+});
+
+describe("default sleep", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.useRealTimers();
+	});
+
+	it("uses window.setTimeout when a window exists", async () => {
+		const setTimeoutSpy = vi.fn((handler: () => void, _ms?: number) => {
+			handler();
+			return 1;
+		});
+		vi.stubGlobal("window", { setTimeout: setTimeoutSpy });
+		await defaultSleep(25);
+		expect(setTimeoutSpy).toHaveBeenCalledTimes(1);
+		expect(setTimeoutSpy.mock.calls[0]?.[1]).toBe(25);
+	});
+
+	it("waits for the delay before it resolves", async () => {
+		vi.useFakeTimers();
+		vi.stubGlobal("window", globalThis);
+		let done = false;
+		const pending = defaultSleep(1000).then(() => {
+			done = true;
+		});
+		await vi.advanceTimersByTimeAsync(999);
+		expect(done).toBe(false);
+		await vi.advanceTimersByTimeAsync(1);
+		await pending;
+		expect(done).toBe(true);
 	});
 });

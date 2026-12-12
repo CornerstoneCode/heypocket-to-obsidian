@@ -20,7 +20,7 @@ export type {
 	Translation,
 } from "./types";
 
-export { PocketApiError, PocketClient, headerValue, retryDelayMs } from "./client";
+export { PocketApiError, PocketClient, defaultSleep, headerValue, retryDelayMs } from "./client";
 export type { GetRecordingOptions, HttpRequest, HttpRequester, HttpResponse, ListRecordingsQuery, PocketClientOptions } from "./client";
 
 export {
@@ -37,9 +37,12 @@ export {
 	sanitizePathSegment,
 } from "./filename";
 export type { FilenameParts, NotePathParts, UtcParts } from "./filename";
+export { collectFilesUnder } from "./vault-tree";
+export type { VaultTreeNode } from "./vault-tree";
 
 export {
 	extractActionItems,
+	demoteSummaryHeadings,
 	extractSummaryMarkdown,
 	extractTranscript,
 	formatActionItem,
@@ -79,7 +82,7 @@ export {
 } from "./daily-note";
 export type { DailyNoteLocation, DailyNoteLocationInput } from "./daily-note";
 
-export { BASES_FILE_NAME, renderRecordingsBase } from "./bases";
+export { BASES_FILE_NAME, DURATION_FORMULA, UPDATED_FORMULA, renderRecordingsBase } from "./bases";
 
 export { extractOpenActionItems, renderActionItemsRollup } from "./action-rollup";
 export type { ActionRollupNote } from "./action-rollup";

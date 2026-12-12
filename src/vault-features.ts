@@ -14,6 +14,7 @@ import {
 	type ActionRollupNote,
 	type Recording,
 } from "./core";
+import { markdownFilesInFolder } from "./vault-scope";
 
 export interface DailyLinkInput {
 	path: string;
@@ -27,6 +28,7 @@ export interface DailyNotesPreferences {
 }
 
 const DEFAULT_ROLLUP_PATH = "HeyPocket/HeyPocket Action Items.md";
+const DEFAULT_NOTES_FOLDER = "HeyPocket";
 
 export async function linkRecordingsIntoDailyNotes(
 	app: App,
@@ -70,11 +72,20 @@ export async function writeBasesView(app: App, folder: string, enabled: boolean)
 	}
 }
 
-export async function writeActionItemsRollup(app: App, rollupPath: string, enabled: boolean): Promise<string[]> {
+/**
+ * Rebuild the open action items note from recording notes under the HeyPocket notes folder.
+ * The rest of the vault is not scanned.
+ */
+export async function writeActionItemsRollup(
+	app: App,
+	rollupPath: string,
+	enabled: boolean,
+	notesFolder: string,
+): Promise<string[]> {
 	if (!enabled) return [];
 	try {
 		const path = normalizePath(sanitizeVaultFilePath(rollupPath, DEFAULT_ROLLUP_PATH));
-		const notes = await collectRollupNotes(app, path);
+		const notes = await collectRollupNotes(app, path, notesFolder.trim() || DEFAULT_NOTES_FOLDER);
 		await writeVaultFile(app, path, renderActionItemsRollup(notes));
 		return [];
 	} catch (error) {
@@ -102,9 +113,9 @@ async function writeDailyLink(
 	await app.vault.create(dailyPath, appendDailyNoteLink(template, heading, notePath, title));
 }
 
-async function collectRollupNotes(app: App, rollupPath: string): Promise<ActionRollupNote[]> {
+async function collectRollupNotes(app: App, rollupPath: string, notesFolder: string): Promise<ActionRollupNote[]> {
 	const notes: ActionRollupNote[] = [];
-	for (const file of app.vault.getMarkdownFiles()) {
+	for (const file of markdownFilesInFolder(app, notesFolder)) {
 		if (normalizePath(file.path) === rollupPath) continue;
 		const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
 		if (!isHeyPocketNote(frontmatter)) continue;
