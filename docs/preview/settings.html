@@ -20,32 +20,122 @@
     .caption { color: #5c574e; font-size: 13px; margin: 8px 20px 0; }
     .heading { border-top: none; padding-bottom: 0; }
     .heading .name { font-size: 18px; }
+    select { border: 1px solid #d5d0c8; border-radius: 4px; padding: 6px 8px; min-width: 180px; background: #fff; font: inherit; }
+    .actions { display: flex; gap: 8px; align-items: flex-start; flex: none; }
+    .advanced { border-top: 1px solid #ece8e1; padding: 14px 20px; margin-top: 12px; }
+    .advanced .name::before { content: "\25B8"; display: inline-block; width: 18px; color: #7c3aed; }
+    .advanced .desc { margin-left: 18px; }
   </style>
 </head>
 <body>
   <div class="pane">
     <h1>HeyPocket Sync</h1>
-    <p class="caption">Static render of the settings rows in src/settings.ts, using default values. This API key row is the plaintext field used when Obsidian secret storage is unavailable. On Obsidian 1.11.4 and later that row uses Obsidian's secret picker instead, and the description changes to say the key is not written to data.json.</p>
+    <p class="caption">Static render of the settings in src/settings.ts for a new install, using default values. Options that depend on a toggle that is off, such as the rollup path and the Daily Notes heading, stay hidden until you turn it on. This API key row is the plaintext field used when Obsidian secret storage is unavailable. On Obsidian 1.11.4 and later that row uses Obsidian's secret picker instead, and the description changes to say the key is not written to data.json.</p>
+    <div class="row heading">
+      <div>
+        <div class="name">Quick setup</div>
+      </div>
+    </div>
     <div class="row">
       <div>
         <div class="name">API key</div>
         <div class="desc">This Obsidian version has no secret storage, so the key is saved in plaintext in this plugin's data.json. Obsidian 1.11.4 and later can store it as a secret.</div>
       </div>
-      <input type="password" placeholder="API key" aria-label="API key">
+      <div class="actions"><input type="password" placeholder="API key" aria-label="API key"><button type="button">Test connection</button></div>
     </div>
     <div class="row">
       <div>
-        <div class="name">Folder</div>
-        <div class="desc">Vault folder for new notes. Renamed or moved notes stay where they are and are updated in place.</div>
+        <div class="name">Notes folder</div>
+        <div class="desc">Vault folder for new notes. Renamed or moved notes stay where they are and are updated in place, even after you change this folder. The action items rollup and the mind map read only this folder.</div>
       </div>
-      <input type="text" value="HeyPocket" aria-label="Folder">
+      <input type="text" value="HeyPocket" aria-label="Notes folder">
     </div>
     <div class="row">
       <div>
-        <div class="name">Filename pattern</div>
-        <div class="desc">Used for new notes. Tokens: YYYY, MM, DD, HH, mm, and Title. HH and mm are UTC. Illegal file name characters are removed.</div>
+        <div class="name">Sync now</div>
+        <div class="desc">Fetch recordings in the date range and update notes whose Pocket timestamp changed. Resync all rewrites every note in the range, and skips notes whose content would not change.</div>
       </div>
-      <input type="text" value="YYYY-MM-DD Title" aria-label="Filename pattern">
+      <div class="actions"><button class="cta" type="button">Sync now</button><button type="button">Resync all</button></div>
+    </div>
+    <div class="row heading">
+      <div>
+        <div class="name">Features</div>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">People and topics mind map</div>
+        <div class="desc">Person and topic hub notes with frequent collaborators, open action items, and meeting timelines, linked in Graph View. On for new installs.</div>
+      </div>
+      <div class="toggle on" role="switch" aria-checked="true" aria-label="People and topics mind map"><i></i></div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Add Graph View links to notes</div>
+        <div class="desc">Add a connections section with wikilinks inside each recording note, and write person and topic hubs. Run resync all so existing notes pick it up.</div>
+      </div>
+      <div class="toggle on" role="switch" aria-checked="true" aria-label="Add Graph View links to notes"><i></i></div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Generate Obsidian Canvas</div>
+        <div class="desc">Write the canvas file in the mind map folder after each sync. Sync and rebuild write it again only when the map changes, so keep a copy if you rearrange it.</div>
+      </div>
+      <div class="toggle on" role="switch" aria-checked="true" aria-label="Generate Obsidian Canvas"><i></i></div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Canvas max recordings</div>
+        <div class="desc">How many of the most recent recordings to place on the canvas. Defaults to 40.</div>
+      </div>
+      <input type="text" value="40" aria-label="Canvas max recordings">
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Mind map folder</div>
+        <div class="desc">Folder for people, topic, and tag notes, and for the canvas file. A person you map to your own note with a speaker alias keeps the hub in that note instead.</div>
+      </div>
+      <input type="text" value="HeyPocket/Mind Map" aria-label="Mind map folder">
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Generate Obsidian Bases views</div>
+        <div class="desc">Write HeyPocket Recordings.base in the notes folder. With the mind map on, HeyPocket People.base and HeyPocket Topics.base are written next to it. Turn this off to leave existing base files alone.</div>
+      </div>
+      <div class="toggle on" role="switch" aria-checked="true" aria-label="Generate Obsidian Bases views"><i></i></div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Include action items</div>
+        <div class="desc">Add action items as checklist tasks inside the managed block. After changing this, run resync all so existing notes pick it up.</div>
+      </div>
+      <div class="toggle on" role="switch" aria-checked="true" aria-label="Include action items"><i></i></div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Include transcript</div>
+        <div class="desc">Add a transcript section inside the managed block. Off by default to keep notes short. After changing this, run resync all so existing notes pick it up.</div>
+      </div>
+      <div class="toggle" role="switch" aria-checked="false" aria-label="Include transcript"><i></i></div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Maintain action items rollup note</div>
+        <div class="desc">Rewrite the rollup on each sync. Open tasks are grouped by recording, newest first, with a link back to the note.</div>
+      </div>
+      <div class="toggle" role="switch" aria-checked="false" aria-label="Maintain action items rollup note"><i></i></div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Link recordings in Daily Notes</div>
+        <div class="desc">After a sync, add a link under the heading in that recording's daily note. A link that is already there is left as it is.</div>
+      </div>
+      <div class="toggle" role="switch" aria-checked="false" aria-label="Link recordings in Daily Notes"><i></i></div>
+    </div>
+    <div class="row heading">
+      <div>
+        <div class="name">Schedule and date range</div>
+      </div>
     </div>
     <div class="row">
       <div>
@@ -63,78 +153,14 @@
     </div>
     <div class="row">
       <div>
-        <div class="name">Include transcript</div>
-        <div class="desc">Add a transcript section inside the managed block. After changing this, run resync all so existing notes pick it up.</div>
+        <div class="name">Date range</div>
+        <div class="desc">Which recordings to import, by recording date in UTC. Choose all time for a full backfill, or a shorter range to keep a large history out of the vault. Notes already in the vault are left as they are when they fall outside the range.</div>
       </div>
-      <div class="toggle" role="switch" aria-checked="false" aria-label="Include transcript"><i></i></div>
+      <select aria-label="Date range"><option>Last 30 days</option></select>
     </div>
-    <div class="row">
-      <div>
-        <div class="name">Include action items</div>
-        <div class="desc">Add action items as checklist tasks inside the managed block. After changing this, run resync all so existing notes pick it up.</div>
-      </div>
-      <div class="toggle on" role="switch" aria-checked="true" aria-label="Include action items"><i></i></div>
-    </div>
-    <div class="row">
-      <div>
-        <div class="name">How far back (days)</div>
-        <div class="desc">Fetch recordings on or after this many UTC days ago. Use 0 for all history. Pocket filters the list by recording date, so this window applies on every sync. Notes already in the vault are left as they are when they fall outside the window.</div>
-      </div>
-      <input type="text" value="30" aria-label="How far back">
-    </div>
-    <div class="row">
-      <div>
-        <div class="name">Sync now</div>
-        <div class="desc">Fetch recordings in the lookback window and update notes whose Pocket timestamp changed.</div>
-      </div>
-      <button class="cta" type="button">Sync now</button>
-    </div>
-    <div class="row">
-      <div>
-        <div class="name">Resync all</div>
-        <div class="desc">Rewrite managed blocks for every recording in the lookback window, even when the timestamp is unchanged.</div>
-      </div>
-      <button type="button">Resync all</button>
-    </div>
-    <div class="row heading">
-      <div>
-        <div class="name">HeyPocket Mind Map</div>
-      </div>
-    </div>
-    <div class="row">
-      <div>
-        <div class="name">Enable HeyPocket Mind Map</div>
-        <div class="desc">Link people, tags, and topics from your recordings, and optionally write a canvas. Off until you turn it on, so existing notes stay unchanged.</div>
-      </div>
-      <div class="toggle" role="switch" aria-checked="false" aria-label="Enable HeyPocket Mind Map"><i></i></div>
-    </div>
-    <div class="row">
-      <div>
-        <div class="name">Mind map folder</div>
-        <div class="desc">Folder for people, topic, and tag notes, and for the canvas file.</div>
-      </div>
-      <input type="text" value="HeyPocket/Mind Map" aria-label="Mind map folder">
-    </div>
-    <div class="row">
-      <div>
-        <div class="name">Add Graph View links to notes</div>
-        <div class="desc">Add a connections section with wikilinks inside each recording note. Run resync all so existing notes pick it up.</div>
-      </div>
-      <div class="toggle on" role="switch" aria-checked="true" aria-label="Add Graph View links to notes"><i></i></div>
-    </div>
-    <div class="row">
-      <div>
-        <div class="name">Generate Obsidian Canvas</div>
-        <div class="desc">Write the canvas file in the mind map folder after each sync. Sync and rebuild replace that file, so keep a copy if you rearrange it.</div>
-      </div>
-      <div class="toggle on" role="switch" aria-checked="true" aria-label="Generate Obsidian Canvas"><i></i></div>
-    </div>
-    <div class="row">
-      <div>
-        <div class="name">Canvas max recordings</div>
-        <div class="desc">How many of the most recent recordings to place on the canvas. Defaults to 40.</div>
-      </div>
-      <input type="text" value="40" aria-label="Canvas max recordings">
+    <div class="advanced">
+      <div class="name">Advanced</div>
+      <div class="desc">Custom note template, sync filters and tags, speaker aliases, and file naming.</div>
     </div>
   </div>
 </body>

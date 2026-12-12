@@ -1,5 +1,48 @@
 # Changelog
 
+## 1.3.0
+
+### New installs work out of the box
+
+- The people and topics mind map, Graph View links, and the Bases views are on for new installs, so the first sync produces person hubs, topic hubs, and the Recordings, People, and Topics tables. The transcript stays off and the canvas stays on. An install that saved settings before 1.3.0 keeps every saved choice.
+- When a sync finishes, a notice reports the result, for example `HeyPocket Sync: synced 12 recordings (12 new, 3 unchanged).` Recordings left out by the minimum duration or the date range are counted in the same notice.
+
+### Settings
+
+- Settings open with a Quick setup group: API key with Test connection, notes folder, and Sync now with Resync all. Features and Schedule and date range follow.
+- Options that depend on a toggle stay hidden until you turn it on, such as the canvas options under the mind map and the heading and folder under Daily Notes.
+- One date range control. The custom number of days or the since date appears only when that range is selected.
+- The custom note template, sync filters and tags, speaker aliases, and file naming move to an Advanced page. On Obsidian versions before 1.13, Advanced is a collapsible section that starts closed, styled for desktop and mobile.
+
+### People and topics
+
+- Person hubs list frequent collaborators with meeting counts, and topic hubs show a timeline of recent meetings, newest first, with the date, the people, and a one-line takeaway from the summary.
+- Person hubs list only action items that belong to that person: the Pocket assignee, or the full name, or a multi-word speaker alias. A first name on its own never assigns an item, so an item that starts with "Mark" or "Will" no longer lands on Mark or Will, and two people who share a first name are not mixed up. Only recordings the person was in are considered. Items with no owner from those recordings appear under a clearly labeled Unassigned heading and are not counted in `open_action_items`.
+- Hub notes carry `recording_count`, `last_meeting`, `top_topics`, `collaborators`, `open_action_items`, and `key_people` properties, and `HeyPocket People.base` and `HeyPocket Topics.base` are written next to `HeyPocket Recordings.base`.
+- Person and topic hubs keep their generated content between `heypocket:person-hub` or `heypocket:topic-hub` markers. Text you add around the markers, and properties you add, are kept on every refresh. Unedited 1.2.x hubs are upgraded in place. Edited 1.2.x hubs are left alone.
+
+### Speaker aliases
+
+- A speaker alias that points at a note, such as `Speaker 1 = People/Maya Lin`, makes that note the person hub. The plugin writes its managed block and its properties into `People/Maya Lin.md`, creates the note when it is missing, and leaves everything else in the note as you wrote it. No second Maya Lin note is created in the mind map folder, and a generated hub left over from 1.2.x that holds only generated content moves to the trash.
+- The People base matches `type == "heypocket-person"` or `heypocket_hub == "person"`, so your alias notes show up next to generated hubs, once each. The Topics base uses the same rule for topics.
+- An alias added after a note was written is picked up by **Rebuild HeyPocket Mind Map** without a resync.
+
+### Custom note templates
+
+- An optional Markdown template lays out the note body with `{{title}}`, `{{date}}`, `{{duration}}`, `{{summary}}`, `{{action_items}}`, `{{people}}`, `{{topics}}`, `{{tags}}`, and `{{transcript}}`. Frontmatter is still written by the plugin. An empty template keeps the built-in layout, so existing notes do not change.
+- The starter template has no transcript, so choosing it never turns transcripts on.
+- Settings warn as you type when `## Action items` or `{{action_items}}` is missing, since the rollup and person hubs read open tasks from that section, and list any unknown placeholders.
+- `{{topics}}` lists the same topics, in the same order, as the Connections section.
+- Tasks you check off in Obsidian stay checked when the note syncs again, with the built-in layout or a template.
+
+### Filters and multi-device sync
+
+- Date range setting: all time, the last 7, 30, or 90 days, a custom number of days, or since a date. An upgrade keeps the saved lookback window.
+- Minimum duration setting leaves out short accidental recordings before any detail request.
+- Multi-device safety for Obsidian Sync and iCloud. A note whose content would not change is not written again, a daily note that already has the link is not touched, and a note another device delivered to the target path is updated in place instead of copied, even before Obsidian indexes it.
+- Notes are looked up in the notes folder first. The rest of the vault is read only when a recording is missing there, so a moved note is still found without scanning a large vault on every sync.
+- Settings with a text area wrap under their label on narrow screens, with larger touch targets and a 16px font on mobile so iOS does not zoom.
+
 ## 1.2.2
 
 - HeyPocket Recordings.base sets column names with `note.date`, `note.duration`, `note.tags`, and `note.heypocket_updated`, so Obsidian Bases shows Date, Duration, Tags, and Updated.

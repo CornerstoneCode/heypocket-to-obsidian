@@ -1,6 +1,8 @@
 import { TFile, TFolder, normalizePath, type App } from "obsidian";
 import {
 	BASES_FILE_NAME,
+	PEOPLE_BASE_FILE_NAME,
+	TOPICS_BASE_FILE_NAME,
 	appendDailyNoteLink,
 	dailyNoteFilePath,
 	extractOpenActionItems,
@@ -8,7 +10,9 @@ import {
 	recordingDate,
 	recordingTitle,
 	renderActionItemsRollup,
+	renderPeopleBase,
 	renderRecordingsBase,
+	renderTopicsBase,
 	resolveDailyNoteLocation,
 	sanitizeVaultFilePath,
 	type ActionRollupNote,
@@ -61,15 +65,30 @@ export async function linkRecordingsIntoDailyNotes(
 	return errors;
 }
 
-export async function writeBasesView(app: App, folder: string, enabled: boolean): Promise<string[]> {
+/**
+ * Write the recordings base. With mind map hubs on, also write the People and Topics bases
+ * next to it, so person and topic hubs can be sorted and filtered in Obsidian Bases.
+ */
+export async function writeBasesView(
+	app: App,
+	folder: string,
+	enabled: boolean,
+	hubViews = false,
+): Promise<string[]> {
 	if (!enabled) return [];
-	try {
-		const path = normalizePath(joinVaultPath(folder, BASES_FILE_NAME));
-		await writeVaultFile(app, path, renderRecordingsBase());
-		return [];
-	} catch (error) {
-		return [errorText(error)];
+	const files: Array<[string, string]> = [[BASES_FILE_NAME, renderRecordingsBase()]];
+	if (hubViews) {
+		files.push([PEOPLE_BASE_FILE_NAME, renderPeopleBase()], [TOPICS_BASE_FILE_NAME, renderTopicsBase()]);
 	}
+	const errors: string[] = [];
+	for (const [name, body] of files) {
+		try {
+			await writeVaultFile(app, normalizePath(joinVaultPath(folder, name)), body);
+		} catch (error) {
+			errors.push(errorText(error));
+		}
+	}
+	return errors;
 }
 
 /**
@@ -103,6 +122,8 @@ async function writeDailyLink(
 ): Promise<void> {
 	const existing = app.vault.getAbstractFileByPath(dailyPath);
 	if (existing instanceof TFile) {
+		const current = await app.vault.read(existing);
+		if (appendDailyNoteLink(current, heading, notePath, title) === current) return;
 		await app.vault.process(existing, (data) => appendDailyNoteLink(data, heading, notePath, title));
 		return;
 	}

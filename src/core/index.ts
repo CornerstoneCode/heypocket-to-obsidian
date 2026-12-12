@@ -44,6 +44,7 @@ export {
 	extractActionItems,
 	demoteSummaryHeadings,
 	extractSummaryMarkdown,
+	mindMapEntryFromRecording,
 	extractTranscript,
 	formatActionItem,
 	isActionItemCompleted,
@@ -56,9 +57,10 @@ export {
 	renderManagedBlock,
 	renderNewNote,
 	selectSummarization,
+	templateValues,
 	yamlString,
 } from "./note";
-export type { ActionItemFormatOptions, FrontmatterValues, NoteRenderOptions } from "./note";
+export type { ActionItemFormatOptions, FrontmatterValues, MindMapEntryOptions, NoteRenderOptions } from "./note";
 
 export {
 	PEOPLE_HUB_ROOT,
@@ -82,7 +84,16 @@ export {
 } from "./daily-note";
 export type { DailyNoteLocation, DailyNoteLocationInput } from "./daily-note";
 
-export { BASES_FILE_NAME, DURATION_FORMULA, UPDATED_FORMULA, renderRecordingsBase } from "./bases";
+export {
+	BASES_FILE_NAME,
+	DURATION_FORMULA,
+	PEOPLE_BASE_FILE_NAME,
+	TOPICS_BASE_FILE_NAME,
+	renderPeopleBase,
+	renderRecordingsBase,
+	renderTopicsBase,
+	UPDATED_FORMULA,
+} from "./bases";
 
 export { extractOpenActionItems, renderActionItemsRollup } from "./action-rollup";
 export type { ActionRollupNote } from "./action-rollup";
@@ -91,8 +102,8 @@ export { parseTagFilter, recordingMatchesTagFilter } from "./tags";
 
 export { extractChangelogSection } from "./changelog";
 
-export { formatClock, formatStatusBar } from "./status";
-export type { SyncStatusKind } from "./status";
+export { formatClock, formatStatusBar, formatSyncSummary } from "./status";
+export type { SyncStatusKind, SyncSummaryInput } from "./status";
 
 export { connectionFailureMessage, connectionSuccessMessage } from "./connection";
 export type { ConnectionProbe } from "./connection";
@@ -109,6 +120,24 @@ export {
 	extractSpeakerNames,
 	extractTopics,
 	hubNotePath,
+	personHubPath,
+	aliasForPerson,
+	personProfilePath,
+	renderHubBlock,
+	hubPropertyLines,
+	hubMarkers,
+	renderProfileNote,
+	refreshHubFile,
+	replaceHubBlock,
+	mergeFrontmatterProperties,
+	isGeneratedOnlyHub,
+	splitActionItem,
+	actionItemOwners,
+	HUB_MANAGED_KEYS,
+	PERSON_HUB_START,
+	PERSON_HUB_END,
+	TOPIC_HUB_START,
+	TOPIC_HUB_END,
 	hubStem,
 	isGenericSpeakerName,
 	mergeMindMapEntries,
@@ -121,6 +150,7 @@ export {
 	isManagedHubBody,
 	serializeMindMapCanvas,
 	shouldWriteCanvas,
+	summaryTakeaway,
 } from "./mind-map";
 export type {
 	CanvasDocument,
@@ -129,7 +159,12 @@ export type {
 	CanvasGroupNode,
 	CanvasSide,
 	CanvasTextNode,
+	HubActionItem,
+	HubDetails,
 	HubRelatedLink,
+	HubTimelineItem,
+	PersonHubDetails,
+	TopicHubDetails,
 	MindMapCanvasOptions,
 	MindMapEntry,
 	MindMapFilePlan,
@@ -139,9 +174,47 @@ export type {
 	MindMapNoteOptions,
 } from "./mind-map";
 
-export { isOwnedFrontmatterKey, mergeNote, readTagBlock, splitFrontmatter } from "./merge";
+export {
+	applyCompletedTasks,
+	collectCompletedTasks,
+	isOwnedFrontmatterKey,
+	managedInner,
+	mergeNote,
+	noteNeedsWrite,
+	readNoteIdentity,
+	readTagBlock,
+	splitFrontmatter,
+} from "./merge";
+export type { NoteIdentity } from "./merge";
 
-export { indexExistingNotes, lookbackStartDate, planSync, selectForFetch } from "./sync";
+export {
+	NOTE_TEMPLATE_PLACEHOLDERS,
+	STARTER_NOTE_TEMPLATE,
+	formatDurationLabel,
+	hasCustomTemplate,
+	renderNoteTemplate,
+	stripTemplateFrontmatter,
+	templateUsesPlaceholder,
+	templateWarnings,
+	unknownTemplatePlaceholders,
+} from "./template";
+export type { NoteTemplatePlaceholder, NoteTemplateValues } from "./template";
+
+export {
+	SYNC_DATE_RANGES,
+	SYNC_DATE_RANGE_LABELS,
+	dateRangeFromLookbackDays,
+	filterRecordings,
+	isBeforeStartDate,
+	isBelowMinimumDuration,
+	isIsoCalendarDate,
+	isSyncDateRange,
+	normalizeSinceDate,
+	resolveSyncStartDate,
+} from "./filters";
+export type { DateRangeSettings, RecordingFilterOptions, RecordingFilterResult, SyncDateRange } from "./filters";
+
+export { indexExistingNotes, lookbackStartDate, missingNoteIds, planSync, selectForFetch } from "./sync";
 export type {
 	ExistingIndexInput,
 	ExistingNote,

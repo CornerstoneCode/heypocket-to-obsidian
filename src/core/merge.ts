@@ -46,8 +46,89 @@ export function mergeNote(existing: string, recording: Recording, options: NoteR
 	const frontmatter = [...kept.map((block) => block.raw), ownedRaw]
 		.filter((part) => part.trim().length > 0)
 		.join(newline);
-	const body = replaceManagedBlock(split.body, renderManagedBlock(recording, options), newline);
+	const completed = collectCompletedTasks(managedInner(split.body) ?? "");
+	const block = applyCompletedTasks(renderManagedBlock(recording, options), completed);
+	const body = replaceManagedBlock(split.body, block, newline);
 	return compose(frontmatter, body, newline);
+}
+
+const CHECKED_TASK = /^\s*[-*+]\s+\[[xX]\]\s+(.+?)\s*$/;
+const OPEN_TASK_LINE = /^(\s*[-*+]\s+)\[ \](\s+)(.+?)\s*$/;
+
+function taskKey(text: string): string {
+	return text.replace(/\s+/g, " ").trim();
+}
+
+/** Text of every checked task (`- [x]`) in the markdown, with spacing collapsed. */
+export function collectCompletedTasks(markdown: string): Set<string> {
+	const done = new Set<string>();
+	for (const line of markdown.split(/\r?\n/)) {
+		const match = CHECKED_TASK.exec(line);
+		const text = match?.[1];
+		if (text) done.add(taskKey(text));
+	}
+	return done;
+}
+
+/**
+ * Keep tasks the user checked off in Obsidian. An open task in the new block
+ * whose text matches a task that was checked before is written as checked.
+ * Pocket can still close a task, but a sync never reopens one.
+ */
+export function applyCompletedTasks(block: string, completed: ReadonlySet<string>): string {
+	if (completed.size === 0) return block;
+	return block
+		.split("\n")
+		.map((line) => {
+			const match = OPEN_TASK_LINE.exec(line);
+			if (!match || !completed.has(taskKey(match[3] ?? ""))) return line;
+			return `${match[1] ?? ""}[x]${match[2] ?? " "}${match[3] ?? ""}`;
+		})
+		.join("\n");
+}
+
+/** Inner text of the managed block, or null when the note has none. */
+export function managedInner(body: string): string | null {
+	const start = body.indexOf(MANAGED_BLOCK_START);
+	if (start === -1) return null;
+	const end = body.indexOf(MANAGED_BLOCK_END, start + MANAGED_BLOCK_START.length);
+	if (end === -1) return null;
+	return body.slice(start + MANAGED_BLOCK_START.length, end);
+}
+
+/**
+ * True when a write would change the file. Skipping identical writes keeps the
+ * file's modified time, so Obsidian Sync, iCloud, and other sync services see
+ * no change and never create a conflict copy for a no-op sync.
+ */
+export function noteNeedsWrite(current: string, next: string): boolean {
+	return current !== next;
+}
+
+export interface NoteIdentity {
+	heypocketId: string;
+	heypocketUpdated: string | null;
+}
+
+/**
+ * Read `heypocket_id` and `heypocket_updated` straight from note text.
+ * Used when Obsidian has not indexed a file yet, for example a note that
+ * another device just delivered through Obsidian Sync or iCloud.
+ */
+export function readNoteIdentity(content: string): NoteIdentity | null {
+	const split = splitFrontmatter(content);
+	if (split.frontmatter === null) return null;
+	const blocks = parseBlocks(split.frontmatter, split.newline);
+	const scalar = (key: string): string | null => {
+		const block = blocks.find((item) => item.key === key);
+		if (!block) return null;
+		const first = block.raw.split(/\r?\n/)[0] ?? "";
+		const value = parseLooseScalar(first.slice(key.length + 1));
+		return value.trim() ? value.trim() : null;
+	};
+	const id = scalar("heypocket_id");
+	if (!id) return null;
+	return { heypocketId: id, heypocketUpdated: scalar("heypocket_updated") };
 }
 
 export function splitFrontmatter(content: string): { frontmatter: string | null; body: string; newline: "\n" | "\r\n" } {

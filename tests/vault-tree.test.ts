@@ -152,7 +152,7 @@ describe("review guards for the plugin source", () => {
 		const sync = readFileSync("src/vault-sync.ts", "utf8");
 		const uses = sync.match(/vaultWideMarkdownFiles\(/g) ?? [];
 		expect(uses).toHaveLength(1);
-		expect(sync).toMatch(/loadVaultWide: \(\) => indexNotes\(vaultWideMarkdownFiles\(app\), app\)/);
+		expect(sync).toMatch(/missingNoteIds\(wantedIds, scopedNotes\)\.size > 0 \? await indexNotes\(vaultWideMarkdownFiles\(app\), app\)/);
 		expect(sync).toMatch(/existingPaths: filesInFolder\(app, folder\)/);
 		expect(sync).toMatch(/for \(const file of markdownFilesInFolder\(app, notesFolder\)\)/);
 	});

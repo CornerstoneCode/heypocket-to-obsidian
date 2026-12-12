@@ -36,13 +36,46 @@ vi.mock("obsidian", () => {
 			return this;
 		}
 
-		inputEl: { type?: string } = {};
+		addOption(): this {
+			return this;
+		}
+
+		inputEl: { type?: string; rows?: number; addClass: () => void } = { addClass: () => {} };
+	}
+
+	class FakeEl {
+		children: FakeEl[] = [];
+		open = false;
+		text = "";
+		cls = "";
+		constructor(info?: { text?: string; cls?: string }) {
+			this.text = info?.text ?? "";
+			this.cls = info?.cls ?? "";
+		}
+		createEl(_tag: string, info?: { text?: string; cls?: string }): FakeEl {
+			const child = new FakeEl(info);
+			this.children.push(child);
+			return child;
+		}
+		createDiv(info?: { text?: string; cls?: string }): FakeEl {
+			return this.createEl("div", info);
+		}
+		createSpan(info?: { text?: string; cls?: string }): FakeEl {
+			return this.createEl("span", info);
+		}
+		addClass(): void {}
+		toggleClass(): void {}
+		addEventListener(): void {}
+		empty(): void {
+			this.children = [];
+		}
 	}
 
 	class Setting {
 		name = "";
 		desc = "";
 		heading = false;
+		settingEl = new FakeEl();
 
 		constructor() {
 			createdSettings.push(this);
@@ -76,6 +109,10 @@ vi.mock("obsidian", () => {
 		}
 
 		addTextArea(): Control {
+			return new Control();
+		}
+
+		addDropdown(): Control {
 			return new Control();
 		}
 
@@ -140,9 +177,7 @@ vi.mock("obsidian", () => {
 
 	class PluginSettingTab {
 		app: unknown;
-		containerEl = {
-			empty(): void {},
-		};
+		containerEl = new FakeEl();
 
 		constructor(app: unknown) {
 			this.app = app;
@@ -163,6 +198,7 @@ vi.mock("obsidian", () => {
 		Setting,
 		TFile,
 		TFolder,
+		FakeEl,
 		requireApiVersion: () => false,
 		normalizePath: (path: string) => {
 			const parts: string[] = [];
@@ -211,8 +247,16 @@ function createPlugin(data: unknown): {
 	return { plugin, layoutCallbacks };
 }
 
+/** Every setting definition, including those inside groups and the Advanced page. */
+function flatten(items: readonly SettingDefinitionItem[]): SettingDefinitionItem[] {
+	return items.flatMap((entry) => {
+		const nested = "items" in entry && Array.isArray(entry.items) ? flatten(entry.items as SettingDefinitionItem[]) : [];
+		return [entry, ...nested];
+	});
+}
+
 function description(items: SettingDefinitionItem[], id: string): string {
-	const item = items.find((entry) => "id" in entry && entry.id === id);
+	const item = flatten(items).find((entry) => "id" in entry && entry.id === id);
 	if (!item || !("desc" in item) || typeof item.desc !== "string") {
 		throw new Error(`missing description for ${id}`);
 	}
@@ -275,21 +319,45 @@ describe("default sync settings", () => {
 		expect(plugin.settings.autoSyncIntervalMinutes).toBe(30);
 	});
 
-	it("keeps HeyPocket Mind Map off until the user turns it on", async () => {
-		expect(DEFAULT_SETTINGS.enableMindMap).toBe(false);
-		expect(DEFAULT_SETTINGS.mindMapFolder).toBe("HeyPocket/Mind Map");
+	it("turns the mind map, Graph View links, and Bases on for a new install", async () => {
+		expect(DEFAULT_SETTINGS.enableMindMap).toBe(true);
 		expect(DEFAULT_SETTINGS.mindMapGraphLinks).toBe(true);
 		expect(DEFAULT_SETTINGS.mindMapCanvas).toBe(true);
+		expect(DEFAULT_SETTINGS.enableBasesView).toBe(true);
+		expect(DEFAULT_SETTINGS.includeTranscript).toBe(false);
+		expect(DEFAULT_SETTINGS.mindMapFolder).toBe("HeyPocket/Mind Map");
 		expect(DEFAULT_SETTINGS.mindMapMaxRecordings).toBe(40);
 
-		const { plugin } = createPlugin({ folder: "Archive" });
+		const { plugin } = createPlugin(null);
 		await plugin.loadSettings();
-		expect(plugin.settings.enableMindMap).toBe(false);
-		expect(plugin.settings.mindMapFolder).toBe("HeyPocket/Mind Map");
+		expect(plugin.settings.enableMindMap).toBe(true);
 		expect(plugin.settings.mindMapGraphLinks).toBe(true);
 		expect(plugin.settings.mindMapCanvas).toBe(true);
-		expect(plugin.settings.mindMapMaxRecordings).toBe(40);
-		expect(plugin.settings.folder).toBe("Archive");
+		expect(plugin.settings.enableBasesView).toBe(true);
+		expect(plugin.settings.includeTranscript).toBe(false);
+	});
+
+	it("keeps an existing install exactly as it was saved", async () => {
+		const upgraded = createPlugin({ folder: "Archive" });
+		await upgraded.plugin.loadSettings();
+		expect(upgraded.plugin.settings.enableMindMap).toBe(false);
+		expect(upgraded.plugin.settings.enableBasesView).toBe(false);
+		expect(upgraded.plugin.settings.mindMapGraphLinks).toBe(true);
+		expect(upgraded.plugin.settings.mindMapCanvas).toBe(true);
+		expect(upgraded.plugin.settings.mindMapFolder).toBe("HeyPocket/Mind Map");
+		expect(upgraded.plugin.settings.mindMapMaxRecordings).toBe(40);
+		expect(upgraded.plugin.settings.folder).toBe("Archive");
+
+		const optedOut = createPlugin({ enableMindMap: false, enableBasesView: false, mindMapGraphLinks: false });
+		await optedOut.plugin.loadSettings();
+		expect(optedOut.plugin.settings.enableMindMap).toBe(false);
+		expect(optedOut.plugin.settings.enableBasesView).toBe(false);
+		expect(optedOut.plugin.settings.mindMapGraphLinks).toBe(false);
+
+		const optedIn = createPlugin({ enableMindMap: true, enableBasesView: true });
+		await optedIn.plugin.loadSettings();
+		expect(optedIn.plugin.settings.enableMindMap).toBe(true);
+		expect(optedIn.plugin.settings.enableBasesView).toBe(true);
 	});
 
 	it("normalizes the mind map folder and keeps a saved opt-in", async () => {
@@ -419,9 +487,9 @@ describe("settings copy", () => {
 		);
 	});
 
-	it("keeps the 1.2.0 options off until the user turns them on", async () => {
+	it("keeps the 1.2.0 options off, and keeps Bases off for an install that saved settings before 1.3.0", async () => {
 		expect(DEFAULT_SETTINGS.linkDailyNotes).toBe(false);
-		expect(DEFAULT_SETTINGS.enableBasesView).toBe(false);
+		expect(DEFAULT_SETTINGS.enableBasesView).toBe(true);
 		expect(DEFAULT_SETTINGS.enableActionItemsRollup).toBe(false);
 		expect(DEFAULT_SETTINGS.useTasksDueDateFormat).toBe(false);
 		expect(DEFAULT_SETTINGS.notePathTemplate).toBe("{{date}} {{title}}");
@@ -494,44 +562,103 @@ describe("settings copy", () => {
 		);
 	});
 
-	it("draws the mind map section with a heading, not a raw heading tag", () => {
+	it("leads with quick setup and features, and keeps power-user options on a closed Advanced page", () => {
 		const { plugin } = createPlugin(null);
 		const tab = new HeyPocketSettingTab(plugin.app, plugin);
-		tab.display();
-		const heading = createdSettings.find((setting) => setting.heading && setting.name === "HeyPocket Mind Map");
-		expect(heading?.name).toBe("HeyPocket Mind Map");
-
 		const items = tab.getSettingDefinitions();
-		expect(description(items, "enable-mind-map")).toBe(
-			"Link people, tags, and topics from your recordings, and optionally write a canvas. Off until you turn it on, so existing notes stay unchanged.",
-		);
-		expect(description(items, "mind-map-folder")).toBe(
-			"Folder for people, topic, and tag notes, and for the canvas file.",
-		);
-		expect(description(items, "mind-map-graph-links")).toBe(
-			"Add a connections section with wikilinks inside each recording note. Run resync all so existing notes pick it up.",
-		);
-		expect(description(items, "mind-map-canvas")).toBe(
-			"Write the canvas file in the mind map folder after each sync. Sync and rebuild write it again only when the map changes, so keep a copy if you rearrange it.",
-		);
+		const headings = items.map((item) => ("heading" in item ? item.heading : "name" in item ? item.name : ""));
+		expect(headings).toEqual(["Quick setup", "Features", "Schedule and date range", "Advanced"]);
+		const ids = (item: SettingDefinitionItem | undefined) =>
+			item && "items" in item && Array.isArray(item.items) ? item.items.map((child) => ("id" in child ? child.id : "")) : [];
+		expect(ids(items[0])).toEqual(["api-key", "folder", "sync-now"]);
+		const advanced = items[3];
+		expect(advanced && "type" in advanced ? advanced.type : "").toBe("page");
+		const advancedGroups = advanced && "items" in advanced && Array.isArray(advanced.items) ? advanced.items : [];
+		expect(advancedGroups.map((item) => ("heading" in item ? item.heading : ""))).toEqual([
+			"Custom note template",
+			"Sync filters and tags",
+			"Speaker aliases",
+			"File naming",
+		]);
+		expect(description(items, "mind-map-folder")).toContain("Folder for people, topic, and tag notes, and for the canvas file.");
 		expect(description(items, "mind-map-max-recordings")).toBe(
 			"How many of the most recent recordings to place on the canvas. Defaults to 40.",
 		);
-		const names = items.flatMap((item) => ("name" in item && typeof item.name === "string" ? [item.name] : []));
-		expect(names).toContain("HeyPocket Mind Map");
-		expect(names).toContain("Enable HeyPocket Mind Map");
-		expect(names).toContain("Mind map folder");
-		expect(names).toContain("Add Graph View links to notes");
-		expect(names).toContain("Generate Obsidian Canvas");
-		expect(names).toContain("Canvas max recordings");
+	});
+
+	it("hides dependent options while their parent is off and shows one date input at a time", () => {
+		const { plugin } = createPlugin(null);
+		plugin.settings = { ...DEFAULT_SETTINGS };
+		const tab = new HeyPocketSettingTab(plugin.app, plugin);
+		const all = flatten(tab.getSettingDefinitions());
+		const visible = (id: string): boolean => {
+			const item = all.find((entry) => "id" in entry && entry.id === id);
+			if (!item || !("visible" in item) || item.visible === undefined) return true;
+			return typeof item.visible === "function" ? item.visible() : item.visible;
+		};
+		for (const id of ["mind-map-folder", "mind-map-graph-links", "mind-map-canvas", "mind-map-max-recordings"]) {
+			expect(visible(id), id).toBe(true);
+		}
+		expect(visible("daily-notes-heading")).toBe(false);
+		expect(visible("daily-notes-folder")).toBe(false);
+		expect(visible("action-items-rollup-path")).toBe(false);
+		expect(visible("lookback-days")).toBe(false);
+		expect(visible("since-date")).toBe(false);
+
+		plugin.settings.enableMindMap = false;
+		plugin.settings.linkDailyNotes = true;
+		plugin.settings.enableActionItemsRollup = true;
+		plugin.settings.dateRange = "custom_days";
+		for (const id of ["mind-map-folder", "mind-map-graph-links", "mind-map-canvas", "mind-map-max-recordings"]) {
+			expect(visible(id), id).toBe(false);
+		}
+		expect(visible("daily-notes-heading")).toBe(true);
+		expect(visible("daily-notes-folder")).toBe(true);
+		expect(visible("action-items-rollup-path")).toBe(true);
+		expect(visible("lookback-days")).toBe(true);
+		expect(visible("since-date")).toBe(false);
+
+		plugin.settings.dateRange = "since_date";
+		expect(visible("lookback-days")).toBe(false);
+		expect(visible("since-date")).toBe(true);
+
+		plugin.settings.enableMindMap = true;
+		plugin.settings.mindMapCanvas = false;
+		expect(visible("mind-map-max-recordings")).toBe(false);
+	});
+
+	it("renders the pre-1.13 fallback with headings, hidden dependents, and a closed Advanced section", () => {
+		const { plugin } = createPlugin(null);
+		plugin.settings = { ...DEFAULT_SETTINGS };
+		const tab = new HeyPocketSettingTab(plugin.app, plugin);
+		tab.display();
+		const headings = createdSettings.filter((setting) => setting.heading).map((setting) => setting.name);
+		expect(headings).toEqual([
+			"Quick setup",
+			"Features",
+			"Schedule and date range",
+			"Custom note template",
+			"Sync filters and tags",
+			"Speaker aliases",
+			"File naming",
+		]);
+		const names = createdSettings.map((setting) => setting.name);
+		expect(names).toContain("People and topics mind map");
+		expect(names).not.toContain("Daily Notes heading");
+		expect(names).not.toContain("Since date");
+		const container = tab.containerEl as unknown as { children: Array<{ cls: string; open: boolean }> };
+		const details = container.children.find((child) => child.cls === "heypocket-advanced");
+		expect(details?.open).toBe(false);
 	});
 
 	it("states the new defaults in the readme and previews", () => {
 		const readme = readFileSync("README.md", "utf8");
 		expect(readme).toContain("| Sync on startup | on | Sync once after the workspace is ready. |");
 		expect(readme).toContain("| Auto-sync interval (minutes) | `30` | `0` turns the timer off. |");
-		expect(readme).toContain("| Enable HeyPocket Mind Map | off |");
-		expect(readme).toContain("HeyPocket Mind Map is off by default.");
+		expect(readme).toContain("| People and topics mind map | on |");
+		expect(readme).toContain("| Generate Obsidian Bases views | on |");
+		expect(readme).toContain("The people and topics mind map is on for new installs.");
+		expect(readme).toContain("<details>\n<summary>All settings and defaults</summary>");
 
 		const preview = readFileSync("docs/preview/readme.html", "utf8");
 		expect(preview).toContain(
@@ -546,7 +673,85 @@ describe("settings copy", () => {
 		expect(settingsPreview).toContain('aria-checked="true" aria-label="Sync on startup"');
 		expect(settingsPreview).toContain("Minutes between syncs. Defaults to 30. Use 0 to turn auto-sync off.");
 		expect(settingsPreview).toContain('value="30" aria-label="Auto-sync interval"');
-		expect(settingsPreview).toContain('aria-checked="false" aria-label="Enable HeyPocket Mind Map"');
+		expect(settingsPreview).toContain('aria-checked="true" aria-label="People and topics mind map"');
 		expect(settingsPreview).toContain('value="40" aria-label="Canvas max recordings"');
+	});
+});
+
+describe("1.4.0 power-user settings", () => {
+	it("keeps templates and the duration filter off, and keeps the 30 day window for a new install", async () => {
+		expect(DEFAULT_SETTINGS.noteTemplate).toBe("");
+		expect(DEFAULT_SETTINGS.minDurationSeconds).toBe(0);
+		expect(DEFAULT_SETTINGS.dateRange).toBe("last_30_days");
+		expect(DEFAULT_SETTINGS.sinceDate).toBe("");
+
+		const { plugin } = createPlugin(null);
+		await plugin.loadSettings();
+		expect(plugin.settings.noteTemplate).toBe("");
+		expect(plugin.settings.minDurationSeconds).toBe(0);
+		expect(plugin.settings.dateRange).toBe("last_30_days");
+	});
+
+	it("derives the date range from a saved 1.2.x lookback value", async () => {
+		const cases: Array<[number, string]> = [
+			[0, "all"],
+			[7, "last_7_days"],
+			[30, "last_30_days"],
+			[90, "last_90_days"],
+			[45, "custom_days"],
+		];
+		for (const [lookbackDays, expected] of cases) {
+			const { plugin } = createPlugin({ lookbackDays });
+			await plugin.loadSettings();
+			expect(plugin.settings.dateRange, String(lookbackDays)).toBe(expected);
+			expect(plugin.settings.lookbackDays).toBe(lookbackDays);
+		}
+	});
+
+	it("keeps saved 1.4.0 values and cleans invalid ones", async () => {
+		const { plugin } = createPlugin({
+			dateRange: "since_date",
+			sinceDate: "2026-03-01",
+			minDurationSeconds: 20,
+			noteTemplate: "# {{title}}",
+			lookbackDays: 30,
+		});
+		await plugin.loadSettings();
+		expect(plugin.settings.dateRange).toBe("since_date");
+		expect(plugin.settings.sinceDate).toBe("2026-03-01");
+		expect(plugin.settings.minDurationSeconds).toBe(20);
+		expect(plugin.settings.noteTemplate).toBe("# {{title}}");
+
+		const bad = createPlugin({ dateRange: "forever", sinceDate: "2026-02-30", minDurationSeconds: -5, noteTemplate: 7 });
+		await bad.plugin.loadSettings();
+		expect(bad.plugin.settings.dateRange).toBe("last_30_days");
+		expect(bad.plugin.settings.sinceDate).toBe("");
+		expect(bad.plugin.settings.minDurationSeconds).toBe(0);
+		expect(bad.plugin.settings.noteTemplate).toBe("");
+	});
+
+	it("explains every template placeholder and the new filters in settings", () => {
+		const { plugin } = createPlugin(null);
+		const tab = new HeyPocketSettingTab(plugin.app, plugin);
+		const items = tab.getSettingDefinitions();
+		const help = description(items, "note-template");
+		for (const name of ["title", "date", "duration", "summary", "action_items", "people", "topics", "tags", "transcript"]) {
+			expect(help).toContain(`{{${name}}}`);
+		}
+		expect(help).toContain("Leave this empty to keep the built-in layout.");
+		expect(description(items, "min-duration")).toContain("Use 0 to sync every recording.");
+		expect(description(items, "date-range")).toContain("all time");
+		expect(description(items, "since-date")).toContain("YYYY-MM-DD");
+		tab.display();
+	});
+
+	it("documents the new settings in the readme", () => {
+		const readme = readFileSync("README.md", "utf8");
+		expect(readme).toContain("| Date range | Last 30 days |");
+		expect(readme).toContain("| Since date | empty |");
+		expect(readme).toContain("| Minimum duration (seconds) | `0` |");
+		expect(readme).toContain("| Custom note template | empty |");
+		expect(readme).toContain("## Custom note templates");
+		expect(readme).toContain("## Multi-device sync");
 	});
 });

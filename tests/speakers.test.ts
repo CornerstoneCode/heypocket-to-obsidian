@@ -55,10 +55,10 @@ describe("speaker aliases", () => {
 		expect(transcript).not.toContain(`${PEOPLE_HUB_ROOT}/Speaker 2`);
 	});
 
-	it("uses the vault note in mind map links and does not create a people hub", () => {
+	it("makes the alias note the person hub instead of a second note", () => {
 		const section = renderConnectionsSection({ people: ["Mike G"], topics: [], tags: [] }, "HeyPocket/Mind Map", aliases);
 		expect(section).toContain("[[People/Mike Gotfryd|Mike Gotfryd]]");
-		expect(section).not.toContain("HeyPocket/Mind Map/People");
+		expect(section).not.toContain("People/Mike G|");
 		const plan = planMindMapFiles({
 			entries: [
 				{
@@ -78,6 +78,11 @@ describe("speaker aliases", () => {
 			speakerAliases: aliases,
 		});
 		expect(plan.hubs.map((hub) => hub.path)).toEqual(["HeyPocket/Mind Map/People/Jordan.md"]);
+		expect(plan.profileNotes.map((hub) => hub.path)).toEqual(["People/Mike Gotfryd.md"]);
+		const mike = plan.profileNotes[0];
+		expect(mike?.body).toContain("[[HeyPocket/Mind Map/People/Jordan|Jordan]] (1 meeting)");
+		const jordan = plan.hubs[0];
+		expect(jordan?.body).toContain("[[People/Mike Gotfryd|Mike Gotfryd]] (1 meeting)");
 	});
 
 	it("lets the last mapping win", () => {

@@ -256,7 +256,19 @@ describe("connections section", () => {
 describe("hub notes", () => {
 	it("writes minimal frontmatter and does not replace an existing note", () => {
 		expect(renderHubNote("person", "Alice")).toBe(
-			["---", "type: heypocket-person", "---", "", "# Alice", "", "Recordings that name this person link here.", ""].join("\n"),
+			[
+				"---",
+				"type: heypocket-person",
+				"heypocket_hub: person",
+				"---",
+				"",
+				"# Alice",
+				"",
+				"<!-- heypocket:person-hub:start -->",
+				"Recordings that name this person link here.",
+				"<!-- heypocket:person-hub:end -->",
+				"",
+			].join("\n"),
 		);
 		expect(renderHubNote("person", "Alice")).not.toContain("source:");
 		expect(renderHubNote("topic", "Key Decisions")).toContain("type: heypocket-topic");

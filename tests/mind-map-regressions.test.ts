@@ -8,8 +8,10 @@ import {
 	extractSummaryMarkdown,
 	extractTopics,
 	hubNotePath,
+	isGeneratedOnlyHub,
 	isManagedHubBody,
 	mindMapEntryFromNote,
+	mindMapEntryFromRecording,
 	parseSpeakerAliases,
 	planMindMapFiles,
 	renderConnectionsSection,
@@ -51,6 +53,7 @@ vi.mock("obsidian", () => {
 		Notice,
 		TFile: File,
 		TFolder: Folder,
+		requireApiVersion: () => true,
 		normalizePath: (path: string) => path.replace(/\\/g, "/").replace(/\/+/g, "/").replace(/^\/+|\/+$/g, ""),
 		requestUrl: () => {
 			throw new Error("network is not used by mind map regression tests");
@@ -129,7 +132,7 @@ describe("hub notes stay out of the recordings base", () => {
 describe("speaker alias round trip", () => {
 	const aliases = parseSpeakerAliases("Jane = People/Jane Doe");
 
-	it("keeps the alias target through a vault scan and does not create a people hub", () => {
+	it("maps an aliased speaker into the alias note through a vault scan, with no second hub", () => {
 		const recording = summaryRecording("Alias check", "## Shipping plan\n\nNothing else here.", {
 			id: "rec_alias",
 			recording_at: "2026-05-04T09:00:00.000Z",
@@ -143,13 +146,14 @@ describe("speaker alias round trip", () => {
 			speakerAliases: aliases,
 			mindMap: { folder, graphLinks: true },
 		});
-		expect(note).toContain("[[People/Jane Doe|Jane Doe]]");
-		expect(note).not.toContain("HeyPocket/Mind Map/People");
+		expect(note).toContain("**[[People/Jane Doe]]:** Hello from Jane.");
+		expect(note).toContain("People: [[People/Jane Doe|Jane Doe]]");
+		expect(note).not.toContain("HeyPocket/Mind Map/People/Jane");
 
-		const freshPeople = extractMindMapLinks(recording, extractSummaryMarkdown(recording), "Alias check").people;
-		expect(freshPeople).toEqual(["Jane"]);
+		const freshPeople = extractMindMapLinks(recording, extractSummaryMarkdown(recording), "Alias check", aliases).people;
+		expect(freshPeople).toEqual(["Jane Doe"]);
 		const scanned = mindMapEntryFromNote("HeyPocket/Alias check.md", note, aliases);
-		expect(scanned?.people).toEqual(["Jane"]);
+		expect(scanned?.people).toEqual(["Jane Doe"]);
 
 		const planInput = {
 			folder,
@@ -177,8 +181,15 @@ describe("speaker alias round trip", () => {
 			...planInput,
 			entries: scanned ? [scanned] : [],
 		});
-		expect(freshPlan.hubs.some((hub) => hub.path.includes("/People/"))).toBe(false);
-		expect(scannedPlan.hubs.some((hub) => hub.path.includes("/People/"))).toBe(false);
+		const peopleHubs = (plan: typeof freshPlan) => plan.hubs.filter((hub) => hub.path.includes("/People/")).map((hub) => hub.path);
+		expect(peopleHubs(freshPlan)).toEqual([]);
+		expect(peopleHubs(scannedPlan)).toEqual([]);
+		expect(freshPlan.profileNotes.map((hub) => hub.path)).toEqual(["People/Jane Doe.md"]);
+		const hub = freshPlan.profileNotes[0];
+		expect(hub?.body).toContain("<!-- heypocket:person-hub:start -->");
+		expect(hub?.body).toContain("heypocket_hub: person");
+		expect(hub?.body).not.toContain("type: heypocket-person");
+		expect(scannedPlan.profileNotes[0]?.body).toBe(hub?.body);
 		expect(scannedPlan.canvasBody).toBe(freshPlan.canvasBody);
 		const canvas = JSON.parse(freshPlan.canvasBody ?? "{}") as CanvasDocument;
 		const person = canvas.nodes.find((node): node is CanvasFileNode => node.type === "file" && node.color === MIND_MAP_COLORS.person);
@@ -203,7 +214,7 @@ describe("speaker alias round trip", () => {
 			"",
 		].join("\n");
 		const scanned = mindMapEntryFromNote("HeyPocket/Case.md", note, cased);
-		expect(scanned?.people).toEqual(["Jane"]);
+		expect(scanned?.people).toEqual(["jane doe"]);
 		const plan = planMindMapFiles({
 			entries: scanned ? [scanned] : [],
 			folder,
@@ -213,8 +224,8 @@ describe("speaker alias round trip", () => {
 			existingPaths: [],
 			speakerAliases: cased,
 		});
-		expect(plan.hubs.map((hub) => hub.path)).not.toContain("HeyPocket/Mind Map/People/Jane Doe.md");
-		expect(plan.hubs.map((hub) => hub.path)).not.toContain("HeyPocket/Mind Map/People/Jane.md");
+		expect(plan.profileNotes.map((hub) => hub.path)).toEqual(["people/jane doe.md"]);
+		expect(plan.hubs.filter((hub) => hub.path.includes("/People/"))).toEqual([]);
 		const canvas = JSON.parse(plan.canvasBody ?? "{}") as CanvasDocument;
 		const person = canvas.nodes.find((node): node is CanvasFileNode => node.type === "file" && node.color === MIND_MAP_COLORS.person);
 		expect(person?.file).toBe("people/jane doe.md");
@@ -520,8 +531,8 @@ describe("people and topic correlation", () => {
 		expect(topic?.body).toContain("[[HeyPocket/Mind Map/People/Alice|Alice]] (2 recordings)");
 		expect(topic?.body).toContain("[[HeyPocket/Mind Map/People/Bob|Bob]] (1 recording)");
 		expect(topic?.body).not.toContain("source:");
-		expect(isManagedHubBody(alice?.body ?? "")).toBe(true);
-		expect(isManagedHubBody(topic?.body ?? "")).toBe(true);
+		expect(isGeneratedOnlyHub(alice?.body ?? "")).toBe(true);
+		expect(isGeneratedOnlyHub(topic?.body ?? "")).toBe(true);
 		const again = planMindMapFiles({
 			entries: [
 				entry({ id: "rec_1", path: "HeyPocket/One.md", people: ["Bob", "Alice"], topics: ["Billing Plan", "API Gateway"] }),
@@ -537,7 +548,7 @@ describe("people and topic correlation", () => {
 		expect(again.hubs.find((hub) => hub.path.endsWith("/People/Alice.md"))?.body).toBe(alice?.body);
 	});
 
-	it("links an aliased person from the topic hub and does not create a second people note", () => {
+	it("links an aliased person from the topic hub to the alias note", () => {
 		const aliases = parseSpeakerAliases("Jane = People/Jane Doe");
 		const plan = planMindMapFiles({
 			entries: [entry({ id: "rec_1", path: "HeyPocket/One.md", people: ["Jane"], topics: ["API Gateway"] })],
@@ -548,7 +559,8 @@ describe("people and topic correlation", () => {
 			existingPaths: [],
 			speakerAliases: aliases,
 		});
-		expect(plan.hubs.some((hub) => hub.path.includes("/People/"))).toBe(false);
+		expect(plan.hubs.filter((hub) => hub.path.includes("/People/"))).toEqual([]);
+		expect(plan.profileNotes.map((hub) => hub.path)).toEqual(["People/Jane Doe.md"]);
 		const topic = plan.hubs.find((hub) => hub.path.endsWith("/Topics/API Gateway.md"));
 		expect(topic?.body).toContain("[[People/Jane Doe|Jane Doe]] (1 recording)");
 	});
@@ -650,6 +662,7 @@ describe("unchanged canvas file", () => {
 	const files = new Map<string, string>();
 	const writes: { op: "create" | "modify"; path: string }[] = [];
 	const reads: string[] = [];
+	const trashed: string[] = [];
 
 	function fileId(content: string): string {
 		const match = /^heypocket_id:\s*(.+)$/m.exec(content);
@@ -710,6 +723,12 @@ describe("unchanged canvas file", () => {
 					writes.push({ op: "modify", path: file.path });
 					files.set(file.path, data);
 				},
+				process: async (file: TFile, fn: (data: string) => string) => {
+					const next = fn(files.get(file.path) ?? "");
+					writes.push({ op: "modify", path: file.path });
+					files.set(file.path, next);
+					return next;
+				},
 				create: async (path: string, data: string) => {
 					writes.push({ op: "create", path });
 					files.set(path, data);
@@ -718,6 +737,14 @@ describe("unchanged canvas file", () => {
 					return created;
 				},
 				createFolder: async () => {},
+			},
+			fileManager: {
+				trashFile: async (file: TFile) => {
+					trashed.push(file.path);
+					files.delete(file.path);
+					objects.delete(file.path);
+					return true;
+				},
 			},
 			metadataCache: {
 				getFileCache: (file: TFile) => {
@@ -732,6 +759,87 @@ describe("unchanged canvas file", () => {
 		files.clear();
 		writes.length = 0;
 		reads.length = 0;
+		trashed.length = 0;
+	});
+
+	it("writes an aliased person into your own note, keeps your text, and retires the old generated hub", async () => {
+		const recording = summaryRecording("Gateway note", "## API Gateway\n\nShip the gateway.", {
+			id: "rec_gateway",
+			title: "Gateway note",
+			recording_at: "2026-05-04T09:00:00.000Z",
+			created_at: "2026-05-04T09:00:00.000Z",
+			updated_at: "2026-05-04T09:00:00.000Z",
+			speakers: { SPEAKER_00: { name: "Jane" }, SPEAKER_01: { name: "Ada" } },
+			transcript: {
+				segments: [
+					{ speakerName: "Jane", text: "Jane speaking." },
+					{ speakerName: "Ada", text: "Ada speaking." },
+				],
+			},
+		});
+		const aliases = parseSpeakerAliases("Jane = People/Jane Doe");
+		files.set("HeyPocket/Gateway note.md", renderNewNote(recording, {
+			includeTranscript: true,
+			includeActionItems: false,
+			speakerAliases: aliases,
+			mindMap: { folder, graphLinks: true },
+		}));
+		files.set("People/Jane Doe.md", ["---", "role: Platform lead", "---", "# Jane Doe", "", "Jane prefers written updates.", ""].join("\n"));
+		files.set("HeyPocket/Mind Map/People/Jane Doe.md", renderHubNote("person", "Jane Doe"));
+		const settings = {
+			enableMindMap: true,
+			mindMapFolder: folder,
+			mindMapGraphLinks: true,
+			mindMapCanvas: false,
+			mindMapMaxRecordings: 40,
+			speakerAliases: "Jane = People/Jane Doe",
+		};
+		const result = await applyMindMap(app(), settings, []);
+		expect(result.errors).toEqual([]);
+		const jane = files.get("People/Jane Doe.md") ?? "";
+		expect(jane).toContain("role: Platform lead\nheypocket_hub: person\nrecording_count: 1");
+		expect(jane).toContain("# Jane Doe\n\nJane prefers written updates.\n\n<!-- heypocket:person-hub:start -->");
+		expect(jane).toContain("[[HeyPocket/Mind Map/People/Ada|Ada]] (1 meeting)");
+		expect(trashed).toEqual(["HeyPocket/Mind Map/People/Jane Doe.md"]);
+		expect([...files.keys()].filter((path) => path.endsWith("Jane Doe.md"))).toEqual(["People/Jane Doe.md"]);
+		expect(files.get("HeyPocket/Mind Map/People/Ada.md")).toContain("[[People/Jane Doe|Jane Doe]] (1 meeting)");
+
+		writes.length = 0;
+		const second = await applyMindMap(app(), settings, []);
+		expect(second.errors).toEqual([]);
+		expect(writes).toEqual([]);
+		expect(files.get("People/Jane Doe.md")).toBe(jane);
+	});
+
+	it("creates the alias note with the managed block when it does not exist yet", async () => {
+		const recording = summaryRecording("Solo note", "## API Gateway\n\nShip the gateway.", {
+			id: "rec_solo",
+			title: "Solo note",
+			recording_at: "2026-05-04T09:00:00.000Z",
+			created_at: "2026-05-04T09:00:00.000Z",
+			updated_at: "2026-05-04T09:00:00.000Z",
+			speakers: { SPEAKER_00: { name: "Jane" } },
+			transcript: { segments: [{ speakerName: "Jane", text: "Jane speaking." }] },
+		});
+		const aliases = parseSpeakerAliases("Jane = People/Jane Doe");
+		files.set("HeyPocket/Solo note.md", renderNewNote(recording, {
+			includeTranscript: true,
+			includeActionItems: false,
+			speakerAliases: aliases,
+			mindMap: { folder, graphLinks: true },
+		}));
+		const result = await applyMindMap(app(), {
+			enableMindMap: true,
+			mindMapFolder: folder,
+			mindMapGraphLinks: true,
+			mindMapCanvas: false,
+			mindMapMaxRecordings: 40,
+			speakerAliases: "Jane = People/Jane Doe",
+		}, []);
+		expect(result.errors).toEqual([]);
+		expect(writes.filter((write) => write.op === "create").map((write) => write.path)).toContain("People/Jane Doe.md");
+		expect(files.get("People/Jane Doe.md")).toMatch(/^---\nheypocket_hub: person\n[\s\S]*<!-- heypocket:person-hub:end -->\n$/);
+		expect(files.has("HeyPocket/Mind Map/People/Jane Doe.md")).toBe(false);
 	});
 
 	it("does not rewrite the canvas when a rebuild sees the same notes", async () => {
@@ -764,16 +872,12 @@ describe("unchanged canvas file", () => {
 		};
 		files.set("HeyPocket/Morning note.md", renderNewNote(morning, renderOptions));
 		files.set("HeyPocket/Evening note.md", renderNewNote(evening, renderOptions));
-		const fresh = [morning, evening].map((recording) => {
-			const title = recording.title ?? "";
-			return entry({
-				id: recording.id,
-				path: `HeyPocket/${title}.md`,
-				title,
-				recordedAt: recording.recording_at,
-				...extractMindMapLinks(recording, extractSummaryMarkdown(recording), title),
-			});
-		});
+		const fresh = [morning, evening].map((recording) =>
+			mindMapEntryFromRecording(recording, `HeyPocket/${recording.title ?? ""}.md`, {
+				speakerAliases: aliases,
+				includeActionItems: false,
+			}),
+		);
 		const settings = {
 			enableMindMap: true,
 			mindMapFolder: folder,
@@ -785,7 +889,9 @@ describe("unchanged canvas file", () => {
 		const first = await applyMindMap(app(), settings, fresh);
 		expect(first.errors).toEqual([]);
 		expect(first.canvasWritten).toBe(true);
-		expect(writes.some((write) => write.path.endsWith("People/Jane Doe.md"))).toBe(false);
+		expect(writes.filter((write) => write.path.includes("People/")).map((write) => write.path)).toEqual([
+			"People/Jane Doe.md",
+		]);
 		expect(writes.some((write) => write.path.endsWith("People/Jane.md"))).toBe(false);
 		const canvasPath = writes.find((write) => write.path.endsWith(".canvas"))?.path ?? "";
 		expect(canvasPath).toContain("HeyPocket Mind Map.canvas");

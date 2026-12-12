@@ -26,6 +26,15 @@ export interface ExistingIndexInput {
  * the folder, or that were written under a previous Folder setting, so they are updated in place
  * and never duplicated. Vault-wide results only add ids the folder walk did not find.
  */
+/**
+ * Recording ids that the folder walk did not find. Callers that read notes asynchronously use
+ * this to decide whether the single vault-wide lookup is needed at all.
+ */
+export function missingNoteIds(wantedIds: readonly string[], scoped: readonly ExistingNote[]): Set<string> {
+	const found = new Set(scoped.map((note) => note.heypocketId.trim()));
+	return new Set(wantedIds.map((id) => id.trim()).filter((id) => id !== "" && !found.has(id)));
+}
+
 export function indexExistingNotes(input: ExistingIndexInput): ExistingNote[] {
 	const found = new Set(input.scoped.map((note) => note.heypocketId.trim()));
 	const missing = new Set(input.wantedIds.map((id) => id.trim()).filter((id) => id !== "" && !found.has(id)));

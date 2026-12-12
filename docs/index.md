@@ -12,7 +12,7 @@ Install it from the community directory: https://community.obsidian.md/plugins/h
 2. Add your Pocket key. Create an API key in the Pocket app under Settings, Developer, API keys, and paste it into the plugin settings. It stays on your device.
 3. Run Sync now. Each recording becomes one note, and the next sync updates that same note. Completed action items stay checked, and unnamed speakers are labeled Speaker 1, Speaker 2, and so on.
 
-HeyPocket Mind Map is off until you turn it on. It links the people, tags, and topics in those notes, on your device, and can place the same links on an Obsidian canvas. You can also link the day in your daily note, gather open tasks on one page, or open a table of every recording.
+The people and topics mind map is ready from the first sync. It links the people, tags, and topics in those notes, on your device, and places the same links on an Obsidian canvas, with Bases tables of recordings, people, and topics. You can also link the day in your daily note or gather open tasks on one page.
 
 ## Privacy
 
@@ -22,7 +22,7 @@ Your notes never touch our servers. We don't have any. The plugin runs inside Ob
 
 ### How do I sync HeyPocket recordings to Obsidian?
 
-Install HeyPocket Sync from Settings, Community plugins, then create an API key in the Pocket app under Settings, Developer, API keys and paste it into the plugin settings. Run Sync now and each recording in your lookback window becomes one Markdown note in the folder you chose. After that, sync runs on startup and every 30 minutes by default.
+Install HeyPocket Sync from Settings, Community plugins, then create an API key in the Pocket app under Settings, Developer, API keys and paste it into the plugin settings. Run Sync now and each recording in your date range becomes one Markdown note in the folder you chose. After that, sync runs on startup and every 30 minutes by default.
 
 ### Is HeyPocket Sync free?
 
@@ -38,11 +38,11 @@ Each recording's title, date, duration, tags, summary, and action items are impo
 
 ### Does it work with Obsidian Bases, Canvas, Graph View, and Daily Notes?
 
-Yes, and each one is optional. The plugin can write a HeyPocket Recordings.base table for Bases, a mind map canvas for Canvas, wikilinks that connect people, topics, and recordings in Graph View, and links to each day's recordings in your daily note. Opening the canvas requires the core Canvas plugin to be enabled.
+Yes. Bases tables, Graph View links, and the mind map canvas are on for new installs, and Daily Notes links are one toggle away. The plugin can write HeyPocket Recordings.base, HeyPocket People.base, and HeyPocket Topics.base tables for Bases, a mind map canvas for Canvas, wikilinks that connect people, topics, and recordings in Graph View, and links to each day's recordings in your daily note. Opening the canvas requires the core Canvas plugin to be enabled.
 
 ### Will syncing again overwrite my edits or create duplicate notes?
 
-No duplicates: notes are matched by recording id anywhere in your vault, so renaming or moving a note does not break the match. A sync rewrites only the managed block between the plugin's markers, plus a few properties it owns. Text you write outside that block, and your other properties, are left alone.
+No duplicates: notes are matched by recording id anywhere in your vault, so renaming or moving a note, or changing the notes folder, does not break the match. A sync rewrites only the managed block between the plugin's markers, plus a few properties it owns. Text you write outside that block, and your other properties, are left alone.
 
 ### Does HeyPocket Sync work on Obsidian Mobile?
 
