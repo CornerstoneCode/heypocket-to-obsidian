@@ -304,7 +304,7 @@ describe("hub notes", () => {
 		expect(topic?.body).toContain("type: heypocket-topic");
 		expect(topic?.body).not.toContain("source:");
 		expect(topic?.body).toContain("[[HeyPocket/Mind Map/People/Alice|Alice]] (1 recording)");
-		expect(plan.hubRefreshes.map((hub) => hub.path)).toEqual(["HeyPocket/Mind Map/People/Alice.md"]);
+		expect(plan.hubRefreshes.map((hub) => hub.path)).toEqual(["heypocket/mind map/people/alice.md"]);
 		expect(plan.hubRefreshes[0]?.body).toContain("[[HeyPocket/Mind Map/Topics/Key Decisions|Key Decisions]] (1 recording)");
 	});
 

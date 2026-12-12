@@ -155,7 +155,7 @@ Settings open with **Quick setup** (API key, notes folder, Sync now and Resync a
 | Mind map folder | `HeyPocket/Mind Map` | Folder for generated hub notes and the canvas file. |
 | Generate Obsidian Bases views | on | Writes `HeyPocket Recordings.base` in the notes folder, plus `HeyPocket People.base` and `HeyPocket Topics.base` when the mind map is on. Turning it off leaves existing files alone. An install that saved settings before 1.3.0 keeps its saved choice. |
 | Include action items | on | Adds checklist tasks. Run **Resync all** after changing this. |
-| Include transcript | off | Adds a Transcript section. Run **Resync all** after changing this. |
+| Include transcript | off | Adds a Transcript section. Run **Resync all** after changing this. People hubs do not need it. With the mind map on, the sync asks Pocket for the speaker list even when this is off. |
 | Maintain action items rollup note | off | Rewrites the rollup with open tasks, grouped by recording, newest first. |
 | Action items rollup path | `HeyPocket/HeyPocket Action Items.md` | Replaced on each rebuild. |
 | Link recordings in Daily Notes | off | Adds `- [[note\|title]]` under the heading in that day's daily note. Existing links stay put. |

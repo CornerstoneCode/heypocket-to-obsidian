@@ -220,7 +220,7 @@ export {
 } from "./filters";
 export type { DateRangeSettings, RecordingFilterOptions, RecordingFilterResult, SyncDateRange } from "./filters";
 
-export { indexExistingNotes, lookbackStartDate, missingNoteIds, planSync, selectForFetch } from "./sync";
+export { indexExistingNotes, lookbackStartDate, missingNoteIds, needsTranscriptDetail, planSync, selectForFetch } from "./sync";
 export type {
 	ExistingIndexInput,
 	ExistingNote,

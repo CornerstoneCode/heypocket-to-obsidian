@@ -7,6 +7,7 @@ import {
 	connectionSuccessMessage,
 	indexExistingNotes,
 	missingNoteIds,
+	needsTranscriptDetail,
 	filterRecordings,
 	formatSyncSummary,
 	hasCustomTemplate,
@@ -27,7 +28,6 @@ import {
 	resolveSyncStartDate,
 	selectForFetch,
 	shouldWriteCanvas,
-	templateUsesPlaceholder,
 	type ExistingNote,
 	type HttpRequest,
 	type HttpResponse,
@@ -155,7 +155,14 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 	const fetched: Recording[] = [];
 	const errors: string[] = [];
 	const template = hasCustomTemplate(settings.noteTemplate) ? settings.noteTemplate : undefined;
-	const includeTranscript = settings.includeTranscript || templateUsesPlaceholder(template, "transcript");
+	// Pocket returns the speaker list only with the transcript. Mind map hubs need it, so ask for it
+	// even when the note itself leaves the Transcript section out.
+	const includeTranscript = needsTranscriptDetail({
+		includeTranscript: settings.includeTranscript,
+		enableMindMap: settings.enableMindMap,
+		mindMapGraphLinks: settings.mindMapGraphLinks,
+		template,
+	});
 
 	for (const item of selection.fetch) {
 		try {

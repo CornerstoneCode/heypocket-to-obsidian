@@ -1,5 +1,6 @@
 import { allocatePath, allocateRenderedPath, renderFilename, renderNotePathTemplate } from "./filename";
 import { recordingTimestamp, recordingTitle } from "./note";
+import { templateUsesPlaceholder } from "./template";
 import type { Recording } from "./types";
 
 export interface ExistingNote {
@@ -240,4 +241,28 @@ function dedupeRecordings(listed: Recording[]): Recording[] {
 		if (nextTime >= prevTime) byId.set(id, { ...recording, id });
 	}
 	return order.map((id) => byId.get(id)).filter((item): item is Recording => item !== undefined);
+}
+
+export interface DetailFetchSettings {
+	includeTranscript: boolean;
+	enableMindMap: boolean;
+	mindMapGraphLinks: boolean;
+	/** Custom note template text. Empty or undefined means the built-in layout. */
+	template?: string;
+}
+
+/**
+ * True when the detail request must ask Pocket for the transcript block.
+ * Pocket sends the speaker list only with the transcript, so People hubs, graph links, and the
+ * {{people}} and {{transcript}} template placeholders all need it. Asking for it does not put
+ * a Transcript section in the note. That stays controlled by the Include transcript setting.
+ */
+export function needsTranscriptDetail(settings: DetailFetchSettings): boolean {
+	return (
+		settings.includeTranscript ||
+		settings.enableMindMap ||
+		settings.mindMapGraphLinks ||
+		templateUsesPlaceholder(settings.template, "transcript") ||
+		templateUsesPlaceholder(settings.template, "people")
+	);
 }
