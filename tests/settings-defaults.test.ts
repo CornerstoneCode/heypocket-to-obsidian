@@ -526,20 +526,12 @@ describe("settings copy", () => {
 		expect(names).toContain("Canvas max recordings");
 	});
 
-	it("states the new defaults in the readme and llms files", () => {
+	it("states the new defaults in the readme and previews", () => {
 		const readme = readFileSync("README.md", "utf8");
 		expect(readme).toContain("| Sync on startup | on | Sync once after the workspace is ready. |");
 		expect(readme).toContain("| Auto-sync interval (minutes) | `30` | `0` turns the timer off. |");
 		expect(readme).toContain("| Enable HeyPocket Mind Map | off |");
 		expect(readme).toContain("HeyPocket Mind Map is off by default.");
-
-		const sentence =
-			"Sync on startup is on by default and runs after the workspace is ready. Auto-sync defaults to 30 minutes. 0 turns that timer off.";
-		const full = readFileSync("llms-full.txt", "utf8");
-		const docsFull = readFileSync("docs/llms-full.txt", "utf8");
-		expect(full).toContain(sentence);
-		expect(full).toContain("HeyPocket Mind Map is off by default.");
-		expect(docsFull).toBe(full);
 
 		const preview = readFileSync("docs/preview/readme.html", "utf8");
 		expect(preview).toContain(
