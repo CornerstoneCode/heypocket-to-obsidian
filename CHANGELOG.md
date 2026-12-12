@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1 - 2026-12-12
+
+### Fixes
+
+- People hubs now work out of the box. With Include transcript off, which is the default, the sync skipped the transcript request, and Pocket sends the speaker list only with the transcript, so every recording came back without speakers and no person hubs or People rows appeared. Whenever the mind map, graph links, or a custom template that uses `{{people}}` is on, the sync now asks Pocket for the speaker list. The note still has no Transcript section unless Include transcript is on, and the note keeps its People links, so Rebuild HeyPocket Mind Map keeps the same people. Notes you synced with 1.3.0 do not have these links yet. Run **Resync all** once to add them.
+- The Mind Map canvas no longer points at hub files by a different letter case. When two recordings spelled the same topic, tag, or person with different capitalization, the canvas could name a file that differs from the real hub by one letter, which shows a missing file on case-sensitive systems. The hub planner and the canvas now share one spelling for each hub, the same one whatever order recordings arrive in, and a hub that already exists keeps its existing file name.
+
 ## 1.3.0 - 2026-12-12
 
 ### New installs work out of the box

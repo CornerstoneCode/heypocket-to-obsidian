@@ -5,6 +5,16 @@ import { extractChangelogSection } from "../src/core";
 const changelog = readFileSync("CHANGELOG.md", "utf8");
 
 describe("changelog extraction", () => {
+	it("returns the 1.3.1 notes and stops before 1.3.0", () => {
+		const notes = extractChangelogSection(changelog, "1.3.1");
+		expect(notes).toBeTruthy();
+		expect(notes).toContain("### Fixes");
+		expect(notes).toContain("People hubs now work out of the box");
+		expect(notes).toContain("Mind Map canvas");
+		expect(notes).not.toContain("## 1.3.0");
+		expect(notes).not.toMatch(/[\u2013\u2014]/);
+	});
+
 	it("returns the dated 1.3.0 notes with their subsections and stops before 1.2.2", () => {
 		const notes = extractChangelogSection(changelog, "1.3.0");
 		expect(notes).toBeTruthy();
