@@ -3,13 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>HeyPocket Sync for Obsidian</title>
-  <meta name="description" content="Free, local Obsidian plugin. Pocket recordings become Markdown notes with Mind Map, Bases, Daily Notes, and action item rollups. Zero dependencies. MIT license.">
+  <title>HeyPocket to Obsidian: Free HeyPocket Sync Plugin for Pocket AI Recordings</title>
+  <meta name="description" content="Free Obsidian plugin that syncs HeyPocket (Pocket AI) voice recordings into Markdown notes with summaries, action items, transcripts, and a people and topics graph.">
+  <meta name="author" content="Mike Gotfryd">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="theme-color" content="#0e1014">
   <link rel="canonical" href="https://cornerstonecode.github.io/heypocket-to-obsidian/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="describedby" href="https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/llms.txt" type="text/plain">
-  <meta property="og:title" content="HeyPocket Sync for Obsidian">
-  <meta property="og:description" content="Free, local Obsidian plugin. Pocket recordings become Markdown notes with Mind Map, Bases, Daily Notes, and action item rollups. Zero dependencies. MIT license.">
+  <meta property="og:site_name" content="HeyPocket Sync for Obsidian">
+  <meta property="og:title" content="HeyPocket to Obsidian: Free HeyPocket Sync Plugin for Pocket AI Recordings">
+  <meta property="og:description" content="Sync HeyPocket (Pocket AI) voice recordings into Obsidian as Markdown notes with summaries, action items, transcripts, and a people and topics graph. Free, local-first, MIT license.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://cornerstonecode.github.io/heypocket-to-obsidian/">
   <meta property="og:image" content="https://cornerstonecode.github.io/heypocket-to-obsidian/social-preview.png?v=1.2.1">
@@ -19,8 +22,8 @@
   <meta property="og:image:alt" content="HeyPocket Sync for Obsidian. Free, local, zero dependencies, MIT. Mind Map, Obsidian Bases, Daily Notes, and Action Items.">
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="HeyPocket Sync for Obsidian">
-  <meta name="twitter:description" content="Free, local Obsidian plugin. Pocket recordings become Markdown notes with Mind Map, Bases, Daily Notes, and action item rollups. Zero dependencies. MIT license.">
+  <meta name="twitter:title" content="HeyPocket to Obsidian: Free HeyPocket Sync Plugin for Pocket AI Recordings">
+  <meta name="twitter:description" content="Sync HeyPocket (Pocket AI) voice recordings into Obsidian as Markdown notes with summaries, action items, transcripts, and a people and topics graph. Free, local-first, MIT license.">
   <meta name="twitter:image" content="https://cornerstonecode.github.io/heypocket-to-obsidian/social-preview.png?v=1.2.1">
   <meta name="twitter:image:alt" content="HeyPocket Sync for Obsidian. Free, local, zero dependencies, MIT. Mind Map, Obsidian Bases, Daily Notes, and Action Items.">
   <script type="application/ld+json">
@@ -29,79 +32,142 @@
     "@graph": [
       {
         "@type": "SoftwareApplication",
+        "@id": "https://cornerstonecode.github.io/heypocket-to-obsidian/#software",
         "name": "HeyPocket Sync",
+        "alternateName": [
+          "HeyPocket to Obsidian",
+          "HeyPocket Sync for Obsidian"
+        ],
         "applicationCategory": "ProductivityApplication",
+        "applicationSubCategory": "Obsidian community plugin",
         "operatingSystem": "Windows, macOS, Linux, iOS, Android",
-        "url": "https://github.com/CornerstoneCode/heypocket-to-obsidian",
-        "image": "https://cornerstonecode.github.io/heypocket-to-obsidian/social-preview.png?v=1.2.1",
-        "description": "Free, local Obsidian plugin that copies HeyPocket (Pocket AI) voice recordings into Markdown notes with summaries, action items, and optional transcripts. Mind Map uses native Canvas and Graph View. It can also write an Obsidian Bases table, daily note links, and an action item rollup. Zero dependencies. MIT license.",
+        "url": "https://cornerstonecode.github.io/heypocket-to-obsidian/",
+        "downloadUrl": "https://community.obsidian.md/plugins/heypocket-sync",
+        "installUrl": "https://community.obsidian.md/plugins/heypocket-sync",
+        "sameAs": [
+          "https://github.com/CornerstoneCode/heypocket-to-obsidian",
+          "https://community.obsidian.md/plugins/heypocket-sync"
+        ],
         "softwareVersion": "1.2.2",
+        "softwareRequirements": "Obsidian 1.5.0 or later and a HeyPocket (Pocket AI) account with an API key",
+        "description": "HeyPocket Sync is a free, MIT-licensed Obsidian plugin that syncs HeyPocket (Pocket AI) voice recordings into Markdown notes with summaries, action items, optional transcripts, and a people and topics knowledge graph. It runs locally inside Obsidian on desktop and mobile.",
+        "image": "https://cornerstonecode.github.io/heypocket-to-obsidian/social-preview.png?v=1.2.1",
+        "screenshot": [
+          "https://cornerstonecode.github.io/heypocket-to-obsidian/screenshots/person-hub.png",
+          "https://cornerstonecode.github.io/heypocket-to-obsidian/screenshots/mind-map-canvas.png",
+          "https://cornerstonecode.github.io/heypocket-to-obsidian/screenshots/graph-view.png",
+          "https://cornerstonecode.github.io/heypocket-to-obsidian/screenshots/bases-view.png",
+          "https://cornerstonecode.github.io/heypocket-to-obsidian/screenshots/synced-note.png"
+        ],
         "featureList": [
-          "HeyPocket Mind Map on native Obsidian Canvas and Graph View",
-          "Local extraction of people, tags, and topics with no third-party plugins",
-          "Obsidian Bases table (HeyPocket Recordings.base)",
+          "One Markdown note per HeyPocket recording with summary, action items, and optional transcript",
+          "People and topics knowledge graph with HeyPocket Mind Map on native Obsidian Canvas and Graph View",
+          "Obsidian Bases table of recordings (HeyPocket Recordings.base)",
           "Daily Note linking",
           "Action items rollup with Obsidian Tasks due dates",
           "Speaker alias mapping",
-          "Custom path templates and tag filters",
-          "Auto-sync on startup and every 30 minutes",
-          "Summaries, action items, and optional transcripts as Markdown notes",
-          "Zero runtime dependencies, free, and MIT licensed"
+          "Custom path templates and include or exclude tag filters",
+          "Auto-sync on startup and every 30 minutes by default",
+          "Local-first with no servers and no telemetry",
+          "Idempotent sync that never creates duplicate notes",
+          "Works on Obsidian desktop and mobile"
         ],
         "license": "https://opensource.org/licenses/MIT",
         "isAccessibleForFree": true,
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-        "author": { "@type": "Person", "name": "Mike Gotfryd" }
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "author": {
+          "@type": "Person",
+          "name": "Mike Gotfryd",
+          "url": "https://github.com/CornerstoneCode"
+        },
+        "inLanguage": "en"
+      },
+      {
+        "@type": "SoftwareSourceCode",
+        "@id": "https://cornerstonecode.github.io/heypocket-to-obsidian/#source",
+        "name": "HeyPocket Sync source code",
+        "codeRepository": "https://github.com/CornerstoneCode/heypocket-to-obsidian",
+        "programmingLanguage": "TypeScript",
+        "license": "https://opensource.org/licenses/MIT",
+        "author": {
+          "@type": "Person",
+          "name": "Mike Gotfryd",
+          "url": "https://github.com/CornerstoneCode"
+        },
+        "targetProduct": {
+          "@id": "https://cornerstonecode.github.io/heypocket-to-obsidian/#software"
+        }
       },
       {
         "@type": "FAQPage",
+        "@id": "https://cornerstonecode.github.io/heypocket-to-obsidian/#faq",
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "How do I get my Pocket recordings into Obsidian?",
+            "name": "How do I sync HeyPocket recordings to Obsidian?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Install HeyPocket Sync, add a key from the Pocket app, and choose Sync now. Each recording becomes a note in your vault. Later syncs update that same note."
+              "text": "Install HeyPocket Sync from Settings, Community plugins, then create an API key in the Pocket app under Settings, Developer, API keys and paste it into the plugin settings. Run Sync now and each recording in your lookback window becomes one Markdown note in the folder you chose. After that, sync runs on startup and every 30 minutes by default."
             }
           },
           {
             "@type": "Question",
-            "name": "Is it free?",
+            "name": "Is HeyPocket Sync free?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. The plugin is free and open source. Pocket's recorder and Pocket's own plans are separate, and this project does not charge you."
+              "text": "Yes. The plugin is free, open source, and released under the MIT license, with no paid tier. You still need a Pocket account and an API key, and Pocket sets the price of its own recorder and plans."
             }
           },
           {
             "@type": "Question",
-            "name": "Does it work on my phone?",
+            "name": "Does HeyPocket Sync require a third-party server or a paid automation tool like Zapier?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. It runs in Obsidian on phones and computers."
+              "text": "No. The plugin runs inside Obsidian, and your device talks directly to Pocket's public API with your own key. There is no relay server, no Zapier or other automation account, and no telemetry."
             }
           },
           {
             "@type": "Question",
-            "name": "What is HeyPocket Mind Map?",
+            "name": "What data is imported from HeyPocket into Obsidian?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "It is an optional map of the people, tags, and topics in your recordings. It uses native Obsidian Canvas and Graph View hubs inside your vault, and it is built on your device. No third-party plugin is required. It is off until you turn it on."
+              "text": "Each recording's title, date, duration, tags, summary, and action items are imported, along with the assignee and due date when Pocket provides them. The transcript, with speaker names, is included when you turn it on. Audio files are not downloaded."
             }
           },
           {
             "@type": "Question",
-            "name": "What else can it add to the vault?",
+            "name": "Does it work with Obsidian Bases, Canvas, Graph View, and Daily Notes?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "An Obsidian Bases table of recordings, links in that day's daily note, and a page of open action items. Due dates can use the Obsidian Tasks calendar format. Speaker aliases, path templates, and tag filters control names and which recordings are included. Sync can run at startup and every 30 minutes."
+              "text": "Yes, and each one is optional. The plugin can write a HeyPocket Recordings.base table for Bases, a mind map canvas for Canvas, wikilinks that connect people, topics, and recordings in Graph View, and links to each day's recordings in your daily note. Opening the canvas requires the core Canvas plugin to be enabled."
             }
           },
           {
             "@type": "Question",
-            "name": "What about Pocket's free plan?",
+            "name": "Will syncing again overwrite my edits or create duplicate notes?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "If Pocket gives you a key and still has the summary, the plugin can save it. Pocket keeps free-plan summaries for a limited time. The README has the details."
+              "text": "No duplicates: notes are matched by recording id anywhere in your vault, so renaming or moving a note does not break the match. A sync rewrites only the managed block between the plugin's markers, plus a few properties it owns. Text you write outside that block, and your other properties, are left alone."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does HeyPocket Sync work on Obsidian Mobile?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. The plugin is not desktop-only and works in Obsidian 1.5.0 or later on iOS and Android, with the same notes and settings as desktop. The status bar item is hidden on mobile because Obsidian hides it there."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does it work on the free Pocket plan?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The plugin saves whatever summaries, transcripts, and action items the Pocket API returns for your key. Pocket's free plan keeps summaries for a limited time, and the plugin cannot recreate a summary that Pocket no longer returns. Your account must be able to create an API key for sync to sign in."
             }
           }
         ]
@@ -312,11 +378,25 @@
     .privacy h2 { margin: 0 0 0.6rem; font-size: clamp(1.7rem, 3vw, 2.3rem); letter-spacing: -0.03em; }
     .privacy p { margin: 0; color: var(--muted); max-width: 40rem; }
     .faq details {
-      border-top: 1px solid var(--line);
-      padding: 0.95rem 0;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(255,255,255,0.03);
+      padding: 0;
+      margin: 0 0 0.75rem;
     }
-    .faq summary { cursor: pointer; font-weight: 600; }
-    .faq p { color: var(--muted); margin: 0.55rem 0 0.2rem; }
+    .faq summary {
+      cursor: pointer; font-weight: 600; list-style: none;
+      padding: 1rem 3rem 1rem 1.2rem; position: relative;
+    }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary::after {
+      content: "+"; position: absolute; right: 1.2rem; top: 50%; transform: translateY(-50%);
+      color: var(--teal-bright); font-size: 1.3rem; font-weight: 500;
+    }
+    .faq details[open] summary::after { content: "\2212"; }
+    .faq details p { color: var(--muted); margin: 0; padding: 0 1.2rem 1.15rem; max-width: 52rem; }
+    .req { margin: 1rem 0 0; color: var(--faint); font-size: 0.92rem; }
+    .cta { text-align: left; }
     .sec-lede { margin: -0.35rem 0 1.35rem; max-width: 42rem; color: var(--muted); }
     .vault, .vault.three { display: grid; gap: 1rem; }
     .vault { grid-template-columns: repeat(4, 1fr); }
@@ -391,6 +471,7 @@
       }
       html { scroll-behavior: auto; }
     }
+  
   </style>
 </head>
 <body>
@@ -404,22 +485,23 @@
       <nav aria-label="Page">
         <a href="#features">Features</a>
         <a href="#screenshots">Screenshots</a>
-        <a href="#how">How it works</a>
+        <a href="#how">Quick start</a>
         <a href="#privacy">Privacy</a>
-        <a href="#questions">Questions</a>
-        <a href="https://github.com/CornerstoneCode/heypocket-to-obsidian#readme">Technical details</a>
+        <a href="#questions">FAQ</a>
+        <a href="https://github.com/CornerstoneCode/heypocket-to-obsidian">GitHub</a>
       </nav>
     </header>
     <main id="content">
       <section class="hero" aria-labelledby="hero-title">
         <div>
-          <p class="eyebrow">Version 1.2.2 · Free and open source</p>
-          <h1 id="hero-title">Every conversation, already in your notes.</h1>
-          <p class="lede">HeyPocket Sync places the summary and the action items from each Pocket recording into your Obsidian vault. You stay in the room. The note is there when you sit down. A mind map, a Bases table, daily note links, and a rollup of open tasks can sit beside it, all on your device.</p>
+          <p class="eyebrow">Free Obsidian plugin · MIT license</p>
+          <h1 id="hero-title">HeyPocket to Obsidian, synced automatically.</h1>
+          <p class="lede">HeyPocket Sync is a free, local-first Obsidian plugin. It turns every HeyPocket (Pocket AI) voice recording into a Markdown note with the summary, action items, and optional transcript, then links the people and topics across your meetings.</p>
           <div class="actions">
-            <a class="btn primary" href="https://community.obsidian.md/plugins/heypocket-sync">Install</a>
+            <a class="btn primary" href="https://community.obsidian.md/plugins/heypocket-sync">Install from Community Plugins</a>
             <a class="btn ghost" href="https://github.com/CornerstoneCode/heypocket-to-obsidian">View on GitHub</a>
           </div>
+          <p class="req">Requires Obsidian 1.5.0 or later. Works on desktop and mobile.</p>
         </div>
         <div class="stage">
           <div class="glow" aria-hidden="true"></div>
@@ -457,7 +539,7 @@
 
       <section id="features" aria-labelledby="features-title">
         <h2 class="sec" id="features-title">What lands in your vault</h2>
-        <p class="sec-lede">Each recording stays one Markdown note. A mind map, a Bases table, daily note links, and a page of open tasks can sit beside it. The plugin has no runtime dependencies, and the mind map does not need a third-party plugin.</p>
+        <p class="sec-lede">Each recording is one Markdown note. Optional views add a people and topics knowledge graph, an Obsidian Bases table, daily note links, and a rollup of open tasks. The plugin has no runtime dependencies, and the mind map needs no third-party plugin.</p>
         <div class="vault">
           <article class="feature">
             <div class="kicker">Canvas and graph</div>
@@ -504,23 +586,23 @@
         <p class="sec-lede">With HeyPocket Mind Map on, every recording links the people in it to the topics they discussed. Over a few weeks of meetings, that becomes a map of who owns which conversation.</p>
         <div class="shots">
           <figure class="shot lead">
-            <a href="screenshots/person-hub.png"><img src="screenshots/person-hub.png" width="1440" height="900" loading="lazy" decoding="async" alt="A person hub note for Maya Lin in Obsidian. It lists her topics with recording counts, such as Mobile Redesign in 3 recordings and API Performance in 2, next to a local graph and the recordings that mention her."></a>
+            <a href="screenshots/person-hub.png"><img src="screenshots/person-hub.png" width="1440" height="900" loading="lazy" decoding="async" alt="Obsidian person hub note for Maya Lin created by HeyPocket Sync, listing the topics she discusses with recording counts, such as Mobile Redesign in 3 recordings and API Performance in 2, beside a local graph and linked recordings"></a>
             <figcaption>
               <div class="kicker">Person hub and local graph</div>
               <h3>Every topic a person discussed, with a count</h3>
-              <p>Open a person and see the topics from every recording they were part of, ranked by how often they come up. The local graph and linked mentions show the same connections from the other side.</p>
+              <p>Open a person and see the topics from every recording they were part of, ranked by how often they come up. Topic notes list the people who discuss them, so the connection works in both directions.</p>
             </figcaption>
           </figure>
           <figure class="shot">
-            <a href="screenshots/mind-map-canvas.png"><img src="screenshots/mind-map-canvas.png" width="1440" height="900" loading="lazy" decoding="async" alt="The HeyPocket Mind Map canvas with three framed columns: People on the left, Recordings in the center, and Topics on the right, joined by edges."></a>
+            <a href="screenshots/mind-map-canvas.png"><img src="screenshots/mind-map-canvas.png" width="1440" height="900" loading="lazy" decoding="async" alt="HeyPocket Mind Map canvas in Obsidian with framed columns for People, Recordings, and Topics, joined by edges from each voice recording to its speakers and topics"></a>
             <figcaption>
-              <div class="kicker">Canvas</div>
-              <h3>HeyPocket Mind Map</h3>
-              <p>People, recordings, and topics in framed columns. Each recording opens from the canvas as a note.</p>
+              <div class="kicker">Mind Map canvas</div>
+              <h3>People, recordings, and topics on one canvas</h3>
+              <p>Framed columns on a native Obsidian canvas. Each recording opens from the canvas as a note.</p>
             </figcaption>
           </figure>
           <figure class="shot">
-            <a href="screenshots/graph-view.png"><img src="screenshots/graph-view.png" width="1440" height="900" loading="lazy" decoding="async" alt="Obsidian Graph View with people in amber, topics in violet, and recordings in blue, showing which people share which topics."></a>
+            <a href="screenshots/graph-view.png"><img src="screenshots/graph-view.png" width="1440" height="900" loading="lazy" decoding="async" alt="Obsidian Graph View of synced HeyPocket recordings with people in amber, topics in violet, and recordings in blue, showing which people share which topics"></a>
             <figcaption>
               <div class="kicker">Graph View</div>
               <h3>The whole vault at once</h3>
@@ -528,7 +610,7 @@
             </figcaption>
           </figure>
           <figure class="shot">
-            <a href="screenshots/bases-view.png"><img src="screenshots/bases-view.png" width="1440" height="900" loading="lazy" decoding="async" alt="HeyPocket Recordings.base open in Obsidian Bases, listing seven recordings with Name, Date, Duration, Tags, and Updated columns."></a>
+            <a href="screenshots/bases-view.png"><img src="screenshots/bases-view.png" width="1440" height="900" loading="lazy" decoding="async" alt="HeyPocket Recordings.base open in Obsidian Bases, listing seven synced voice recordings with Name, Date, Duration, Tags, and Updated columns"></a>
             <figcaption>
               <div class="kicker">Obsidian Bases</div>
               <h3>Every recording in one table</h3>
@@ -536,10 +618,10 @@
             </figcaption>
           </figure>
           <figure class="shot">
-            <a href="screenshots/synced-note.png"><img src="screenshots/synced-note.png" width="1440" height="900" loading="lazy" decoding="async" alt="A synced recording note in Obsidian with frontmatter properties, a summary organized by topic, and action items with owners and due dates."></a>
+            <a href="screenshots/synced-note.png"><img src="screenshots/synced-note.png" width="1440" height="900" loading="lazy" decoding="async" alt="Synced HeyPocket recording note in Obsidian with frontmatter properties, a summary organized by topic, and action items with owners and due dates"></a>
             <figcaption>
               <div class="kicker">Synced note</div>
-              <h3>One note per recording</h3>
+              <h3>One structured note per recording</h3>
               <p>Properties, the summary, and action items with owners and due dates. The next sync updates the same note.</p>
             </figcaption>
           </figure>
@@ -548,28 +630,28 @@
       </section>
 
       <section id="how" aria-labelledby="how-title">
-        <h2 class="sec" id="how-title">How it works</h2>
+        <h2 class="sec" id="how-title">Quick start</h2>
         <ol class="steps">
           <li>
             <div class="num">01</div>
-            <h3>Record as usual</h3>
-            <p>Use your Pocket the way you already do. It prepares the summary and the action items.</p>
+            <h3>Install the plugin</h3>
+            <p>In Obsidian, open Settings, Community plugins, Browse, and search for HeyPocket Sync. Select Install, then Enable.</p>
           </li>
           <li>
             <div class="num">02</div>
-            <h3>Connect once</h3>
-            <p>Add a key from the Pocket app. It stays on your device, not on a server of ours.</p>
+            <h3>Add your Pocket key</h3>
+            <p>Create an API key in the Pocket app under Settings, Developer, API keys, and paste it into the plugin settings. It stays on your device, not on a server of ours.</p>
           </li>
           <li>
             <div class="num">03</div>
-            <h3>Find the note</h3>
-            <p>Each recording becomes one note in your vault. The next sync updates that same note. Completed action items stay checked, and unnamed speakers are labeled Speaker 1, Speaker 2, and so on. You can also link the day in your daily note, gather open tasks on one page, or open a table of every recording.</p>
+            <h3>Run Sync now</h3>
+            <p>Each recording becomes one note in the folder you choose, and the next sync updates that same note. Completed action items stay checked, and unnamed speakers are labeled Speaker 1, Speaker 2, and so on.</p>
           </li>
         </ol>
       </section>
 
       <section id="benefits" aria-labelledby="benefits-title">
-        <h2 class="sec" id="benefits-title">What you get</h2>
+        <h2 class="sec" id="benefits-title">Why teams and individuals use it</h2>
         <div class="benefits">
           <article class="benefit">
             <h3>The whole conversation, in one note</h3>
@@ -584,8 +666,8 @@
             <p>The same plugin runs in Obsidian on both. Move a note, and the next sync still finds it.</p>
           </article>
           <article class="benefit">
-            <h3>Yours to keep</h3>
-            <p>Free, open source, and MIT licensed. Read the code, or just install it and use it.</p>
+            <h3>Free and MIT licensed</h3>
+            <p>No subscription, no paid tier, and no automation service in between. Read the code, or just install it and use it.</p>
           </article>
           <article class="benefit">
             <h3>A map of what you talk about</h3>
@@ -597,48 +679,58 @@
       <section id="privacy" aria-labelledby="privacy-title">
         <div class="privacy">
           <h2 id="privacy-title">Your notes never touch our servers. We don't have any.</h2>
-          <p>The plugin runs inside Obsidian. The only connection is from your device to Pocket, with your own key. The notes are written in your vault. We never see them.</p>
+          <p>The plugin runs inside Obsidian. The only connection is from your device to Pocket, with your own key. The notes are written in your vault. We never see them, and there is no telemetry.</p>
         </div>
       </section>
 
       <section class="faq" id="questions" aria-labelledby="faq-title">
-        <h2 class="sec" id="faq-title">Questions</h2>
+        <h2 class="sec" id="faq-title">Frequently asked questions</h2>
         <details open>
-          <summary>How do I get my Pocket recordings into Obsidian?</summary>
-          <p>Install HeyPocket Sync, add a key from the Pocket app, and choose Sync now. Each recording becomes a note in your vault. Later syncs update that same note.</p>
+          <summary>How do I sync HeyPocket recordings to Obsidian?</summary>
+          <p>Install HeyPocket Sync from Settings, Community plugins, then create an API key in the Pocket app under Settings, Developer, API keys and paste it into the plugin settings. Run Sync now and each recording in your lookback window becomes one Markdown note in the folder you chose. After that, sync runs on startup and every 30 minutes by default.</p>
         </details>
         <details>
-          <summary>Is it free?</summary>
-          <p>Yes. The plugin is free and open source. Pocket's recorder and Pocket's own plans are separate, and this project does not charge you.</p>
+          <summary>Is HeyPocket Sync free?</summary>
+          <p>Yes. The plugin is free, open source, and released under the MIT license, with no paid tier. You still need a Pocket account and an API key, and Pocket sets the price of its own recorder and plans.</p>
         </details>
         <details>
-          <summary>Does it work on my phone?</summary>
-          <p>Yes. It runs in Obsidian on phones and computers.</p>
+          <summary>Does HeyPocket Sync require a third-party server or a paid automation tool like Zapier?</summary>
+          <p>No. The plugin runs inside Obsidian, and your device talks directly to Pocket's public API with your own key. There is no relay server, no Zapier or other automation account, and no telemetry.</p>
         </details>
         <details>
-          <summary>What is HeyPocket Mind Map?</summary>
-          <p>It links the people, tags, and topics in your recordings, inside your vault. It uses native Obsidian Canvas and Graph View, and it is built on your device. No third-party plugin is required. It is off until you turn it on.</p>
+          <summary>What data is imported from HeyPocket into Obsidian?</summary>
+          <p>Each recording's title, date, duration, tags, summary, and action items are imported, along with the assignee and due date when Pocket provides them. The transcript, with speaker names, is included when you turn it on. Audio files are not downloaded.</p>
         </details>
         <details>
-          <summary>What else can it add to the vault?</summary>
-          <p>An Obsidian Bases table of recordings, links in that day's daily note, and a page of open action items. Due dates can use the Obsidian Tasks calendar format. Speaker aliases, path templates, and tag filters control names and which recordings are included. Sync can run at startup and every 30 minutes.</p>
+          <summary>Does it work with Obsidian Bases, Canvas, Graph View, and Daily Notes?</summary>
+          <p>Yes, and each one is optional. The plugin can write a HeyPocket Recordings.base table for Bases, a mind map canvas for Canvas, wikilinks that connect people, topics, and recordings in Graph View, and links to each day's recordings in your daily note. Opening the canvas requires the core Canvas plugin to be enabled.</p>
         </details>
         <details>
-          <summary>What about Pocket's free plan?</summary>
-          <p>If Pocket gives you a key and still has the summary, the plugin can save it. Pocket keeps free-plan summaries for a limited time. The README has the details.</p>
+          <summary>Will syncing again overwrite my edits or create duplicate notes?</summary>
+          <p>No duplicates: notes are matched by recording id anywhere in your vault, so renaming or moving a note does not break the match. A sync rewrites only the managed block between the plugin's markers, plus a few properties it owns. Text you write outside that block, and your other properties, are left alone.</p>
+        </details>
+        <details>
+          <summary>Does HeyPocket Sync work on Obsidian Mobile?</summary>
+          <p>Yes. The plugin is not desktop-only and works in Obsidian 1.5.0 or later on iOS and Android, with the same notes and settings as desktop. The status bar item is hidden on mobile because Obsidian hides it there.</p>
+        </details>
+        <details>
+          <summary>Does it work on the free Pocket plan?</summary>
+          <p>The plugin saves whatever summaries, transcripts, and action items the Pocket API returns for your key. Pocket's free plan keeps summaries for a limited time, and the plugin cannot recreate a summary that Pocket no longer returns. Your account must be able to create an API key for sync to sign in.</p>
         </details>
       </section>
 
-      <section>
+      <section class="cta" aria-labelledby="cta-title">
+        <h2 class="sec" id="cta-title">Bring your HeyPocket recordings into Obsidian</h2>
+        <p class="sec-lede">Install HeyPocket Sync from the Obsidian community directory, or read the source on GitHub.</p>
         <div class="actions">
-          <a class="btn primary" href="https://community.obsidian.md/plugins/heypocket-sync">Install</a>
-          <a class="btn ghost" href="https://github.com/CornerstoneCode/heypocket-to-obsidian#readme">Technical details</a>
+          <a class="btn primary" href="https://community.obsidian.md/plugins/heypocket-sync">Install from Community Plugins</a>
+          <a class="btn ghost" href="https://github.com/CornerstoneCode/heypocket-to-obsidian">View on GitHub</a>
         </div>
       </section>
     </main>
     <footer>
       <p>HeyPocket Sync is not affiliated with or endorsed by HeyPocket or Obsidian. HeyPocket, Pocket, and Obsidian are trademarks of their respective owners.</p>
-      <p>Mike Gotfryd. MIT license. <a href="https://github.com/CornerstoneCode/heypocket-to-obsidian/blob/main/PRIVACY.md">Privacy</a></p>
+      <p>Mike Gotfryd. MIT license. <a href="https://community.obsidian.md/plugins/heypocket-sync">Community directory</a> · <a href="https://github.com/CornerstoneCode/heypocket-to-obsidian">GitHub</a> · <a href="https://github.com/CornerstoneCode/heypocket-to-obsidian/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/CornerstoneCode/heypocket-to-obsidian/blob/main/PRIVACY.md">Privacy</a></p>
     </footer>
   </div>
 </body>

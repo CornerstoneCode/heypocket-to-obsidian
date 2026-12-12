@@ -1,91 +1,133 @@
-<p>
-  <img src="docs/logo.svg" width="48" height="48" alt="HeyPocket Sync mark: a green square with a small note">
-</p>
+# HeyPocket Sync for Obsidian
 
-# HeyPocket Sync
+**Sync HeyPocket (Pocket AI) voice recordings into Obsidian as Markdown notes, with summaries, action items, transcripts, and a people and topics knowledge graph.**
 
-HeyPocket Sync copies summaries, action items, and optional transcripts from HeyPocket (Pocket AI) voice recordings into your Obsidian vault as Markdown notes.
+HeyPocket Sync is a free, MIT-licensed Obsidian plugin for anyone who records meetings, calls, and ideas with a HeyPocket (Pocket AI) voice recorder and keeps their knowledge in Obsidian. Each recording becomes one Markdown note in your vault, and every later sync updates that same note. The plugin runs entirely inside Obsidian on your device, with no relay server, no subscription, and no automation service in between.
 
-HeyPocket Mind Map is optional. When you turn it on, those notes link to the people, tags, and topics in them, and Obsidian can open the same links on a canvas. The map is built on your device. It does not call an AI service and it does not need another key.
-
-The plugin id is `heypocket-sync`. It is free, MIT licensed, and available in the [Obsidian Community Plugins directory](https://community.obsidian.md/plugins/heypocket-sync).
-
-HeyPocket Sync is not affiliated with or endorsed by HeyPocket or Obsidian. HeyPocket, Pocket, and Obsidian are trademarks of their respective owners.
-
+[![Install from Obsidian Community Plugins](https://img.shields.io/badge/Install-Obsidian%20Community%20Plugins-7c3aed)](https://community.obsidian.md/plugins/heypocket-sync)
 [![CI](https://github.com/CornerstoneCode/heypocket-to-obsidian/actions/workflows/ci.yml/badge.svg)](https://github.com/CornerstoneCode/heypocket-to-obsidian/actions/workflows/ci.yml)
 [![MIT license](https://img.shields.io/github/license/CornerstoneCode/heypocket-to-obsidian)](LICENSE)
 [![GitHub release](https://img.shields.io/github/v/release/CornerstoneCode/heypocket-to-obsidian?display_name=tag)](https://github.com/CornerstoneCode/heypocket-to-obsidian/releases)
 
+## Install from Obsidian Community Plugins
+
+1. In Obsidian, open **Settings**, then **Community plugins**, and select **Browse**.
+2. Search for **HeyPocket Sync**, or open the [HeyPocket Sync page in the community directory](https://community.obsidian.md/plugins/heypocket-sync).
+3. Select **Install**, then **Enable**.
+
+Requires Obsidian 1.5.0 or later on desktop or mobile.
+
+## Quick start
+
+1. In the Pocket app, open **Settings**, **Developer**, **API keys**, and create a key. It starts with `pk_`.
+2. In Obsidian, open **Settings**, **HeyPocket Sync**, and paste the key.
+3. Choose the folder for your notes. The default is `HeyPocket`.
+4. Run **Sync now** from the command palette, the microphone ribbon icon, or the status bar.
+
+Every recording in your lookback window (30 days by default) becomes a note. Sync then runs on startup and every 30 minutes, and both can be changed.
+
 ## See it in Obsidian
 
-These screenshots were taken in Obsidian 1.15.1 with HeyPocket Sync 1.2.2. The vault is a sample with made-up people and meetings.
+The screenshots were taken in Obsidian 1.15.1 with HeyPocket Sync 1.2.2. The vault is a sample with made-up people and meetings.
 
 ### People and the topics they discuss
 
-<img src="docs/screenshots/person-hub.png" width="1440" alt="A person hub note for Maya Lin in Obsidian. It lists her topics with recording counts, such as Mobile Redesign in 3 recordings and API Performance in 2, next to a local graph and the recordings that mention her.">
+![Obsidian person hub note for Maya Lin created by HeyPocket Sync, listing the topics she discusses with recording counts, such as Mobile Redesign in 3 recordings and API Performance in 2, beside a local graph and linked recordings](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/person-hub.png)
 
-Each person hub lists the topics that come up in the recordings they are part of, with a count for each. The local graph shows the same links, so you can see what someone works on across meetings without searching.
+Open any person and see the topics from every recording they were part of, ranked by how often they come up. Topic notes list the people who discuss them, so the correlation works in both directions.
 
-### Mind map canvas
+### Mind Map canvas
 
-<img src="docs/screenshots/mind-map-canvas.png" width="1440" alt="The HeyPocket Mind Map canvas with three framed columns: People on the left, Recordings in the center, and Topics on the right, joined by edges.">
+![HeyPocket Mind Map canvas in Obsidian with framed columns for People, Recordings, and Topics, joined by edges from each voice recording to its speakers and topics](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/mind-map-canvas.png)
 
-People, recordings, and topics sit in their own columns. Each edge joins a recording to the people and topics in it. Recordings are file nodes, so a note opens from the canvas.
+People, recordings, and topics sit in separate framed columns on a native Obsidian canvas. Each recording is a file node, so any note opens straight from the map.
 
 ### Graph View
 
-<img src="docs/screenshots/graph-view.png" width="1440" alt="Obsidian Graph View with people in amber, topics in violet, and recordings in blue, showing which people share which topics.">
+![Obsidian Graph View of synced HeyPocket recordings with people in amber, topics in violet, and recordings in blue, showing which people share which topics](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/graph-view.png)
 
-Graph View shows the whole vault at once. People who share a topic end up close together. The colors are Graph View groups, one each for people, topics, and recordings, set in the graph settings.
+Graph View shows your whole vault at once. People who share a topic end up close together.
 
-### Recordings table
+### Obsidian Bases table
 
-<img src="docs/screenshots/bases-view.png" width="1440" alt="HeyPocket Recordings.base open in Obsidian Bases, listing seven recordings with Name, Date, Duration, Tags, and Updated columns.">
+![HeyPocket Recordings.base open in Obsidian Bases, listing seven synced voice recordings with Name, Date, Duration, Tags, and Updated columns](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/bases-view.png)
 
-`HeyPocket Recordings.base` lists every synced recording with its date, duration, tags, and last update. Hub notes stay out of the table.
+`HeyPocket Recordings.base` lists every synced recording with its date, duration, tags, and last update. Sort, filter, and group it like any Base.
 
-### A synced note
+### Structured recording notes
 
-<img src="docs/screenshots/synced-note.png" width="1440" alt="A synced recording note in Obsidian with frontmatter properties, a summary organized by topic, and action items with owners and due dates.">
+![Synced HeyPocket recording note in Obsidian with frontmatter properties, a summary organized by topic, and action items with owners and due dates](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/synced-note.png)
 
-One note per recording, with properties, the summary, and action items. The next sync updates the same note.
+One note per recording, with properties, the summary, and action items that carry owners and due dates.
 
-## Install
+## Features
 
-Obsidian 1.5.0 or later. Desktop and mobile.
+### What gets synced
 
-### Community plugins
+- **Summary.** The summary Pocket generated for the recording, as Markdown.
+- **Action items.** A checklist with completed items checked, plus the assignee and due date when Pocket provides them. Due dates can use the Obsidian Tasks format.
+- **Transcript.** Optional, with speaker names. Unnamed speakers appear as Speaker 1, Speaker 2, and so on.
+- **Properties.** Title, date, duration, tags, recording id, and last update time, written as frontmatter.
+- **Filters and filing.** Include and exclude tags choose which recordings sync. A path template with year, month, day, date, title, and id files each note into the folders you want.
 
-1. Open **Settings > Community plugins** in Obsidian.
-2. Select **Browse** and search for **HeyPocket Sync** (or open the [Obsidian Community listing](https://community.obsidian.md/plugins/heypocket-sync)).
-3. Select **Install**, then **Enable**.
+### People and Topics knowledge graph
 
-### Manual
+HeyPocket Mind Map is optional and off until you turn it on. It reads the speakers, tags, and topics already in your recordings and links them with wikilinks, so Graph View connects people to the topics they discuss. Person hubs list their related topics, topic hubs list their related people, and each link shows a recording count. Speaker aliases point a Pocket name at a note you already have, so no duplicate people notes appear.
 
-1. Download `main.js`, `manifest.json`, and `styles.css` from the latest GitHub release.
-2. Create `<vault>/.obsidian/plugins/heypocket-sync/`.
-3. Copy the three files into that folder.
-4. Reload Obsidian and enable HeyPocket Sync under Settings, Community plugins.
+### Obsidian Bases and Daily Notes integration
 
-PowerShell, after the three files are in the current directory:
+- **Bases.** An optional `HeyPocket Recordings.base` file gives you a sortable table of every recording.
+- **Daily Notes.** Link each day's recordings under a heading you choose. The link is added once and the rest of the daily note stays as you wrote it.
+- **Action items rollup.** One note gathers open tasks, grouped by recording, newest first, with a link back to each source note.
+- **Canvas.** The mind map is written as a native Obsidian canvas file.
 
-```powershell
-$pluginDir = "C:\path\to\vault\.obsidian\plugins\heypocket-sync"
-New-Item -ItemType Directory -Force -Path $pluginDir
-Copy-Item main.js, manifest.json, styles.css -Destination $pluginDir
-```
+### Local-first privacy and idempotent sync
 
-A manual install does not update itself.
+- **Local-first.** The plugin has no servers and no telemetry. Notes are written only to your vault, and the only network requests go from your device to Pocket's public API with your own key.
+- **Idempotent.** Notes are matched by recording id anywhere in your vault, so a renamed or moved note still updates and a re-run never creates a duplicate.
+- **Your writing is safe.** The plugin updates only its own managed block. Anything you write outside it is left alone.
 
-### BRAT
+### Mobile and desktop compatibility
 
-1. Install BRAT from community plugins.
-2. Run **BRAT: Add a beta plugin** and enter `https://github.com/CornerstoneCode/heypocket-to-obsidian`.
-3. Enable HeyPocket Sync.
+HeyPocket Sync is not desktop-only. It uses Obsidian's own request API, so the same plugin runs on Windows, macOS, Linux, iOS, and Android with Obsidian 1.5.0 or later.
 
-BRAT installs from GitHub releases, so a published release tag has to exist first. To try the plugin before that, clone the repo, run `npm run build`, and copy the three files into the plugin folder.
+## Frequently asked questions
 
-## API key
+### How do I sync HeyPocket recordings to Obsidian?
+
+Install HeyPocket Sync from **Settings**, **Community plugins**, then create an API key in the Pocket app under **Settings**, **Developer**, **API keys** and paste it into the plugin settings. Run **Sync now** and each recording in your lookback window becomes one Markdown note in the folder you chose. After that, sync runs on startup and every 30 minutes by default.
+
+### Is HeyPocket Sync free?
+
+Yes. The plugin is free, open source, and released under the MIT license, with no paid tier. You still need a Pocket account and an API key, and Pocket sets the price of its own recorder and plans.
+
+### Does HeyPocket Sync require a third-party server or a paid automation tool like Zapier?
+
+No. The plugin runs inside Obsidian, and your device talks directly to Pocket's public API with your own key. There is no relay server, no Zapier or other automation account, and no telemetry.
+
+### What data is imported from HeyPocket into Obsidian?
+
+Each recording's title, date, duration, tags, summary, and action items are imported, along with the assignee and due date when Pocket provides them. The transcript, with speaker names, is included when you turn it on. Audio files are not downloaded.
+
+### Does it work with Obsidian Bases, Canvas, Graph View, and Daily Notes?
+
+Yes, and each one is optional. The plugin can write a `HeyPocket Recordings.base` table for Bases, a mind map canvas for Canvas, wikilinks that connect people, topics, and recordings in Graph View, and links to each day's recordings in your daily note. Opening the canvas requires the core Canvas plugin to be enabled.
+
+### Will syncing again overwrite my edits or create duplicate notes?
+
+No duplicates: notes are matched by recording id anywhere in your vault, so renaming or moving a note does not break the match. A sync rewrites only the managed block between the plugin's markers, plus a few properties it owns. Text you write outside that block, and your other properties, are left alone.
+
+### Does HeyPocket Sync work on Obsidian Mobile?
+
+Yes. The plugin is not desktop-only and works in Obsidian 1.5.0 or later on iOS and Android, with the same notes and settings as desktop. The status bar item is hidden on mobile because Obsidian hides it there.
+
+### Does it work on the free Pocket plan?
+
+The plugin saves whatever summaries, transcripts, and action items the Pocket API returns for your key. Pocket's free plan keeps summaries for a limited time, and the plugin cannot recreate a summary that Pocket no longer returns. Your account must be able to create an API key for sync to sign in.
+
+## Configuration
+
+### API key
 
 1. Open the Pocket app.
 2. Go to Settings, Developer, API keys.
@@ -94,76 +136,7 @@ BRAT installs from GitHub releases, so a published release tag has to exist firs
 
 On Obsidian 1.11.4 and later the key is stored in Obsidian secret storage and is not written to `data.json`. On older versions it is saved in this plugin's `data.json` in plaintext. The settings page says which one is in use.
 
-## Privacy
-
-The plugin runs entirely inside Obsidian. It has no servers and no backend. It collects no telemetry or analytics. The only network requests go from your device to `https://public.heypocketai.com` with your key. Synced notes are written only to your vault. The maintainers never see or store your recordings, notes, or key.
-
-Details, with the code that implements each claim: [PRIVACY.md](PRIVACY.md).
-
-To report a vulnerability, use GitHub private security advisories. See [SECURITY.md](SECURITY.md). Do not include your API key.
-
-## How a sync works
-
-1. The plugin lists recordings from `GET /api/v1/public/recordings`, optionally limited by a UTC start date.
-2. It fetches details for recordings that are new or whose `updated_at` changed.
-3. It creates or updates one Markdown note. Existing notes are matched by `heypocket_id` anywhere in the vault.
-
-**Sync now** skips notes whose `heypocket_updated` is unchanged. **Resync all** rewrites the managed block even when the timestamp matches. If two notes share an id, both are left unchanged and the duplicate is reported.
-
-## Example note
-
-<img src="docs/images/example-note.png" alt="Rendered Markdown note with frontmatter, a summary, action items, and a short transcript. This is a static render of the note format, not a screenshot of Obsidian.">
-
-The image is a static render of the note format below. It is not a screenshot from Obsidian.
-
-```markdown
----
-title: "Team Standup"
-date: "2026-02-17"
-duration: 1800
-tags:
-  - "heypocket"
-  - "meeting"
-heypocket_id: "rec_abc123"
-heypocket_updated: "2026-02-18T12:00:05.000Z"
-source: heypocket
----
-
-<!-- heypocket:start -->
-## Summary
-
-Summary markdown from Pocket.
-
-## Action items
-
-- [ ] Ship v2 by Friday (due 2026-02-20)
-- [x] Send the recap
-
-## Transcript
-
-**Alice:** Let's go over this week's priorities.
-<!-- heypocket:end -->
-
-Write anything you want here. The plugin will not change it.
-```
-
-- `date` is the UTC calendar date of `recording_at`, or `created_at` if the recording time is missing.
-- `duration` is the number returned by the API. Pocket's webhook docs describe that number as seconds. The public recording schema does not label the unit.
-- `tags` always includes `heypocket`, plus the recording's tag names. Tags already on the note are kept.
-- These properties are rewritten: `title`, `date`, `duration`, `tags`, `heypocket_id`, `heypocket_updated`, and `source`. Other properties are left as they are.
-- Transcript and action items are omitted when those settings are off.
-- Current recordings use Pocket's `actions` list (`label`, assignee, due date, and completion). Older recordings use `actionItems` with `title` and optional subtasks. A completed item is `- [x]`. Incomplete is `- [ ]`. Completion is `isCompleted`, `is_completed`, or a status of `DONE` or `COMPLETED`.
-- An assignee or due date is appended when Pocket sends one, for example `(Dana, due 2026-03-01)`. With **Use Obsidian Tasks due-date format** on, that due date is written as `📅 2026-03-01` instead.
-- A transcript speaker name from Pocket is kept. A raw label such as `SPEAKER_00` or `SPEAKER_01` is written as `Speaker 1` or `Speaker 2`.
-- A speaker alias such as `Mike G = People/Mike Gotfryd` links that speaker to the note you already have. The transcript uses a wikilink. Without an alias, the name stays plain text. A mind map link for an unmapped speaker points at `HeyPocket/Mind Map/People/` instead of copying a mapped person into a second note.
-
-File names drop characters that are illegal on Windows. New notes use the note path template inside the folder you chose. If the target name is already used by a different note, the recording id is appended. An existing note is not renamed.
-
-## Settings
-
-<img src="docs/images/settings.png" alt="Static render of the original HeyPocket Sync settings rows: API key, folder, filename pattern, sync on startup, auto-sync interval, include transcript, include action items, how far back, Sync now, and Resync all.">
-
-The image is an earlier static render of the main settings rows. HeyPocket Mind Map and the 1.2.0 rows are in the table below. The API key control in the image is the password field used when Obsidian secret storage is unavailable. On Obsidian 1.11.4 and later that row is Obsidian's secret picker, and the description says the key is not written to `data.json`. The purple button is how Obsidian draws a call-to-action button. This is not a screenshot of the Obsidian app.
+### Settings
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -199,13 +172,66 @@ The Bases file has two tables, All Recordings and Recordings with Tags, sorted b
 
 The list API filters by recording date, not by "changed since last sync". Notes already in the vault are left alone when their recording falls outside the window.
 
+## How a sync works
+
+1. The plugin lists your recordings from Pocket, limited to the lookback window.
+2. It fetches details for recordings that are new or whose last update changed.
+3. It creates or updates one Markdown note per recording, matched by `heypocket_id` anywhere in the vault.
+
+**Sync now** skips notes whose `heypocket_updated` is unchanged. **Resync all** rewrites the managed block even when the timestamp matches. If two notes share an id, both are left unchanged and the duplicate is reported.
+
+## Recording note format
+
+```markdown
+---
+title: "Team Standup"
+date: "2026-02-17"
+duration: 1800
+tags:
+  - "heypocket"
+  - "meeting"
+heypocket_id: "rec_abc123"
+heypocket_updated: "2026-02-18T12:00:05.000Z"
+source: heypocket
+---
+
+<!-- heypocket:start -->
+## Summary
+
+Summary markdown from Pocket.
+
+## Action items
+
+- [ ] Ship v2 by Friday (due 2026-02-20)
+- [x] Send the recap
+
+## Transcript
+
+**Alice:** Let's go over this week's priorities.
+<!-- heypocket:end -->
+
+Write anything you want here. The plugin will not change it.
+```
+
+- `date` is the UTC calendar date of `recording_at`, or `created_at` if the recording time is missing.
+- `duration` is the length value Pocket returns for the recording.
+- `tags` always includes `heypocket`, plus the recording's tag names. Tags already on the note are kept.
+- These properties are rewritten: `title`, `date`, `duration`, `tags`, `heypocket_id`, `heypocket_updated`, and `source`. Other properties are left as they are.
+- Transcript and action items are omitted when those settings are off.
+- A completed action item is written as `- [x]` and an open one as `- [ ]`.
+- An assignee or due date is appended when Pocket sends one, for example `(Dana, due 2026-03-01)`. With **Use Obsidian Tasks due-date format** on, that due date is written as `📅 2026-03-01` instead.
+- A transcript speaker name from Pocket is kept. A raw label such as `SPEAKER_00` or `SPEAKER_01` is written as `Speaker 1` or `Speaker 2`.
+- A speaker alias such as `Mike G = People/Mike Gotfryd` links that speaker to the note you already have. The transcript uses a wikilink. Without an alias, the name stays plain text. A mind map link for an unmapped speaker points at `HeyPocket/Mind Map/People/` instead of copying a mapped person into a second note.
+
+File names drop characters that are illegal on Windows. New notes use the note path template inside the folder you chose. If the target name is already used by a different note, the recording id is appended. An existing note is not renamed.
+
 ## HeyPocket Mind Map
 
 HeyPocket Mind Map is off by default. Turn it on in settings when you want it. It uses only Obsidian's graph and canvas. Writing the canvas file does not require the core Canvas plugin to be enabled, and sync still finishes if that plugin is off. You need the core Canvas plugin enabled to open the canvas.
 
 Three kinds of links are taken from each recording:
 
-- **People.** Named speakers from the transcript `speakerName` field and from the recording's speaker list. Generic labels such as `SPEAKER_00`, `Speaker 1`, and `Me` are skipped. The same name with different capitalization is one person. A speaker alias links that person to a note you already have, and the plugin does not create a second hub for them.
+- **People.** Named speakers from the transcript and from the recording's speaker list. Generic labels such as `SPEAKER_00`, `Speaker 1`, and `Me` are skipped. The same name with different capitalization is one person. A speaker alias links that person to a note you already have, and the plugin does not create a second hub for them.
 - **Tags.** The recording's Pocket tags.
 - **Topics.** Up to five per recording. Headings at `##` and `###` come first, then a phrase that shows up more than once in the title and the summary. Boilerplate headings such as Summary, Action items, Overview, Key takeaways, Transcript, and Next steps are skipped. Different capitalization of the same topic uses one Title Case name, so the wikilink and the hub file match. Acronyms stay uppercase, including API, Q1, B2B, CI/CD, and APIs. A repeated single word is skipped when it already sits inside a multi-word topic, and generic words such as Launch, Review, and Update are not turned into topics. If a recording already has two multi-word topics, it is not padded with extra single words.
 
@@ -225,7 +251,7 @@ The first time a person, topic, or tag appears, the plugin creates a hub note un
 
 ### Canvas
 
-With **Generate Obsidian Canvas** on, sync writes `HeyPocket/Mind Map/HeyPocket Mind Map.canvas`. Recordings are file nodes, so you can open the note from the canvas. People sit in a column on the left, recordings in the center, and topics on the right. Tags sit in their own lane under the recordings, so those edges do not cut across the people and topic cards. People and topics are ordered by the recordings they connect to, which keeps an edge short and horizontal. Each column has a group frame. Cards keep 60px of vertical space so a file title does not cover the card above it. Edges connect each recording to its people, tags, and topics. Recordings are teal (`#108474`), topics are purple (`#A88BFA`), tags are cyan (`#6FBFB4`), and people are slate (`#5E7480`).
+With **Generate Obsidian Canvas** on, sync writes `HeyPocket/Mind Map/HeyPocket Mind Map.canvas`. Recordings are file nodes, so you can open the note from the canvas. People sit in a column on the left, recordings in the center, and topics on the right. Tags sit in their own lane under the recordings, so those edges do not cut across the people and topic cards. People and topics are ordered by the recordings they connect to, which keeps an edge short and horizontal. Each column has a group frame. Edges connect each recording to its people, tags, and topics.
 
 Only the most recent recordings are placed on the canvas. The default cap is 40, so a large vault stays readable. When graph links are on, hub notes are still created for links that fall outside that cap.
 
@@ -233,42 +259,9 @@ The canvas file is generated. The next sync, or **Rebuild HeyPocket Mind Map**, 
 
 **Rebuild HeyPocket Mind Map** refreshes missing hub notes and the canvas from the notes already in the vault. It does not call Pocket.
 
-## Questions
+## Privacy and network
 
-### How do I sync HeyPocket to Obsidian?
-
-Install the plugin, create a Pocket API key under Settings, Developer, API keys, save it in the plugin settings, and run Sync now. Each recording in the lookback window becomes one Markdown note in the folder you chose (default HeyPocket).
-
-### Is it free?
-
-The plugin is free and released under the MIT license. It does not charge you. You still need a Pocket account and an API key. Pocket's device price and Pocket Pro subscription are set by Pocket, not by this project.
-
-### Does it work on mobile?
-
-Yes. `isDesktopOnly` is false, and HTTP uses Obsidian `requestUrl`, which the mobile app supports. You need Obsidian 1.5.0 or later. HeyPocket Mind Map uses the same vault files on mobile. It does not add a network call.
-
-### Does HeyPocket Mind Map send my notes anywhere?
-
-No. People, tags, and topics are read from the recording Pocket already returned and from the notes in your vault. The plugin writes wikilinks and a canvas file. It does not call an AI service for the map, and it does not need another API key.
-
-### Does it work on the free Pocket plan?
-
-This plugin does not check your Pocket plan. It writes whatever summaries, transcripts, and action items the public API returns for your key. Pocket's product page describes a free plan that keeps summaries for 30 days and a paid plan that keeps them for longer. If Pocket no longer returns a summary, this plugin cannot recreate it. Creating a personal API key is documented in the Pocket app under Settings, Developer, API keys. Pocket's plan table also lists organization API keys on a higher tier. If your account cannot create a key, sync cannot sign in.
-
-### How is this different from Pocket's built-in sync?
-
-Pocket's device sync sends audio from the recorder to the Pocket app. This plugin copies the summary, action items, and optional transcript into Markdown notes in your vault. Pocket also offers its own Obsidian connection. This repository is a separate implementation.
-
-## Other ways to get Pocket notes into Obsidian
-
-| Option | What the public page says |
-| --- | --- |
-| Pocket device sync | Sends audio from the recorder to the Pocket app, which produces transcripts, summaries, and action items. [Product page](https://heypocket.com/pages/home) |
-| Pocket Sync | Community plugin that syncs Pocket AI conversations and daily highlights into Markdown notes. A Pocket moderator wrote in April 2026 that an official connection could be added from Pocket Settings, Connections, or from Obsidian. [Thread](https://community.heypocket.com/t/pocket-dictations-to-obsidian-plugin/1680), [listing](https://community.obsidian.md/plugins/pocket-sync) |
-| Pocket Recordings | Community listing: recordings as notes, with transcripts, summaries, action items, and mind maps. [Listing](https://community.obsidian.md/plugins/pocket-recordings) |
-| Manual export or Web Clipper | Community members have described exporting one summary at a time, or clipping a shared Pocket page. [Export](https://community.heypocket.com/t/automating-export-summary-in-pocket-to-obsidian/764), [clipper](https://community.heypocket.com/t/obsidian-web-clipper-share-template/534) |
-
-## Network
+The plugin runs entirely inside Obsidian. It has no servers and no backend, and it collects no telemetry or analytics. The maintainers never see or store your recordings, notes, or key. Details, with the code that implements each claim, are in [PRIVACY.md](PRIVACY.md).
 
 Requests go only to `https://public.heypocketai.com`:
 
@@ -279,29 +272,41 @@ The header is `Authorization: Bearer` and your key. No other host. No telemetry.
 
 A 429 waits for `Retry-After` when Pocket sends one. Otherwise it waits until `x-ratelimit-reset` (Unix seconds), and never longer than 60 seconds. If neither header is usable, it backs off and retries.
 
-## Development
+To report a vulnerability, use GitHub private security advisories. See [SECURITY.md](SECURITY.md). Do not include your API key.
 
-Node.js 22 and npm. Run each command on its own. Windows PowerShell 5.1 does not support `&&`.
+## Alternative installation methods
+
+### Manual
+
+1. Download `main.js`, `manifest.json`, and `styles.css` from the latest GitHub release.
+2. Create `<vault>/.obsidian/plugins/heypocket-sync/`.
+3. Copy the three files into that folder.
+4. Reload Obsidian and enable HeyPocket Sync under **Settings**, **Community plugins**.
+
+PowerShell, after the three files are in the current directory:
 
 ```powershell
-npm install
-npm run lint
-npm run typecheck
-npm test
-npm run build
+$pluginDir = "C:\path\to\vault\.obsidian\plugins\heypocket-sync"
+New-Item -ItemType Directory -Force -Path $pluginDir
+Copy-Item main.js, manifest.json, styles.css -Destination $pluginDir
 ```
 
-`npm run dev` rebuilds `main.js` while you edit. Stop it with Ctrl+C.
+A manual install does not update itself.
 
-`npm run build` typechecks, then writes `main.js`. That file is gitignored. Pushing a tag that exactly matches the `version` in `manifest.json` (for example `1.2.0`, with no `v` prefix) publishes a GitHub release and attaches `main.js`, `manifest.json`, and `styles.css` when those files exist. The release notes are the matching section of `CHANGELOG.md`. If that section is missing, the workflow falls back to generated notes.
+### BRAT
 
-`src/core` does not import Obsidian. `src/main.ts`, `src/settings.ts`, and `src/vault-sync.ts` are the Obsidian adapter.
+1. Install BRAT from community plugins.
+2. Run **BRAT: Add a beta plugin** and enter `https://github.com/CornerstoneCode/heypocket-to-obsidian`.
+3. Enable HeyPocket Sync.
 
-The docs site is [cornerstonecode.github.io/heypocket-to-obsidian](https://cornerstonecode.github.io/heypocket-to-obsidian/). Source is `docs/index.html`.
+## Links
 
-## Contributing
+- [Project website](https://cornerstonecode.github.io/heypocket-to-obsidian/)
+- [Community directory page](https://community.obsidian.md/plugins/heypocket-sync)
+- [Changelog](CHANGELOG.md) and [releases](https://github.com/CornerstoneCode/heypocket-to-obsidian/releases)
+- [Contributing](CONTRIBUTING.md)
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Do not include API keys, `.env` files, or `data.json`.
+HeyPocket Sync is not affiliated with or endorsed by HeyPocket or Obsidian. HeyPocket, Pocket, and Obsidian are trademarks of their respective owners.
 
 ## License
 

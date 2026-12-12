@@ -1,37 +1,55 @@
-# Every conversation, already in your notes.
+# HeyPocket to Obsidian, synced automatically.
 
-HeyPocket Sync places the summary and the action items from each Pocket recording into your Obsidian vault. You stay in the room. The note is there when you sit down.
+HeyPocket Sync is a free, local-first Obsidian plugin. It turns every HeyPocket (Pocket AI) voice recording into a Markdown note with the summary, action items, and optional transcript, then links the people and topics across your meetings.
 
-It is free and open source. It is not affiliated with or endorsed by HeyPocket or Obsidian.
+It is free and open source under the MIT license. It is not affiliated with or endorsed by HeyPocket or Obsidian.
 
-## How it works
+Install it from the community directory: https://community.obsidian.md/plugins/heypocket-sync
 
-1. Record as usual. Pocket prepares the summary and the action items.
-2. Connect once. Add a key from the Pocket app. It stays on your device.
-3. Find the note. Each recording becomes one note. The next sync updates that same note. Completed action items stay checked, and unnamed speakers are labeled Speaker 1, Speaker 2, and so on. You can also link the day in your daily note, gather open tasks on one page, or open a table of every recording.
+## Quick start
 
-HeyPocket Mind Map is off until you turn it on. It links the people, tags, and topics in those notes, on your device, and can place the same links on an Obsidian canvas.
+1. Install the plugin. In Obsidian, open Settings, Community plugins, Browse, and search for HeyPocket Sync.
+2. Add your Pocket key. Create an API key in the Pocket app under Settings, Developer, API keys, and paste it into the plugin settings. It stays on your device.
+3. Run Sync now. Each recording becomes one note, and the next sync updates that same note. Completed action items stay checked, and unnamed speakers are labeled Speaker 1, Speaker 2, and so on.
+
+HeyPocket Mind Map is off until you turn it on. It links the people, tags, and topics in those notes, on your device, and can place the same links on an Obsidian canvas. You can also link the day in your daily note, gather open tasks on one page, or open a table of every recording.
 
 ## Privacy
 
 Your notes never touch our servers. We don't have any. The plugin runs inside Obsidian. The only connection is from your device to Pocket, with your own key.
 
-## Questions
+## Frequently asked questions
 
-### How do I get my Pocket recordings into Obsidian?
+### How do I sync HeyPocket recordings to Obsidian?
 
-Install HeyPocket Sync, add a key from the Pocket app, and choose Sync now. Each recording becomes a note in your vault. Later syncs update that same note.
+Install HeyPocket Sync from Settings, Community plugins, then create an API key in the Pocket app under Settings, Developer, API keys and paste it into the plugin settings. Run Sync now and each recording in your lookback window becomes one Markdown note in the folder you chose. After that, sync runs on startup and every 30 minutes by default.
 
-### Is it free?
+### Is HeyPocket Sync free?
 
-Yes. The plugin is free and open source. Pocket's recorder and Pocket's own plans are separate, and this project does not charge you.
+Yes. The plugin is free, open source, and released under the MIT license, with no paid tier. You still need a Pocket account and an API key, and Pocket sets the price of its own recorder and plans.
 
-### Does it work on my phone?
+### Does HeyPocket Sync require a third-party server or a paid automation tool like Zapier?
 
-Yes. It runs in Obsidian on phones and computers.
+No. The plugin runs inside Obsidian, and your device talks directly to Pocket's public API with your own key. There is no relay server, no Zapier or other automation account, and no telemetry.
 
-### What about Pocket's free plan?
+### What data is imported from HeyPocket into Obsidian?
 
-If Pocket gives you a key and still has the summary, the plugin can save it. Pocket keeps free-plan summaries for a limited time. The README has the details.
+Each recording's title, date, duration, tags, summary, and action items are imported, along with the assignee and due date when Pocket provides them. The transcript, with speaker names, is included when you turn it on. Audio files are not downloaded.
 
-Technical details: https://github.com/CornerstoneCode/heypocket-to-obsidian#readme
+### Does it work with Obsidian Bases, Canvas, Graph View, and Daily Notes?
+
+Yes, and each one is optional. The plugin can write a HeyPocket Recordings.base table for Bases, a mind map canvas for Canvas, wikilinks that connect people, topics, and recordings in Graph View, and links to each day's recordings in your daily note. Opening the canvas requires the core Canvas plugin to be enabled.
+
+### Will syncing again overwrite my edits or create duplicate notes?
+
+No duplicates: notes are matched by recording id anywhere in your vault, so renaming or moving a note does not break the match. A sync rewrites only the managed block between the plugin's markers, plus a few properties it owns. Text you write outside that block, and your other properties, are left alone.
+
+### Does HeyPocket Sync work on Obsidian Mobile?
+
+Yes. The plugin is not desktop-only and works in Obsidian 1.5.0 or later on iOS and Android, with the same notes and settings as desktop. The status bar item is hidden on mobile because Obsidian hides it there.
+
+### Does it work on the free Pocket plan?
+
+The plugin saves whatever summaries, transcripts, and action items the Pocket API returns for your key. Pocket's free plan keeps summaries for a limited time, and the plugin cannot recreate a summary that Pocket no longer returns. Your account must be able to create an API key for sync to sign in.
+
+Source and documentation: https://github.com/CornerstoneCode/heypocket-to-obsidian#readme
