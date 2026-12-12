@@ -1,5 +1,11 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
-  - name: Pocket API docs
-    url: https://docs.heypocketai.com/docs/api
-    about: Official HeyPocket public API reference. Do not send API keys.
+  - name: HeyPocket Sync community directory page
+    url: https://community.obsidian.md/plugins/heypocket-sync
+    about: Install the plugin, check the current version, and read the listing in the Obsidian community directory.
+  - name: README and FAQ
+    url: https://github.com/CornerstoneCode/heypocket-to-obsidian#readme
+    about: Setup steps, settings reference, and answers to common questions.
+  - name: Report a security issue privately
+    url: https://github.com/CornerstoneCode/heypocket-to-obsidian/security/advisories/new
+    about: Use a private security advisory for vulnerabilities. Do not include your API key.
