@@ -31,7 +31,7 @@ vi.mock("obsidian", () => {
 });
 
 import { TFile, TFolder } from "obsidian";
-import { readNoteIdentity, renderNewNote, type Recording } from "../src/core";
+import { NoteIndex, readNoteIdentity, renderNewNote, type Recording } from "../src/core";
 import { runVaultSync, type VaultSyncSettings } from "../src/vault-sync";
 import { teamStandupRecording } from "./fixtures";
 
@@ -48,13 +48,29 @@ function fakeVault(): FakeVault {
 	const folders = new Set<string>();
 	const uncached = new Set<string>();
 	const writes: string[] = [];
-	const fileObj = (path: string): TFile => Object.assign(Object.create(TFile.prototype) as TFile, { path });
+	const fileObj = (path: string): TFile => Object.assign(Object.create(TFile.prototype) as TFile, { path, extension: path.split(".").pop() ?? "" });
+	// A folder node lists its children the way Obsidian does, so the folder walk finds notes.
+	const folderObj = (path: string): TFolder => {
+		const prefix = path === "" ? "" : path + "/";
+		const direct = new Set<string>();
+		const subfolders = new Set<string>();
+		for (const key of files.keys()) {
+			if (!key.startsWith(prefix)) continue;
+			const rest = key.slice(prefix.length);
+			const slash = rest.indexOf("/");
+			if (slash === -1) direct.add(key);
+			else subfolders.add(prefix + rest.slice(0, slash));
+		}
+		return Object.assign(Object.create(TFolder.prototype) as TFolder, {
+			path,
+			children: [...[...direct].map(fileObj), ...[...subfolders].map(folderObj)],
+		});
+	};
 	const vault = {
-		getMarkdownFiles: () => [...files.keys()].filter((path) => path.endsWith(".md")).map(fileObj),
-		getFiles: () => [...files.keys()].map(fileObj),
+		getRoot: () => folderObj(""),
 		getAbstractFileByPath: (path: string) => {
 			if (files.has(path)) return fileObj(path);
-			if (folders.has(path)) return Object.assign(Object.create(TFolder.prototype) as TFolder, { path });
+			if (folders.has(path) || [...files.keys()].some((key) => key.startsWith(path + "/"))) return folderObj(path);
 			return null;
 		},
 		read: async (file: { path: string }) => files.get(file.path) ?? "",
@@ -252,5 +268,118 @@ describe("runVaultSync multi-device safety", () => {
 		const result = await runVaultSync(vault.app, settings(), { force: false, reason: "manual", now });
 		expect(result.ok).toBe(false);
 		expect(vault.files.get(path)).toBe("# Someone else's note\n");
+	});
+});
+
+describe("runVaultSync moved notes without a vault listing", () => {
+	const homePath = "HeyPocket/2026-02-17 Team Standup.md";
+	const movedPath = "Archive/Standup.md";
+
+	function move(vault: FakeVault, from: string, to: string): void {
+		vault.files.set(to, vault.files.get(from) ?? "");
+		vault.files.delete(from);
+	}
+
+	it("keeps updating a note that was moved out of the folder, found through the saved path", async () => {
+		serve([teamStandupRecording()]);
+		const vault = fakeVault();
+		const noteIndex = new NoteIndex();
+		await runVaultSync(vault.app, settings(), { force: false, reason: "manual", now, noteIndex });
+		expect(noteIndex.get("rec_abc123")).toBe(homePath);
+
+		move(vault, homePath, movedPath);
+		noteIndex.rename(homePath, movedPath);
+		const result = await runVaultSync(vault.app, settings(), { force: true, reason: "manual", now, noteIndex });
+		expect(result.ok).toBe(true);
+		expect(result.created).toBe(0);
+		expect([...vault.files.keys()]).toEqual([movedPath]);
+		expect(noteIndex.get("rec_abc123")).toBe(movedPath);
+	});
+
+	it("never creates a second note across repeated runs after a move", async () => {
+		serve([teamStandupRecording()]);
+		const vault = fakeVault();
+		const noteIndex = new NoteIndex();
+		await runVaultSync(vault.app, settings(), { force: false, reason: "manual", now, noteIndex });
+		move(vault, homePath, movedPath);
+		noteIndex.rename(homePath, movedPath);
+		for (let run = 0; run < 3; run += 1) {
+			const result = await runVaultSync(vault.app, settings(), { force: run === 1, reason: "manual", now, noteIndex });
+			expect(result.ok).toBe(true);
+			expect(result.created).toBe(0);
+		}
+		expect([...vault.files.keys()]).toEqual([movedPath]);
+		expect(notices.filter((message) => message.includes("duplicate"))).toEqual([]);
+	});
+
+	it("survives a restart because the index is plain saved data", async () => {
+		serve([teamStandupRecording()]);
+		const vault = fakeVault();
+		const first = new NoteIndex();
+		await runVaultSync(vault.app, settings(), { force: false, reason: "manual", now, noteIndex: first });
+		move(vault, homePath, movedPath);
+		first.rename(homePath, movedPath);
+		const restored = new NoteIndex(JSON.parse(JSON.stringify(first.toJSON())));
+		const result = await runVaultSync(vault.app, settings(), { force: true, reason: "manual", now, noteIndex: restored });
+		expect(result.created).toBe(0);
+		expect([...vault.files.keys()]).toEqual([movedPath]);
+	});
+
+	it("drops an entry whose file is gone and creates the note again", async () => {
+		serve([teamStandupRecording()]);
+		const vault = fakeVault();
+		const noteIndex = new NoteIndex({ rec_abc123: "Archive/deleted.md" });
+		const result = await runVaultSync(vault.app, settings(), { force: false, reason: "manual", now, noteIndex });
+		expect(result.created).toBe(1);
+		expect([...vault.files.keys()]).toEqual([homePath]);
+		expect(noteIndex.get("rec_abc123")).toBe(homePath);
+	});
+
+	it("does not trust an entry whose file now carries a different recording id", async () => {
+		serve([teamStandupRecording()]);
+		const vault = fakeVault();
+		const other = renderNewNote(teamStandupRecording({ id: "rec_other", title: "Other call" }), {
+			includeTranscript: false,
+			includeActionItems: true,
+		});
+		vault.files.set("Archive/Reused.md", other);
+		const noteIndex = new NoteIndex({ rec_abc123: "Archive/Reused.md" });
+		const result = await runVaultSync(vault.app, settings(), { force: false, reason: "manual", now, noteIndex });
+		expect(result.created).toBe(1);
+		expect(vault.files.get("Archive/Reused.md")).toBe(other);
+		expect(noteIndex.get("rec_abc123")).toBe(homePath);
+	});
+
+	it("does not trust an entry whose file has no recording id at all", async () => {
+		serve([teamStandupRecording()]);
+		const vault = fakeVault();
+		vault.files.set("Archive/Plain.md", "# Just a note\n");
+		const noteIndex = new NoteIndex({ rec_abc123: "Archive/Plain.md" });
+		const result = await runVaultSync(vault.app, settings(), { force: false, reason: "manual", now, noteIndex });
+		expect(result.created).toBe(1);
+		expect(vault.files.get("Archive/Plain.md")).toBe("# Just a note\n");
+	});
+
+	it("reads the moved note's id directly when Obsidian has not indexed it yet", async () => {
+		const recording = teamStandupRecording();
+		serve([recording]);
+		const vault = fakeVault();
+		vault.files.set(movedPath, renderNewNote(recording, { includeTranscript: false, includeActionItems: true }));
+		vault.uncached.add(movedPath);
+		const noteIndex = new NoteIndex({ rec_abc123: movedPath });
+		const result = await runVaultSync(vault.app, settings(), { force: true, reason: "manual", now, noteIndex });
+		expect(result.created).toBe(0);
+		expect([...vault.files.keys()]).toEqual([movedPath]);
+	});
+
+	it("runs with no index passed in and never lists the vault", async () => {
+		serve([teamStandupRecording()]);
+		const vault = fakeVault();
+		const vaultApi = vault.app.vault as unknown as Record<string, unknown>;
+		expect(vaultApi["getMarkdownFiles"]).toBeUndefined();
+		expect(vaultApi["getFiles"]).toBeUndefined();
+		const result = await runVaultSync(vault.app, settings(), { force: false, reason: "manual", now });
+		expect(result.ok).toBe(true);
+		expect(result.created).toBe(1);
 	});
 });

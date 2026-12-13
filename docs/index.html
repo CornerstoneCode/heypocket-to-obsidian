@@ -48,7 +48,7 @@
           "https://github.com/CornerstoneCode/heypocket-to-obsidian",
           "https://community.obsidian.md/plugins/heypocket-sync"
         ],
-        "softwareVersion": "1.3.1",
+        "softwareVersion": "1.3.2",
         "softwareRequirements": "Obsidian 1.5.0 or later and a HeyPocket (Pocket AI) account with an API key",
         "description": "HeyPocket Sync is a free, MIT-licensed Obsidian plugin that syncs HeyPocket (Pocket AI) voice recordings into Markdown notes with summaries, action items, optional transcripts, and a people and topics knowledge graph. It runs locally inside Obsidian on desktop and mobile.",
         "image": "https://cornerstonecode.github.io/heypocket-to-obsidian/social-preview.png",
@@ -151,7 +151,7 @@
             "name": "Will syncing again overwrite my edits or create duplicate notes?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No duplicates: notes are matched by recording id anywhere in your vault, so renaming or moving a note, or changing the notes folder, does not break the match. A sync rewrites only the managed block between the plugin's markers, plus a few properties it owns. Text you write outside that block, and your other properties, are left alone."
+              "text": "No duplicates: notes are matched by recording id, and the plugin remembers where each note lives, so renaming or moving a note, or changing the notes folder, does not break the match. It never scans your whole vault. A sync rewrites only the managed block between the plugin's markers, plus a few properties it owns. Text you write outside that block, and your other properties, are left alone."
             }
           },
           {
@@ -707,7 +707,7 @@
         </details>
         <details>
           <summary>Will syncing again overwrite my edits or create duplicate notes?</summary>
-          <p>No duplicates: notes are matched by recording id anywhere in your vault, so renaming or moving a note, or changing the notes folder, does not break the match. A sync rewrites only the managed block between the plugin's markers, plus a few properties it owns. Text you write outside that block, and your other properties, are left alone.</p>
+          <p>No duplicates: notes are matched by recording id, and the plugin remembers where each note lives, so renaming or moving a note, or changing the notes folder, does not break the match. It never scans your whole vault. A sync rewrites only the managed block between the plugin's markers, plus a few properties it owns. Text you write outside that block, and your other properties, are left alone.</p>
         </details>
         <details>
           <summary>Does HeyPocket Sync work on Obsidian Mobile?</summary>

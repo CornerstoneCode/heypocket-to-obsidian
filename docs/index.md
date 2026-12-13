@@ -42,7 +42,7 @@ Yes. Bases tables, Graph View links, and the mind map canvas are on for new inst
 
 ### Will syncing again overwrite my edits or create duplicate notes?
 
-No duplicates: notes are matched by recording id anywhere in your vault, so renaming or moving a note, or changing the notes folder, does not break the match. A sync rewrites only the managed block between the plugin's markers, plus a few properties it owns. Text you write outside that block, and your other properties, are left alone.
+No duplicates: notes are matched by recording id, and the plugin remembers where each note lives, so renaming or moving a note, or changing the notes folder, does not break the match. It never scans your whole vault. A sync rewrites only the managed block between the plugin's markers, plus a few properties it owns. Text you write outside that block, and your other properties, are left alone.
 
 ### Does HeyPocket Sync work on Obsidian Mobile?
 

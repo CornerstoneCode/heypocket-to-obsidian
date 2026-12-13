@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { App, PluginManifest, SettingDefinitionItem } from "obsidian";
 
-const { notices, intervals, commands, createdSettings, statusText } = vi.hoisted(() => ({
+const { notices, intervals, commands, createdSettings, statusText, vaultHandlers, savedData } = vi.hoisted(() => ({
+	// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- the hoisted generic infers a narrower type without it
+	vaultHandlers: {} as Record<string, ((...args: unknown[]) => void) | undefined>,
+	savedData: [] as unknown[],
 	notices: [] as string[],
 	intervals: [] as { fn: () => void; ms: number }[],
 	commands: [] as { id: string; name: string }[],
@@ -140,7 +143,11 @@ vi.mock("obsidian", () => {
 			return null;
 		}
 
-		async saveData(): Promise<void> {}
+		async saveData(data: unknown): Promise<void> {
+			savedData.push(data);
+		}
+
+		registerEvent(): void {}
 
 		addSettingTab(): void {}
 
@@ -186,7 +193,10 @@ vi.mock("obsidian", () => {
 
 	class SecretComponent {}
 
-	class TFile {}
+	class TFile {
+		path = "";
+		extension = "md";
+	}
 
 	class TFolder {}
 
@@ -199,6 +209,7 @@ vi.mock("obsidian", () => {
 		TFile,
 		TFolder,
 		FakeEl,
+		debounce: (fn: () => void) => fn,
 		requireApiVersion: () => false,
 		normalizePath: (path: string) => {
 			const parts: string[] = [];
@@ -218,6 +229,7 @@ vi.mock("obsidian", () => {
 	};
 });
 
+import { TFile } from "obsidian";
 import HeyPocketSyncPlugin, { DEFAULT_SETTINGS } from "../src/main";
 import { HeyPocketSettingTab } from "../src/settings";
 
@@ -240,6 +252,16 @@ function createPlugin(data: unknown): {
 			onLayoutReady(callback: () => void) {
 				layoutCallbacks.push(callback);
 			},
+		},
+		vault: {
+			on(name: string, handler: (...args: unknown[]) => void) {
+				vaultHandlers[name] = handler;
+				return { name };
+			},
+		},
+		metadataCache: {
+			getFileCache: (file: { path: string }) =>
+				file.path.startsWith("Archive/") ? { frontmatter: { heypocket_id: "rec_moved" } } : null,
 		},
 	};
 	const plugin = new HeyPocketSyncPlugin(app as unknown as App, manifest);
@@ -753,5 +775,44 @@ describe("1.4.0 power-user settings", () => {
 		expect(readme).toContain("| Custom note template | empty |");
 		expect(readme).toContain("## Custom note templates");
 		expect(readme).toContain("## Multi-device sync");
+	});
+});
+
+
+describe("remembered note paths", () => {
+	it("restores saved paths, follows rename and delete events, and saves them with the settings", async () => {
+		const { plugin } = createPlugin({ noteIndex: { rec_a: "HeyPocket/a.md", rec_b: "HeyPocket/b.md" } });
+		await plugin.onload();
+		expect((plugin.settings as unknown as Record<string, unknown>)["noteIndex"]).toBeUndefined();
+		savedData.length = 0;
+
+		const renamed = Object.assign(new TFile(), { path: "Archive/a.md" });
+		vaultHandlers["rename"]?.(renamed, "HeyPocket/a.md");
+		const adopted = Object.assign(new TFile(), { path: "Archive/new.md" });
+		vaultHandlers["rename"]?.(adopted, "Inbox/new.md");
+		vaultHandlers["delete"]?.({ path: "HeyPocket/b.md" });
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		const saved = savedData.at(-1) as { noteIndex: Record<string, string>; folder: string };
+		expect(saved.noteIndex).toEqual({ rec_a: "Archive/a.md", rec_moved: "Archive/new.md" });
+		expect(saved.folder).toBe("HeyPocket");
+	});
+
+	it("keeps the saved paths when settings are saved", async () => {
+		const { plugin } = createPlugin({ noteIndex: { rec_a: "HeyPocket/a.md" } });
+		await plugin.loadSettings();
+		savedData.length = 0;
+		await plugin.saveSettings();
+		expect((savedData.at(-1) as { noteIndex: Record<string, string> }).noteIndex).toEqual({ rec_a: "HeyPocket/a.md" });
+	});
+
+	it("starts with an empty index for a new install or unusable saved data", async () => {
+		for (const data of [null, { noteIndex: "broken" }, { noteIndex: [1, 2] }]) {
+			const { plugin } = createPlugin(data);
+			await plugin.loadSettings();
+			savedData.length = 0;
+			await plugin.saveSettings();
+			expect((savedData.at(-1) as { noteIndex: Record<string, string> }).noteIndex).toEqual({});
+		}
 	});
 });

@@ -30,10 +30,10 @@ describe("community plugin manifest", () => {
 		isDesktopOnly: boolean;
 	};
 
-	it("points authorUrl at the GitHub profile and keeps the 1.3.1 release fields aligned", () => {
+	it("points authorUrl at the GitHub profile and keeps the 1.3.2 release fields aligned", () => {
 		expect(manifest.id).toBe("heypocket-sync");
 		expect(manifest.name).toBe("HeyPocket Sync");
-		expect(manifest.version).toBe("1.3.1");
+		expect(manifest.version).toBe("1.3.2");
 		expect(manifest.version).toMatch(SEMVER);
 		expect(manifest.minAppVersion).toBe("1.5.0");
 		expect(manifest.minAppVersion).toMatch(SEMVER);
@@ -56,12 +56,40 @@ describe("community plugin manifest", () => {
 describe("release workflow", () => {
 	const workflow = readFileSync(".github/workflows/release.yml", "utf8");
 
-	it("publishes a release only when the tag matches manifest.json and attaches files that exist", () => {
-		expect(workflow).not.toContain("--draft");
+	it("checks that the tag matches manifest.json and that every release file exists", () => {
 		expect(workflow).toContain("require('./manifest.json').version");
 		expect(workflow).toContain('if [ "$tag" != "$version" ]');
-		expect(workflow).toContain('if [ -f "$file" ]');
-		expect(workflow).toContain("main.js manifest.json styles.css");
+		expect(workflow).toContain('if [ ! -s "$file" ]');
+		expect(workflow).toContain("for file in main.js manifest.json styles.css");
+	});
+
+	it("attests all three assets, then uploads them to a draft, verifies, and only then publishes", () => {
+		const attest = workflow.indexOf("actions/attest-build-provenance");
+		const create = workflow.indexOf("gh release create");
+		const verify = workflow.indexOf("gh attestation verify");
+		const publish = workflow.indexOf("--draft=false");
+		expect(attest).toBeGreaterThan(-1);
+		expect(create).toBeGreaterThan(attest);
+		expect(verify).toBeGreaterThan(create);
+		expect(publish).toBeGreaterThan(verify);
+		const subjects = workflow.slice(attest, create);
+		for (const file of ["main.js", "manifest.json", "styles.css"]) expect(subjects).toContain(file);
+		expect(workflow).toMatch(/subject-path: \|\n\s+main\.js\n\s+manifest\.json\n\s+styles\.css/);
+	});
+
+	it("never creates a release that is public before its assets are attached", () => {
+		const creates = workflow.match(/gh release create[^\n]*\n(?:\s+--[^\n]*\n|\s+main\.js[^\n]*\n)*/g) ?? [];
+		expect(creates.length).toBeGreaterThan(0);
+		for (const command of creates) {
+			expect(command).toContain("--draft");
+			expect(command).toContain("main.js manifest.json styles.css");
+		}
+		expect(workflow).toContain("gh release edit");
+		expect(workflow).not.toContain("--prerelease");
+	});
+
+	it("keeps the workflow free of em dashes and en dashes", () => {
+		expect(workflow).not.toMatch(/[\u2013\u2014]/);
 	});
 });
 
