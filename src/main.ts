@@ -1,10 +1,11 @@
-import { Notice, Plugin, normalizePath } from "obsidian";
+import { Notice, Plugin, TFile, debounce, normalizePath } from "obsidian";
 import {
 	DEFAULT_MIND_MAP_FOLDER,
 	DEFAULT_MIND_MAP_MAX_RECORDINGS,
 	dateRangeFromLookbackDays,
 	filenamePatternToTemplate,
 	isSyncDateRange,
+	NoteIndex,
 	normalizeSinceDate,
 	type SyncDateRange,
 	formatStatusBar,
@@ -87,6 +88,9 @@ export const DEFAULT_SETTINGS: HeyPocketSettings = {
 
 export default class HeyPocketSyncPlugin extends Plugin {
 	settings: HeyPocketSettings = { ...DEFAULT_SETTINGS };
+	/** Where each recording note was last seen. Saved with the settings, never read from the whole vault. */
+	private noteIndex = new NoteIndex();
+	private readonly saveIndexSoon = debounce(() => void this.persistNoteIndex(), 2000, true);
 	private syncing = false;
 	private unloaded = false;
 	private autoSyncId: number | null = null;
@@ -96,6 +100,7 @@ export default class HeyPocketSyncPlugin extends Plugin {
 		await this.loadSettings();
 		await this.migrateLegacyApiKey();
 
+		this.registerNoteIndexEvents();
 		this.addSettingTab(new HeyPocketSettingTab(this.app, this));
 		this.addCommand({
 			id: "sync-now",
@@ -148,6 +153,7 @@ export default class HeyPocketSyncPlugin extends Plugin {
 
 	onunload(): void {
 		this.unloaded = true;
+		if (this.noteIndex.needsSave) void this.persistNoteIndex();
 		if (this.autoSyncId !== null) {
 			window.clearInterval(this.autoSyncId);
 			this.autoSyncId = null;
@@ -155,8 +161,10 @@ export default class HeyPocketSyncPlugin extends Plugin {
 	}
 
 	async loadSettings(): Promise<void> {
-		const data = (await this.loadData()) as Partial<HeyPocketSettings> | null;
+		const data = (await this.loadData()) as (Partial<HeyPocketSettings> & { noteIndex?: unknown }) | null;
+		this.noteIndex = new NoteIndex(data?.noteIndex);
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, data ?? {});
+		delete (this.settings as { noteIndex?: unknown }).noteIndex;
 		this.settings.apiKey = typeof this.settings.apiKey === "string" ? this.settings.apiKey : "";
 		this.settings.apiKeySecretName =
 			typeof this.settings.apiKeySecretName === "string" ? this.settings.apiKeySecretName : "";
@@ -215,13 +223,49 @@ export default class HeyPocketSyncPlugin extends Plugin {
 	}
 
 	async saveSettings(): Promise<void> {
-		const stored: HeyPocketSettings = {
-			...this.settings,
-			apiKey: this.settings.apiKeySecretName.trim() ? "" : this.settings.apiKey,
-		};
+		const stored = this.storedData();
 		this.settings.apiKey = stored.apiKey;
 		await this.saveData(stored);
+		this.noteIndex.markSaved();
 		this.scheduleAutoSync();
+	}
+
+	private storedData(): HeyPocketSettings & { noteIndex: Record<string, string> } {
+		return {
+			...this.settings,
+			apiKey: this.settings.apiKeySecretName.trim() ? "" : this.settings.apiKey,
+			noteIndex: this.noteIndex.toJSON(),
+		};
+	}
+
+	private async persistNoteIndex(): Promise<void> {
+		if (!this.noteIndex.needsSave) return;
+		await this.saveData(this.storedData());
+		this.noteIndex.markSaved();
+	}
+
+	/**
+	 * Keep the remembered note paths current. A rename or move updates the path, a delete drops it,
+	 * and a note that carries a heypocket_id is remembered where it lands, so a note moved out of
+	 * the notes folder is still found on the next sync.
+	 */
+	private registerNoteIndexEvents(): void {
+		this.registerEvent(
+			this.app.vault.on("rename", (file, oldPath) => {
+				this.noteIndex.rename(oldPath, file.path);
+				if (file instanceof TFile && file.extension === "md") {
+					const id: unknown = this.app.metadataCache.getFileCache(file)?.frontmatter?.["heypocket_id"];
+					if (typeof id === "string" && id.trim()) this.noteIndex.set(id, file.path);
+				}
+				if (this.noteIndex.needsSave) this.saveIndexSoon();
+			}),
+		);
+		this.registerEvent(
+			this.app.vault.on("delete", (file) => {
+				this.noteIndex.removePath(file.path);
+				if (this.noteIndex.needsSave) this.saveIndexSoon();
+			}),
+		);
 	}
 
 	resolveApiKey(): string {
@@ -276,8 +320,9 @@ export default class HeyPocketSyncPlugin extends Plugin {
 					mindMapCanvas: this.settings.mindMapCanvas,
 					mindMapMaxRecordings: this.settings.mindMapMaxRecordings,
 				},
-				options,
+				{ ...options, noteIndex: this.noteIndex },
 			);
+			await this.persistNoteIndex();
 			this.renderStatus(result.ok ? "synced" : "failed", new Date());
 		} catch {
 			this.renderStatus("failed");

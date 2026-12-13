@@ -2,11 +2,10 @@ import { Notice, TFile, TFolder, normalizePath, requestUrl, requireApiVersion, t
 import {
 	DEFAULT_MIND_MAP_FOLDER,
 	PocketApiError,
+	NoteIndex,
 	PocketClient,
 	connectionFailureMessage,
 	connectionSuccessMessage,
-	indexExistingNotes,
-	missingNoteIds,
 	needsTranscriptDetail,
 	filterRecordings,
 	formatSyncSummary,
@@ -38,7 +37,7 @@ import {
 	type SpeakerAlias,
 	type SyncDateRange,
 } from "./core";
-import { filesInFolder, markdownFilesInFolder, vaultWideMarkdownFiles } from "./vault-scope";
+import { filesInFolder, markdownFilesInFolder } from "./vault-scope";
 import { linkRecordingsIntoDailyNotes, writeActionItemsRollup, writeBasesView, type DailyLinkInput } from "./vault-features";
 
 export interface VaultSyncSettings {
@@ -93,6 +92,11 @@ export interface VaultSyncOptions {
 	force: boolean;
 	reason: "manual" | "startup" | "interval";
 	now?: Date;
+	/**
+	 * Where each recording note was last seen, for finding a note that was moved out of the notes
+	 * folder. The plugin keeps it current from rename and delete events and saves it with its data.
+	 */
+	noteIndex?: NoteIndex;
 }
 
 const DEFAULT_FOLDER = "HeyPocket";
@@ -147,10 +151,12 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 	const outOfRangeIds = new Set(listFilter.outOfRange.map((item) => item.id));
 	const visible = listFilter.kept;
 	const wantedIds = visible.map((recording) => recording.id);
+	const noteIndex = options.noteIndex ?? new NoteIndex();
 	const scopedNotes = await indexNotes(markdownFilesInFolder(app, folder), app);
-	// The vault-wide lookup runs only when a wanted recording is not in the notes folder.
-	const vaultWideNotes = missingNoteIds(wantedIds, scopedNotes).size > 0 ? await indexNotes(vaultWideMarkdownFiles(app), app) : [];
-	const existing = indexExistingNotes({ wantedIds, scoped: scopedNotes, loadVaultWide: () => vaultWideNotes });
+	for (const note of scopedNotes) noteIndex.set(note.heypocketId, note.path);
+	// A note moved out of the notes folder is found by its remembered path, never by listing the vault.
+	const movedNotes = await notesFromIndex(app, noteIndex, wantedIds, scopedNotes);
+	const existing = [...scopedNotes, ...movedNotes];
 	const selection = selectForFetch(visible, existing, options.force);
 	const fetched: Recording[] = [];
 	const errors: string[] = [];
@@ -217,6 +223,7 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 			if (outcome === "created") created += 1;
 			else if (outcome === "updated") updated += 1;
 			else unchanged += 1;
+			noteIndex.set(action.recording.id, path);
 			linked.push({ path, recording: action.recording });
 			if (settings.enableMindMap) freshEntries.push(await syncedMindMapEntry(app, action.recording, path, entryOptions));
 		} catch (error) {
@@ -233,6 +240,7 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 		try {
 			if (await mergeIfChanged(app, file, action.recording, renderOptions)) updated += 1;
 			else unchanged += 1;
+			noteIndex.set(action.recording.id, file.path);
 			linked.push({ path: action.path, recording: action.recording });
 			if (settings.enableMindMap) freshEntries.push(await syncedMindMapEntry(app, action.recording, file.path, entryOptions));
 		} catch (error) {
@@ -509,6 +517,41 @@ async function obsidianRequest(request: HttpRequest): Promise<HttpResponse> {
 		headers: normalizeHeaders(response.headers),
 		body: response.text,
 	};
+}
+
+/**
+ * Notes for wanted recordings that are not in the notes folder, found through the remembered
+ * path. An entry is trusted only when the file is still there and its own heypocket_id matches.
+ * A missing file or a different id means the entry is stale, so it is dropped.
+ */
+async function notesFromIndex(
+	app: App,
+	noteIndex: NoteIndex,
+	wantedIds: readonly string[],
+	scoped: readonly ExistingNote[],
+): Promise<ExistingNote[]> {
+	const found = new Set(scoped.map((note) => note.heypocketId.trim()));
+	const notes: ExistingNote[] = [];
+	for (const rawId of wantedIds) {
+		const id = rawId.trim();
+		if (!id || found.has(id)) continue;
+		const path = noteIndex.get(id);
+		if (!path) continue;
+		const file = app.vault.getAbstractFileByPath(normalizePath(path));
+		if (!(file instanceof TFile)) {
+			noteIndex.delete(id);
+			continue;
+		}
+		const [note] = await indexNotes([file], app);
+		if (note && note.heypocketId.trim() === id) {
+			found.add(id);
+			notes.push(note);
+			noteIndex.set(id, file.path);
+		} else {
+			noteIndex.delete(id);
+		}
+	}
+	return notes;
 }
 
 /**

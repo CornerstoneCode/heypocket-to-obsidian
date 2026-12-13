@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.2 - 2026-12-13
+
+### Releases
+
+- A release is now built as a draft. The workflow attests main.js, manifest.json, and styles.css, uploads all three to the draft, checks that every asset is attached with the digest it built and that every attestation verifies, and only then publishes. A release is never public with assets missing, so the Obsidian directory cannot scan a half finished release.
+
+### Vault access
+
+- Sync no longer lists every Markdown file in the vault. A note that you move out of the notes folder is found through a saved list of recording ids and note paths. The plugin keeps the list current when you rename, move, or delete a note, and checks each entry against the note's own heypocket_id before using it. A missing or mismatched entry is dropped and the note is created again in the notes folder. Notes that you moved out of the notes folder before this version are not in the list yet, so move such a note once more, or sync it before moving it, to have it tracked.
+
 ## 1.3.1 - 2026-12-12
 
 ### Fixes

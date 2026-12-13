@@ -70,8 +70,6 @@ function fakeApp(): App {
 	return {
 		vault: {
 			getRoot: () => folderTree().get("") as TFolder,
-			getMarkdownFiles: () => [...files.keys()].filter((path) => path.endsWith(".md")).map(fileObject),
-			getFiles: () => [...files.keys()].map(fileObject),
 			getAbstractFileByPath: (path: string) => (files.has(path) ? fileObject(path) : folderTree().get(path) ?? null),
 			read: async (file: { path: string }) => files.get(file.path) ?? "",
 			cachedRead: async (file: { path: string }) => files.get(file.path) ?? "",

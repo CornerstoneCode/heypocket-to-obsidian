@@ -85,7 +85,7 @@ The people and topics mind map is on for new installs. It reads the speakers, ta
 ### Local-first privacy and idempotent sync
 
 - **Local-first.** The plugin has no servers and no telemetry. Notes are written only to your vault, and the only network requests go from your device to Pocket's public API with your own key.
-- **Idempotent.** Notes are matched by recording id anywhere in your vault, so a renamed or moved note still updates and a re-run never creates a duplicate.
+- **Idempotent.** Notes are matched by recording id, so a note you rename or move in Obsidian still updates and a re-run never creates a duplicate. The plugin never scans your whole vault.
 - **Your writing is safe.** The plugin updates only its own managed block. Anything you write outside it is left alone, and tasks you check off in Obsidian stay checked on the next sync.
 
 ### Mobile and desktop compatibility
@@ -116,7 +116,7 @@ Yes. Bases tables, Graph View links, and the mind map canvas are on for new inst
 
 ### Will syncing again overwrite my edits or create duplicate notes?
 
-No duplicates: notes are matched by recording id anywhere in your vault, so renaming or moving a note, or changing the notes folder, does not break the match. A sync rewrites only the managed block between the plugin's markers, plus a few properties it owns. Text you write outside that block, and your other properties, are left alone. Tasks you check off inside the block stay checked, and a note whose content would not change is not written again.
+No duplicates: notes are matched by recording id, and the plugin remembers where each note lives, so renaming or moving a note, or changing the notes folder, does not break the match. It never scans your whole vault. A sync rewrites only the managed block between the plugin's markers, plus a few properties it owns. Text you write outside that block, and your other properties, are left alone. Tasks you check off inside the block stay checked, and a note whose content would not change is not written again.
 
 ### Does HeyPocket Sync work on Obsidian Mobile?
 
@@ -193,7 +193,7 @@ The list API filters by recording date, not by "changed since last sync". Notes 
 1. The plugin lists your recordings from Pocket, limited to the date range.
 2. Tag filters and the minimum duration leave out recordings you do not want. Those cost no further requests.
 3. It fetches details for recordings that are new or whose last update changed.
-4. It creates or updates one Markdown note per recording, matched by `heypocket_id` anywhere in the vault.
+4. It creates or updates one Markdown note per recording, matched by `heypocket_id`, first in the notes folder and then at the path the plugin remembers for notes you moved out of it.
 
 **Sync now** skips notes whose `heypocket_updated` is unchanged. **Resync all** rewrites the managed block even when the timestamp matches, and still leaves a note untouched when its content would not change. If two notes share an id, both are left unchanged and the duplicate is reported.
 
@@ -337,6 +337,8 @@ The canvas file is generated. The next sync, or **Rebuild HeyPocket Mind Map**, 
 **Rebuild HeyPocket Mind Map** refreshes hub notes, alias notes, and the canvas from the notes already in the vault. It does not call Pocket.
 
 ## Privacy and network
+
+**Network use.** The plugin makes network requests only to the Pocket API at `https://public.heypocketai.com`, using your own Pocket API key, to list and read your recordings. It needs a Pocket account and an API key you create in the Pocket app. It sends nothing to the maintainers or to any other service.
 
 The plugin runs entirely inside Obsidian. It has no servers and no backend, and it collects no telemetry or analytics. The maintainers never see or store your recordings, notes, or key. Details, with the code that implements each claim, are in [PRIVACY.md](PRIVACY.md).
 

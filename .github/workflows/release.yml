@@ -1,5 +1,8 @@
 name: Release
 
+# Pushing a bare version tag (for example 1.3.2) builds the plugin, attests every release
+# asset, uploads the assets to a DRAFT release, checks that they are all attached, and only
+# then publishes the release. Nothing is public until every asset is in place.
 on:
   push:
     tags:
@@ -24,10 +27,28 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Check the tag matches the manifest version
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          version="$(node -p "require('./manifest.json').version")"
+          if [ "$tag" != "$version" ]; then
+            echo "Tag $tag does not match manifest.json version $version. Use the version exactly, with no v prefix."
+            exit 1
+          fi
+
       - name: Install and build
         run: |
           npm ci
           npm run build
+
+      - name: Check the release files exist
+        run: |
+          for file in main.js manifest.json styles.css; do
+            if [ ! -s "$file" ]; then
+              echo "Missing or empty release file: $file"
+              exit 1
+            fi
+          done
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v4
@@ -37,25 +58,18 @@ jobs:
             manifest.json
             styles.css
 
-      - name: Publish release
+      - name: Create a draft release with all assets
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tag="${GITHUB_REF#refs/tags/}"
-          version="$(node -p "require('./manifest.json').version")"
-          if [ "$tag" != "$version" ]; then
-            echo "Tag $tag does not match manifest.json version $version. Use the version exactly, with no v prefix."
-            exit 1
-          fi
-          assets=()
-          for file in main.js manifest.json styles.css; do
-            if [ -f "$file" ]; then
-              assets+=("$file")
+          if gh release view "$tag" --json isDraft --jq .isDraft > /tmp/is-draft 2>/dev/null; then
+            if [ "$(cat /tmp/is-draft)" != "true" ]; then
+              echo "Release $tag is already published. Refusing to change it."
+              exit 1
             fi
-          done
-          if [ "${#assets[@]}" -eq 0 ]; then
-            echo "No release assets were produced."
-            exit 1
+            echo "Removing an unfinished draft for $tag from an earlier run."
+            gh release delete "$tag" --yes
           fi
           notes_file="$(mktemp)"
           export RELEASE_TAG="$tag"
@@ -66,16 +80,64 @@ jobs:
 
           const notes = extractChangelogSection(readFileSync("CHANGELOG.md", "utf8"), process.env.RELEASE_TAG ?? "");
           if (!notes) process.exit(2);
-          writeFileSync(process.env.NOTES_FILE ?? "", `${notes}\n`);
+          writeFileSync(process.env.NOTES_FILE ?? "", notes + "\n");
           EOF
           then
-            gh release create "$tag" \
+            gh release create "$tag" --draft --verify-tag \
               --title "$tag" \
               --notes-file "$notes_file" \
-              "${assets[@]}"
+              main.js manifest.json styles.css
           else
-            gh release create "$tag" \
+            gh release create "$tag" --draft --verify-tag \
               --title "$tag" \
               --generate-notes \
-              "${assets[@]}"
+              main.js manifest.json styles.css
           fi
+
+      - name: Verify the draft has every asset and every attestation
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          gh release view "$tag" --json isDraft,assets > /tmp/release.json
+          node -e '
+            const fs = require("node:fs");
+            const crypto = require("node:crypto");
+            const release = JSON.parse(fs.readFileSync("/tmp/release.json", "utf8"));
+            if (release.isDraft !== true) throw new Error("Expected a draft release before publishing.");
+            let failed = false;
+            for (const name of ["main.js", "manifest.json", "styles.css"]) {
+              const asset = release.assets.find((item) => item.name === name);
+              if (!asset) {
+                console.error("Asset missing from the draft release: " + name);
+                failed = true;
+                continue;
+              }
+              const local = "sha256:" + crypto.createHash("sha256").update(fs.readFileSync(name)).digest("hex");
+              if (asset.digest && asset.digest !== local) {
+                console.error("Digest mismatch for " + name + ": release " + asset.digest + ", built " + local);
+                failed = true;
+              }
+              if (asset.state && asset.state !== "uploaded") {
+                console.error("Asset " + name + " is not fully uploaded: " + asset.state);
+                failed = true;
+              }
+            }
+            if (release.assets.length !== 3) {
+              console.error("Expected exactly 3 assets, found " + release.assets.length);
+              failed = true;
+            }
+            if (failed) process.exit(1);
+          '
+          for file in main.js manifest.json styles.css; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY"
+          done
+
+      - name: Publish the release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          gh release edit "$tag" --draft=false --latest
+          gh release view "$tag" --json isDraft,assets --jq '"draft=" + (.isDraft | tostring) + " assets=" + (.assets | map(.name) | join(","))'
