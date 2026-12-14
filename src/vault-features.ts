@@ -89,7 +89,6 @@ export async function writeBasesView(
 		const legacy = app.vault.getAbstractFileByPath(normalizePath(joinVaultPath(folder, TOPICS_BASE_FILE_NAME)));
 		if (legacy instanceof TFile && (await app.vault.read(legacy)) === renderTopicsBase()) {
 			if (requireApiVersion("1.6.6")) await app.fileManager.trashFile(legacy);
-			else await app.vault.trash(legacy, true);
 		}
 	} catch (error) {
 		errors.push(errorText(error));
