@@ -30,7 +30,7 @@
 <body>
   <div class="pane">
     <h1>HeyPocket Sync</h1>
-    <p class="caption">Static render of the settings in src/settings.ts for a new install, using default values. Options that depend on a toggle that is off, such as the rollup path and the Daily Notes heading, stay hidden until you turn it on. This API key row is the plaintext field used when Obsidian secret storage is unavailable. On Obsidian 1.11.4 and later that row uses Obsidian's secret picker instead, and the description changes to say the key is not written to data.json.</p>
+    <p class="caption">Static render of the settings in src/settings.ts for a new install on Obsidian 1.11.4 or later, using default values. Options that depend on a toggle that is off, such as the rollup path and the Daily Notes heading, stay hidden until you turn it on. Thread rules and linking an existing secret are on the Advanced page.</p>
     <div class="row heading">
       <div>
         <div class="name">Quick setup</div>
@@ -39,9 +39,16 @@
     <div class="row">
       <div>
         <div class="name">API key</div>
-        <div class="desc">This Obsidian version has no secret storage, so the key is saved in plaintext in this plugin's data.json. Obsidian 1.11.4 and later can store it as a secret.</div>
+        <div class="desc">Paste the key from the Pocket app under settings, developer, API keys. It is saved in Obsidian secret storage as heypocket-api-key, never in data.json.</div>
       </div>
-      <div class="actions"><input type="password" placeholder="API key" aria-label="API key"><button type="button">Test connection</button></div>
+      <div class="actions"><input type="password" placeholder="Paste your HeyPocket API key" aria-label="API key"><button type="button">Test connection</button></div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">Your name</div>
+        <div class="desc">Required. Your name as HeyPocket shows it when you speak, for example Maya Lin. Your own meetings then link to the people you met instead of a note for you, and items HeyPocket assigns to "me" are assigned to you.</div>
+      </div>
+      <input type="text" placeholder="e.g. Maya Lin" aria-label="Your name">
     </div>
     <div class="row">
       <div>
@@ -64,43 +71,43 @@
     </div>
     <div class="row">
       <div>
-        <div class="name">People and topics mind map</div>
-        <div class="desc">Person and topic hub notes with frequent collaborators, open action items, and meeting timelines, linked in Graph View. On for new installs.</div>
+        <div class="name">People and threads</div>
+        <div class="desc">Notes for the people you meet and the threads that recur across meetings, with open action items, decisions, and timelines, plus a Decisions note and an overview canvas. On for new installs.</div>
       </div>
-      <div class="toggle on" role="switch" aria-checked="true" aria-label="People and topics mind map"><i></i></div>
+      <div class="toggle on" role="switch" aria-checked="true" aria-label="People and threads"><i></i></div>
     </div>
     <div class="row">
       <div>
         <div class="name">Add Graph View links to notes</div>
-        <div class="desc">Add a connections section with wikilinks inside each recording note, and write person and topic hubs. Run resync all so existing notes pick it up.</div>
+        <div class="desc">Add a connections section with wikilinks inside each recording note, and write person and thread notes. Existing notes update on the next sync.</div>
       </div>
       <div class="toggle on" role="switch" aria-checked="true" aria-label="Add Graph View links to notes"><i></i></div>
     </div>
     <div class="row">
       <div>
-        <div class="name">Generate Obsidian Canvas</div>
-        <div class="desc">Write the canvas file in the mind map folder after each sync. Sync and rebuild write it again only when the map changes, so keep a copy if you rearrange it.</div>
+        <div class="name">Overview canvas</div>
+        <div class="desc">Write an overview canvas in the mind map folder: your top threads as columns, each with its most recent meetings and the key decision or open item. It is rewritten only when the overview changes, so keep a copy if you rearrange it.</div>
       </div>
-      <div class="toggle on" role="switch" aria-checked="true" aria-label="Generate Obsidian Canvas"><i></i></div>
+      <div class="toggle on" role="switch" aria-checked="true" aria-label="Overview canvas"><i></i></div>
     </div>
     <div class="row">
       <div>
-        <div class="name">Canvas max recordings</div>
-        <div class="desc">How many of the most recent recordings to place on the canvas. Defaults to 40.</div>
+        <div class="name">Overview window in days</div>
+        <div class="desc">The overview canvas shows threads from meetings in this many days before your newest recording. Older meetings stay in each thread note. Defaults to 90.</div>
       </div>
-      <input type="text" value="40" aria-label="Canvas max recordings">
+      <input type="text" value="90" aria-label="Overview window in days">
     </div>
     <div class="row">
       <div>
         <div class="name">Mind map folder</div>
-        <div class="desc">Folder for people, topic, and tag notes, and for the canvas file. A person you map to your own note with a speaker alias keeps the hub in that note instead.</div>
+        <div class="desc">Folder for people, thread, and tag notes, the Decisions note, and the canvas files. A person you map to your own note with a speaker alias keeps the hub in that note instead.</div>
       </div>
       <input type="text" value="HeyPocket/Mind Map" aria-label="Mind map folder">
     </div>
     <div class="row">
       <div>
         <div class="name">Generate Obsidian Bases views</div>
-        <div class="desc">Write HeyPocket Recordings.base in the notes folder. With the mind map on, HeyPocket People.base and HeyPocket Topics.base are written next to it. Turn this off to leave existing base files alone.</div>
+        <div class="desc">Write HeyPocket Recordings.base in the notes folder. With the mind map on, HeyPocket People.base and HeyPocket Threads.base are written next to it. Turn this off to leave existing base files alone.</div>
       </div>
       <div class="toggle on" role="switch" aria-checked="true" aria-label="Generate Obsidian Bases views"><i></i></div>
     </div>
@@ -160,7 +167,7 @@
     </div>
     <div class="advanced">
       <div class="name">Advanced</div>
-      <div class="desc">Custom note template, sync filters and tags, speaker aliases, and file naming.</div>
+      <div class="desc">Custom note template, sync filters and tags, threads, an existing API key secret, speaker aliases, and file naming.</div>
     </div>
   </div>
 </body>

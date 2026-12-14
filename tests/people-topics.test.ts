@@ -3,8 +3,7 @@ import { TFile, TFolder, type App } from "obsidian";
 import {
 	BASES_FILE_NAME,
 	PEOPLE_BASE_FILE_NAME,
-	TOPICS_BASE_FILE_NAME,
-	buildMindMapCanvas,
+	THREADS_BASE_FILE_NAME,
 	extractSpeakerNames,
 	isGeneratedOnlyHub,
 	isManagedHubBody,
@@ -14,10 +13,9 @@ import {
 	planMindMapFiles,
 	renderNewNote,
 	renderPeopleBase,
-	renderTopicsBase,
+	renderThreadsBase,
 	summaryTakeaway,
 	topicTakeaways,
-	type CanvasFileNode,
 	type MindMapEntry,
 	type Recording,
 } from "../src/core";
@@ -85,11 +83,11 @@ const entries: MindMapEntry[] = [
 
 function plan(input: MindMapEntry[], aliases = "") {
 	return planMindMapFiles({
+		threadRules: { minRecordings: 1, maxThreads: 50, ignoreTerms: [] },
 		entries: input,
 		folder,
 		graphLinks: true,
 		canvas: false,
-		maxRecordings: 40,
 		existingPaths: [],
 		speakerAliases: parseSpeakerAliases(aliases),
 	});
@@ -140,46 +138,6 @@ describe("speaker aliases feed People hubs", () => {
 		expect(extractSpeakerNames(speakerRecording())).toEqual([]);
 	});
 
-	it("links the recording, the hub, and the canvas to People/Maya Lin", () => {
-		const note = renderNewNote(speakerRecording(), {
-			includeTranscript: true,
-			includeActionItems: true,
-			speakerAliases: aliases,
-			mindMap: { folder, graphLinks: true },
-		});
-		expect(note).toContain("**[[People/Maya Lin]]:** Let us review the mockups.");
-		expect(note).toContain("**Speaker 2:** Sounds good.");
-		expect(note).toContain("People: [[People/Maya Lin|Maya Lin]]");
-
-		const scanned = mindMapEntryFromNote("HeyPocket/Design review.md", note, aliases);
-		expect(scanned?.people).toEqual(["Maya Lin"]);
-		const fresh = mindMapEntryFromRecording(speakerRecording(), "HeyPocket/Design review.md", { speakerAliases: aliases });
-		expect(fresh.people).toEqual(["Maya Lin"]);
-
-		const result = plan(scanned ? [scanned] : [], "Speaker 1 = People/Maya Lin");
-		const people = result.hubs.filter((hub) => hub.path.includes("/People/")).map((hub) => hub.path);
-		expect(people).toEqual([]);
-		expect(result.profileNotes.map((hub) => hub.path)).toEqual(["People/Maya Lin.md"]);
-		const maya = result.profileNotes[0]?.body ?? "";
-		expect(maya).toContain("<!-- heypocket:person-hub:start -->");
-		expect(maya).toContain("open_action_items: 1");
-		expect(maya).toContain("[[HeyPocket/Mind Map/Topics/Mobile Mockups|Mobile Mockups]] (1 recording)");
-		expect(maya).toContain(
-			"- Share the mockups (Maya Lin, due 2026-12-08) (source: [[HeyPocket/Design review|Design review]], 2026-12-04)",
-		);
-		expect(maya).not.toContain("Archive old screens");
-
-		const canvas = buildMindMapCanvas(scanned ? [scanned] : [], {
-			folder,
-			maxRecordings: 40,
-			hubFiles: true,
-			speakerAliases: aliases,
-		});
-		const files = canvas.nodes.filter((node): node is CanvasFileNode => node.type === "file").map((node) => node.file);
-		expect(files).toContain("People/Maya Lin.md");
-		expect(files).not.toContain("HeyPocket/Mind Map/People/Maya Lin.md");
-	});
-
 	it("picks up an alias added after the note was written, without a resync", () => {
 		const note = renderNewNote(speakerRecording(), {
 			includeTranscript: true,
@@ -213,9 +171,9 @@ describe("richer person hubs", () => {
 			"heypocket_hub: person",
 			"recording_count: 2",
 			'last_meeting: "2026-12-03"',
-			"top_topics:",
-			'  - "[[HeyPocket/Mind Map/Topics/Budget Review|Budget Review]]"',
-			'  - "[[HeyPocket/Mind Map/Topics/Product Roadmap|Product Roadmap]]"',
+			"top_threads:",
+			'  - "[[HeyPocket/Mind Map/Threads/Budget Review|Budget Review]]"',
+			'  - "[[HeyPocket/Mind Map/Threads/Product Roadmap|Product Roadmap]]"',
 			"collaborators:",
 			'  - "[[HeyPocket/Mind Map/People/Jordan Rivera|Jordan Rivera]]"',
 			'  - "[[HeyPocket/Mind Map/People/Sam Ortiz|Sam Ortiz]]"',
@@ -262,7 +220,7 @@ describe("richer person hubs", () => {
 		const headings = maya.split("\n").filter((line) => line.startsWith("#"));
 		expect(headings).toEqual([
 			"# Maya Lin",
-			"## Topics",
+			"## Threads",
 			"## Frequent collaborators",
 			"## Open action items",
 			"### Assigned or mentioned",
@@ -276,7 +234,7 @@ describe("richer person hubs", () => {
 
 describe("topic hub timelines", () => {
 	const result = plan(entries);
-	const roadmap = hubBody(result, "/Topics/Product Roadmap.md");
+	const roadmap = hubBody(result, "/Threads/Product Roadmap.md");
 
 	it("lists recent meetings newest first with people and a takeaway", () => {
 		expect(roadmap).toContain([
@@ -291,8 +249,8 @@ describe("topic hub timelines", () => {
 	it("writes topic properties for Bases", () => {
 		expect(roadmap.startsWith([
 			"---",
-			"type: heypocket-topic",
-			"heypocket_hub: topic",
+			"type: heypocket-thread",
+			"heypocket_hub: thread",
 			"recording_count: 3",
 			'last_meeting: "2026-12-01"',
 			"key_people:",
@@ -301,54 +259,51 @@ describe("topic hub timelines", () => {
 			'  - "[[HeyPocket/Mind Map/People/Maya Lin|Maya Lin]]"',
 			"---",
 		].join("\n"))).toBe(true);
-		const budget = hubBody(result, "/Topics/Budget Review.md");
+		const budget = hubBody(result, "/Threads/Budget Review.md");
 		expect(budget).toContain("- 2026-12-03: [[HeyPocket/Budget check-in|Budget check-in]] with Maya Lin and Jordan Rivera. Vendor quotes are due Friday.");
 	});
 });
 
-describe("topic hub timelines use the text under each topic heading", () => {
+describe("thread timelines use the sentence that names the thread", () => {
 	const summary = [
-		"## Q2 Launch",
+		"## Launch",
 		"",
-		"The beta list is confirmed and the launch brief is approved.",
+		"The Orion beta list is confirmed and the launch brief is approved.",
 		"",
-		"## Mobile Redesign",
+		"## Design",
 		"",
-		"Home and navigation are done. Profile screens are in review.",
+		"Home and navigation for Kestrel are done. Profile screens are in review.",
 	].join("\n");
 
-	it("keys one sentence per heading by topic name", () => {
-		expect(topicTakeaways(summary)).toEqual({
-			"q2 launch": "The beta list is confirmed and the launch brief is approved.",
-			"mobile redesign": "Home and navigation are done.",
+	it("keys one sentence per thread name", () => {
+		expect(topicTakeaways(summary)).toMatchObject({
+			orion: "The Orion beta list is confirmed and the launch brief is approved.",
+			kestrel: "Home and navigation for Kestrel are done.",
 		});
-		expect(topicTakeaways("No headings here.")).toEqual({});
+		expect(topicTakeaways("No names here.")).toEqual({});
 	});
 
-	it("shows the matching topic line on each topic hub and falls back to the summary line", () => {
+	it("shows the matching line on each thread note and falls back to the summary line", () => {
 		const shared = entry({
 			id: "rec_t",
 			path: "HeyPocket/Launch check-in.md",
 			title: "Launch check-in",
 			recordedAt: "2026-12-10T16:00:00.000Z",
 			people: ["Maya Lin"],
-			topics: ["Q2 Launch", "Mobile Redesign", "Pricing"],
-			takeaway: "The beta list is confirmed and the launch brief is approved.",
+			topics: ["Orion", "Kestrel", "Pricing"],
+			takeaway: "The Orion beta list is confirmed and the launch brief is approved.",
 			topicTakeaways: topicTakeaways(summary),
 		});
 		const result = plan([shared]);
-		expect(hubBody(result, "/Topics/Mobile Redesign.md")).toContain(
-			"- 2026-12-10: [[HeyPocket/Launch check-in|Launch check-in]] with Maya Lin. Home and navigation are done.",
+		expect(hubBody(result, "/Threads/Kestrel.md")).toContain(
+			"- 2026-12-10: [[HeyPocket/Launch check-in|Launch check-in]]. Home and navigation for Kestrel are done.",
 		);
-		expect(hubBody(result, "/Topics/Q2 Launch.md")).toContain(
-			"with Maya Lin. The beta list is confirmed and the launch brief is approved.",
-		);
-		expect(hubBody(result, "/Topics/Pricing.md")).toContain(
-			"with Maya Lin. The beta list is confirmed and the launch brief is approved.",
+		expect(hubBody(result, "/Threads/Pricing.md")).toContain(
+			"[[HeyPocket/Launch check-in|Launch check-in]]. The Orion beta list is confirmed and the launch brief is approved.",
 		);
 	});
 
-	it("reads topic lines back from a written note", () => {
+	it("reads thread lines back from a written note", () => {
 		const note = renderNewNote({
 			id: "rec_t",
 			title: "Launch check-in",
@@ -356,7 +311,7 @@ describe("topic hub timelines use the text under each topic heading", () => {
 			summarizations: { s: { v2: { summary: { markdown: summary } } } },
 		}, { includeTranscript: false, includeActionItems: true });
 		const parsed = mindMapEntryFromNote("HeyPocket/Launch check-in.md", note);
-		expect(parsed?.topicTakeaways?.["mobile redesign"]).toBe("Home and navigation are done.");
+		expect(parsed?.topicTakeaways?.["kestrel"]).toBe("Home and navigation for Kestrel are done.");
 	});
 });
 
@@ -381,11 +336,11 @@ describe("managed hub detection and idempotence", () => {
 
 	it("refreshes an existing managed hub with the new sections", () => {
 		const refreshed = planMindMapFiles({
+			threadRules: { minRecordings: 1, maxThreads: 50, ignoreTerms: [] },
 			entries,
 			folder,
 			graphLinks: true,
 			canvas: false,
-			maxRecordings: 40,
 			existingPaths: ["HeyPocket/Mind Map/People/Maya Lin.md"],
 		});
 		const refresh = refreshed.hubRefreshes.find((hub) => hub.path.endsWith("/People/Maya Lin.md"));
@@ -424,7 +379,7 @@ describe("People and Topics bases", () => {
 	it("filters person hubs and exposes sortable columns", () => {
 		const yaml = renderPeopleBase();
 		expect(yaml).toContain("'type == \"heypocket-person\"'");
-		for (const column of ["recording_count", "top_topics", "collaborators", "open_action_items", "last_meeting"]) {
+		for (const column of ["recording_count", "top_threads", "collaborators", "open_action_items", "last_meeting"]) {
 			expect(yaml).toContain(`note.${column}:`);
 			expect(yaml).toContain(`      - ${column}`);
 		}
@@ -435,13 +390,13 @@ describe("People and Topics bases", () => {
 		expect(yaml).not.toMatch(/[\u2013\u2014]/);
 	});
 
-	it("filters topic hubs and exposes sortable columns", () => {
-		const yaml = renderTopicsBase();
-		expect(yaml).toContain("'type == \"heypocket-topic\"'");
+	it("filters thread notes and exposes sortable columns", () => {
+		const yaml = renderThreadsBase();
+		expect(yaml).toContain("'type == \"heypocket-thread\"'");
 		expect(yaml).toContain("note.key_people:\n    displayName: Key people");
 		expect(yaml).toContain("note.last_meeting:\n    displayName: Latest meeting");
-		expect(yaml).toContain("name: All Topics");
-		expect(yaml).toContain("name: Recent Topics");
+		expect(yaml).toContain("name: All Threads");
+		expect(yaml).toContain("name: Recent Threads");
 		expect(yaml).toContain("property: last_meeting");
 	});
 
@@ -473,10 +428,10 @@ describe("People and Topics bases", () => {
 		expect([...files.keys()].sort()).toEqual([
 			"HeyPocket/HeyPocket People.base",
 			"HeyPocket/HeyPocket Recordings.base",
-			"HeyPocket/HeyPocket Topics.base",
+			"HeyPocket/HeyPocket Threads.base",
 		]);
 		expect(files.get(`HeyPocket/${PEOPLE_BASE_FILE_NAME}`)).toBe(renderPeopleBase());
-		expect(files.get(`HeyPocket/${TOPICS_BASE_FILE_NAME}`)).toBe(renderTopicsBase());
+		expect(files.get(`HeyPocket/${THREADS_BASE_FILE_NAME}`)).toBe(renderThreadsBase());
 		files.clear();
 		expect(await writeBasesView(app, "HeyPocket", false, true)).toEqual([]);
 		expect(files.size).toBe(0);

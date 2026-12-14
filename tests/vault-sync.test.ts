@@ -137,7 +137,11 @@ function settings(overrides: Partial<VaultSyncSettings> = {}): VaultSyncSettings
 		mindMapFolder: "HeyPocket/Mind Map",
 		mindMapGraphLinks: true,
 		mindMapCanvas: true,
-		mindMapMaxRecordings: 40,
+		mindMapRecentDays: 90,
+		ownerName: "Jordan Lee",
+		threadMinRecordings: 1,
+		maxThreads: 50,
+		threadIgnoreTerms: "",
 		...overrides,
 	};
 }

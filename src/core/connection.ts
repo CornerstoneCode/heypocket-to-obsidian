@@ -1,3 +1,5 @@
+import { UNAVAILABLE_MESSAGE } from "./client";
+
 export interface ConnectionProbe {
 	total: number | null;
 	remaining: string | null;
@@ -19,6 +21,7 @@ export function connectionFailureMessage(error: unknown): string {
 	const status = readStatus(error);
 	if (status === 401) return "HeyPocket could not connect. Pocket rejected the API key.";
 	if (status === 429) return "HeyPocket could not connect. Pocket rate limit reached. Try again later.";
+	if (status === 502 || status === 503 || status === 504) return UNAVAILABLE_MESSAGE;
 	const message = error instanceof Error ? error.message.trim() : "";
 	if (message.toLowerCase().startsWith("network error") || status === undefined) {
 		if (status === undefined) return "HeyPocket could not connect. Check your network and try again.";

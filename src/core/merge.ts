@@ -9,6 +9,7 @@ import {
 	mergeTagList,
 	pocketTagNames,
 	recordingDate,
+	recordingMeetingType,
 	recordingTitle,
 	renderFrontmatter,
 	renderManagedBlock,
@@ -37,6 +38,7 @@ export function mergeNote(existing: string, recording: Recording, options: NoteR
 		title: recordingTitle(recording),
 		date: recordingDate(recording),
 		duration: finiteDuration(recording.duration),
+		meetingType: recordingMeetingType(recording) || undefined,
 		tags: mergeTagList(existingTags, pocketTagNames(recording)),
 		id: recording.id,
 		updated: recording.updated_at?.trim() || undefined,
@@ -59,6 +61,19 @@ function taskKey(text: string): string {
 	return text.replace(/\s+/g, " ").trim();
 }
 
+/**
+ * The task text without its trailing details: the Tasks due date and the parenthesized
+ * assignee, due date, and status. Lets a checked task stay checked when only its assignee
+ * label changes, such as "me" becoming your name.
+ */
+export function taskTitleKey(text: string): string {
+	return taskKey(text)
+		.replace(/\s*\u{1F4C5}\s*\d{4}-\d{2}-\d{2}\s*$/u, "")
+		.replace(/\s*\([^()]*\)\s*$/, "")
+		.trim();
+}
+
+
 /** Text of every checked task (`- [x]`) in the markdown, with spacing collapsed. */
 export function collectCompletedTasks(markdown: string): Set<string> {
 	const done = new Set<string>();
@@ -77,11 +92,13 @@ export function collectCompletedTasks(markdown: string): Set<string> {
  */
 export function applyCompletedTasks(block: string, completed: ReadonlySet<string>): string {
 	if (completed.size === 0) return block;
+	const titles = new Set([...completed].map(taskTitleKey).filter((title) => title.length > 0));
 	return block
 		.split("\n")
 		.map((line) => {
 			const match = OPEN_TASK_LINE.exec(line);
-			if (!match || !completed.has(taskKey(match[3] ?? ""))) return line;
+			const text = match?.[3] ?? "";
+			if (!match || !(completed.has(taskKey(text)) || titles.has(taskTitleKey(text)))) return line;
 			return `${match[1] ?? ""}[x]${match[2] ?? " "}${match[3] ?? ""}`;
 		})
 		.join("\n");

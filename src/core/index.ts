@@ -20,7 +20,7 @@ export type {
 	Translation,
 } from "./types";
 
-export { PocketApiError, PocketClient, defaultSleep, headerValue, retryDelayMs } from "./client";
+export { PocketApiError, PocketClient, RATE_LIMIT_LOW_WATER, UNAVAILABLE_MESSAGE, defaultSleep, headerValue, pacingDelayMs, retryDelayMs } from "./client";
 export type { GetRecordingOptions, HttpRequest, HttpRequester, HttpResponse, ListRecordingsQuery, PocketClientOptions } from "./client";
 
 export {
@@ -51,6 +51,8 @@ export {
 	mergeTagList,
 	pocketTagNames,
 	recordingDate,
+	recordingMeetingType,
+	resolveActionAssignee,
 	recordingTimestamp,
 	recordingTitle,
 	renderFrontmatter,
@@ -88,15 +90,18 @@ export {
 	BASES_FILE_NAME,
 	DURATION_FORMULA,
 	PEOPLE_BASE_FILE_NAME,
+	THREADS_BASE_FILE_NAME,
 	TOPICS_BASE_FILE_NAME,
 	renderPeopleBase,
 	renderRecordingsBase,
+	renderThreadsBase,
 	renderTopicsBase,
 	UPDATED_FORMULA,
 } from "./bases";
 
 export {
 	extractCheckedActionItems,
+	extractNoteOpenQuestions,
 	extractOpenActionItems,
 	renderActionItemsRollup,
 	withoutCheckedActionItems,
@@ -118,12 +123,26 @@ export {
 	DEFAULT_MIND_MAP_MAX_RECORDINGS,
 	MIND_MAP_CANVAS_FILENAME,
 	MIND_MAP_COLORS,
-	buildMindMapCanvas,
+	DECISIONS_NOTE_FILENAME,
+	FOCUS_FOLDER,
+	LEGACY_TOPICS_FOLDER,
+	THREADS_FOLDER,
+	buildLinkContext,
+	buildOverviewCanvas,
+	buildPeopleContext,
+	buildPersonFocusCanvas,
+	decisionsNotePath,
+	isDecisionsNote,
+	linksForNote,
+	personFocusCanvasPath,
+	renderDecisionsNote,
+	resolvePeople,
+	resolvePersonName,
+	withActionAssignee,
 	cleanMindMapFolder,
 	extractMindMapLinks,
 	extractMindMapTags,
 	extractSpeakerNames,
-	extractTopics,
 	hubNotePath,
 	personHubPath,
 	aliasForPerson,
@@ -150,6 +169,7 @@ export {
 	mindMapEntryFromNote,
 	planMindMapFiles,
 	renderConnectionsSection,
+	replaceConnectionsSection,
 	renderHubNote,
 	canonicalTopicName,
 	isManagedHubBody,
@@ -171,8 +191,12 @@ export type {
 	HubTimelineItem,
 	PersonHubDetails,
 	TopicHubDetails,
-	MindMapCanvasOptions,
+	LinkContext,
+	LinkContextOptions,
+	MindMapConnectionsWrite,
 	MindMapEntry,
+	OverviewCanvasOptions,
+	PeopleContext,
 	MindMapFilePlan,
 	MindMapHubKind,
 	MindMapHubWrite,
@@ -233,3 +257,40 @@ export type {
 	SyncPlan,
 	SyncPlanInput,
 } from "./sync";
+
+export {
+	API_KEY_SECRET_ID,
+	MISSING_API_KEY_MESSAGE,
+	MISSING_OWNER_MESSAGE,
+	apiKeyPlaceholder,
+	apiKeyState,
+	linkExistingSecret,
+	migrateApiKey,
+	resolveApiKey,
+	saveApiKeyInput,
+	syncBlocker,
+} from "./api-key";
+export type { ApiKeySettings, ApiKeyState, SecretStore } from "./api-key";
+
+export {
+	DEFAULT_MAX_THREADS,
+	DEFAULT_OVERVIEW_DAYS,
+	DEFAULT_THREAD_MIN_RECORDINGS,
+	DEFAULT_THREAD_RULES,
+	THREAD_MAX_SHARE,
+	THREAD_SHARE_MIN_RECORDINGS,
+	applyThreadSelection,
+	extractThreadCandidates,
+	extractThreadTerms,
+	normalizeThreadRules,
+	parseIgnoreTerms,
+	remapThreadTakeaways,
+	selectThreads,
+	singularize,
+	threadKey,
+	threadTakeaway,
+	threadTakeaways,
+} from "./threads";
+export type { ThreadRules, ThreadSelection, ThreadSource } from "./threads";
+
+export { extractDecisions, extractOpenQuestions, meetingTypeLabel } from "./sections";

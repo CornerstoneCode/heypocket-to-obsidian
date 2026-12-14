@@ -11,7 +11,7 @@ import {
 	renderHubNote,
 	renderNewNote,
 	renderPeopleBase,
-	renderTopicsBase,
+	renderThreadsBase,
 	splitActionItem,
 	templateWarnings,
 	type MindMapEntry,
@@ -27,11 +27,11 @@ function entry(partial: Partial<MindMapEntry> & Pick<MindMapEntry, "id" | "path"
 
 function plan(entries: MindMapEntry[], aliases = "", existingPaths: string[] = []): MindMapFilePlan {
 	return planMindMapFiles({
+		threadRules: { minRecordings: 1, maxThreads: 50, ignoreTerms: [] },
 		entries,
 		folder,
 		graphLinks: true,
 		canvas: false,
-		maxRecordings: 40,
 		existingPaths,
 		speakerAliases: parseSpeakerAliases(aliases),
 	});
@@ -95,12 +95,11 @@ describe("person hub action items: Mark Chen, Maya Lin, Maya Patel, Will Park, J
 	});
 
 	it("does not assign Maya to book the room to Maya Lin or Maya Patel", () => {
-		for (const name of ["Maya Lin", "Maya Patel"]) {
-			const body = hub(result, name);
-			expect(assignedSection(body), name).not.toContain("Maya to book the room");
-			expect(body, name).toContain("open_action_items: 0");
-		}
 		const lin = hub(result, "Maya Lin");
+		expect(assignedSection(lin)).not.toContain("Maya to book the room");
+		expect(lin).toContain("open_action_items: 0");
+		// Maya Patel was in one meeting and owns nothing, so she is listed by name without a hub.
+		expect(result.hubs.map((item) => item.path)).not.toContain(`${folder}/People/Maya Patel.md`);
 		expect(lin).toContain("### Unassigned, from shared recordings");
 		expect(lin).toContain("They are not counted above.");
 	});
@@ -168,8 +167,8 @@ describe("managed hub blocks", () => {
 		expect(profile?.body.startsWith("---\nheypocket_hub: person\nrecording_count: 1\n")).toBe(true);
 		expect(profile?.body).toContain("<!-- heypocket:person-hub:start -->");
 		expect(profile?.body).toContain("<!-- heypocket:person-hub:end -->");
-		const jordan = hub(result, "Jordan Rivera");
-		expect(jordan).toContain("[[People/Maya Lin|Maya Lin]] (1 meeting)");
+		const thread = result.hubs.find((item) => item.path === `${folder}/Threads/Mobile Mockups.md`)?.body ?? "";
+		expect(thread).toContain("[[People/Maya Lin|Maya Lin]] (1 meeting)");
 	});
 
 	it("preserves every line you wrote and your own properties in the alias note", () => {
@@ -204,7 +203,7 @@ describe("managed hub blocks", () => {
 		if (!refresh) throw new Error("missing refresh");
 		const next = refreshHubFile(withNotes, refresh, { userNote: false }) ?? "";
 		expect(next).toContain("recording_count: 2");
-		expect(next).toContain("Mobile Mockups|Mobile Mockups]] (2 recordings)");
+		expect(next).toContain("Mobile Mockups|Mobile Mockups]] (2 meetings)");
 		expect(next).toContain("## My notes\n\nMaya prefers async reviews.");
 	});
 
@@ -227,15 +226,15 @@ describe("managed hub blocks", () => {
 
 	it("merges plugin properties without touching other keys", () => {
 		expect(mergeFrontmatterProperties("# Title\n", ["heypocket_hub: person"])).toBe("---\nheypocket_hub: person\n---\n# Title\n");
-		expect(mergeFrontmatterProperties("---\ntags:\n- people\ntop_topics:\n  - \"old\"\n---\nBody\n", ["top_topics: []"])).toBe(
-			"---\ntags:\n- people\ntop_topics: []\n---\nBody\n",
+		expect(mergeFrontmatterProperties("---\ntags:\n- people\ntop_threads:\n  - \"old\"\n---\nBody\n", ["top_threads: []"])).toBe(
+			"---\ntags:\n- people\ntop_threads: []\n---\nBody\n",
 		);
 	});
 
-	it("finds aliased and generated people in the People base, and topics in the Topics base", () => {
+	it("finds aliased and generated people in the People base, and threads in the Threads base", () => {
 		const people = renderPeopleBase();
 		expect(people).toContain("    - or:\n        - 'type == \"heypocket-person\"'\n        - 'heypocket_hub == \"person\"'");
-		expect(renderTopicsBase()).toContain("'heypocket_hub == \"topic\"'");
+		expect(renderThreadsBase()).toContain("'heypocket_hub == \"thread\"'");
 	});
 });
 
@@ -253,7 +252,7 @@ function templateRecording(): Recording {
 				updatedAt: "2026-12-04T16:00:00.000Z",
 				v2: {
 					summary: {
-						markdown: "## Launch Plan\n\nWe ship in March.\n\n### Pricing Tiers\n\nThree tiers.\n\n#### Deep Detail Notes\n\nDetail.",
+						markdown: "## Launch Plan\n\nWe ship Atlas in March.\n\n### Pricing Tiers\n\nThree tiers for the Nimbus bundle.\n\n#### Deep Detail Notes\n\nDetail.",
 					},
 					actionItems: { actions: [{ id: "a1", label: "Draft the brief", assignee: "Maya Lin" }] },
 				},
@@ -284,7 +283,7 @@ describe("custom template safety", () => {
 		]);
 	});
 
-	it("fills {{topics}} with exactly the topics in the Connections section", () => {
+	it("fills {{topics}} with exactly the threads in the Connections section", () => {
 		const note = renderNewNote(templateRecording(), {
 			includeTranscript: false,
 			includeActionItems: true,
@@ -294,10 +293,10 @@ describe("custom template safety", () => {
 		const names = (line: string | undefined) =>
 			[...(line ?? "").matchAll(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g)].map((match) => match[2] ?? match[1]?.split("/").pop() ?? "");
 		const fromTemplate = names(/^T: (.*)$/m.exec(note)?.[1]);
-		const fromConnections = names(/^Topics: (.*)$/m.exec(note)?.[1]);
+		const fromConnections = names(/^Threads: (.*)$/m.exec(note)?.[1]);
 		expect(fromTemplate.length).toBeGreaterThan(0);
 		expect(fromTemplate).toEqual(fromConnections);
-		expect(fromTemplate).toEqual(["Launch Plan", "Pricing Tiers"]);
+		expect(fromTemplate).toEqual(["Atlas", "Nimbus"]);
 	});
 });
 

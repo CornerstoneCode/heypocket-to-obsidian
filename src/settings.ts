@@ -9,7 +9,16 @@ import {
 	type TextAreaComponent,
 } from "obsidian";
 import {
+	API_KEY_SECRET_ID,
+	DEFAULT_MAX_THREADS,
 	DEFAULT_MIND_MAP_FOLDER,
+	DEFAULT_OVERVIEW_DAYS,
+	DEFAULT_THREAD_MIN_RECORDINGS,
+	apiKeyPlaceholder,
+	apiKeyState,
+	linkExistingSecret,
+	saveApiKeyInput,
+	type SecretStore,
 	NOTE_TEMPLATE_PLACEHOLDERS,
 	STARTER_NOTE_TEMPLATE,
 	SYNC_DATE_RANGES,
@@ -20,7 +29,7 @@ import {
 } from "./core";
 import type HeyPocketSyncPlugin from "./main";
 
-const FALLBACK_SECRET_ID = "heypocket-api-key";
+const FALLBACK_SECRET_ID = API_KEY_SECRET_ID;
 
 export const NOTE_TEMPLATE_HELP = `Leave this empty to keep the built-in layout. Placeholders: ${NOTE_TEMPLATE_PLACEHOLDERS.map((name) => `{{${name}}}`).join(", ")}. Keep an ## Action items heading above {{action_items}} so the rollup note and person hubs find open tasks. The starter template leaves out the transcript, so it never turns transcripts on. Add a ## Transcript heading with {{transcript}} to include one. Tasks you check off stay checked on the next sync. Run resync all so existing notes pick up a change.`;
 
@@ -42,7 +51,7 @@ interface SettingSection {
 }
 
 export const ADVANCED_PAGE_DESCRIPTION =
-	"Custom note template, sync filters and tags, speaker aliases, and file naming.";
+	"Custom note template, sync filters and tags, threads, an existing API key secret, speaker aliases, and file naming.";
 
 export function canUseSecretStorage(app: App): boolean {
 	if (requireApiVersion("1.11.4")) {
@@ -70,6 +79,15 @@ export function writeSecret(app: App, id: string, secret: string): void {
 			storage.setSecret(id, secret);
 		}
 	}
+}
+
+/** Obsidian secret storage, or null on versions before 1.11.4. */
+export function secretStore(app: App): SecretStore | null {
+	if (!canUseSecretStorage(app)) return null;
+	return {
+		getSecret: (id) => readSecret(app, id),
+		setSecret: (id, secret) => writeSecret(app, id, secret),
+	};
 }
 
 export function hasSecretComponent(): boolean {
@@ -181,6 +199,22 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 						},
 					},
 					{
+						id: "owner-name",
+						name: "Your name",
+						desc: `Required. Your name as HeyPocket shows it when you speak, for example Maya Lin. Your own meetings then link to the people you met instead of a note for you, and items HeyPocket assigns to "me" are assigned to you.`,
+						apply: (setting) => {
+							setting.addText((text) =>
+								text
+									.setPlaceholder("e.g. Maya Lin")
+									.setValue(s.ownerName)
+									.onChange(async (value) => {
+										s.ownerName = value.replace(/\s+/g, " ").trim();
+										await save();
+									}),
+							);
+						},
+					},
+					{
 						id: "folder",
 						name: "Notes folder",
 						desc: "Vault folder for new notes. Renamed or moved notes stay where they are and are updated in place, even after you change this folder. The action items rollup and the mind map read only this folder.",
@@ -221,8 +255,8 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 				rows: [
 					{
 						id: "enable-mind-map",
-						name: "People and topics mind map",
-						desc: "Person and topic hub notes with frequent collaborators, open action items, and meeting timelines, linked in Graph View. On for new installs.",
+						name: "People and threads",
+						desc: "Notes for the people you meet and the threads that recur across meetings, with open action items, decisions, and timelines, plus a Decisions note and an overview canvas. On for new installs.",
 						apply: (setting) => {
 							setting.addToggle((toggle) =>
 								toggle.setValue(s.enableMindMap).onChange(async (value) => {
@@ -236,7 +270,7 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 					{
 						id: "mind-map-graph-links",
 						name: "Add Graph View links to notes",
-						desc: "Add a connections section with wikilinks inside each recording note, and write person and topic hubs. Run resync all so existing notes pick it up.",
+						desc: "Add a connections section with wikilinks inside each recording note, and write person and thread notes. Existing notes update on the next sync.",
 						visible: () => s.enableMindMap,
 						apply: (setting) => {
 							setting.addToggle((toggle) =>
@@ -249,8 +283,8 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 					},
 					{
 						id: "mind-map-canvas",
-						name: "Generate Obsidian Canvas",
-						desc: "Write the canvas file in the mind map folder after each sync. Sync and rebuild write it again only when the map changes, so keep a copy if you rearrange it.",
+						name: "Overview canvas",
+						desc: "Write an overview canvas in the mind map folder: your top threads as columns, each with its most recent meetings and the key decision or open item. It is rewritten only when the overview changes, so keep a copy if you rearrange it.",
 						visible: () => s.enableMindMap,
 						apply: (setting) => {
 							setting.addToggle((toggle) =>
@@ -263,19 +297,19 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 						},
 					},
 					{
-						id: "mind-map-max-recordings",
-						name: "Canvas max recordings",
-						desc: "How many of the most recent recordings to place on the canvas. Defaults to 40.",
+						id: "mind-map-recent-days",
+						name: "Overview window in days",
+						desc: `The overview canvas shows threads from meetings in this many days before your newest recording. Older meetings stay in each thread note. Defaults to ${DEFAULT_OVERVIEW_DAYS}.`,
 						visible: () => s.enableMindMap && s.mindMapCanvas,
 						apply: (setting) => {
 							setting.addText((text) =>
 								text
-									.setPlaceholder("40")
-									.setValue(String(s.mindMapMaxRecordings))
+									.setPlaceholder(String(DEFAULT_OVERVIEW_DAYS))
+									.setValue(String(s.mindMapRecentDays))
 									.onChange(async (value) => {
 										const parsed = parsePositiveInt(value);
 										if (parsed === null) return;
-										s.mindMapMaxRecordings = parsed;
+										s.mindMapRecentDays = parsed;
 										await save();
 									}),
 							);
@@ -284,7 +318,7 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 					{
 						id: "mind-map-folder",
 						name: "Mind map folder",
-						desc: "Folder for people, topic, and tag notes, and for the canvas file. A person you map to your own note with a speaker alias keeps the hub in that note instead.",
+						desc: "Folder for people, thread, and tag notes, the Decisions note, and the canvas files. A person you map to your own note with a speaker alias keeps the hub in that note instead.",
 						visible: () => s.enableMindMap,
 						apply: (setting) => {
 							setting.addText((text) =>
@@ -302,7 +336,7 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 					{
 						id: "enable-bases-view",
 						name: "Generate Obsidian Bases views",
-						desc: "Write HeyPocket Recordings.base in the notes folder. With the mind map on, HeyPocket People.base and HeyPocket Topics.base are written next to it. Turn this off to leave existing base files alone.",
+						desc: "Write HeyPocket Recordings.base in the notes folder. With the mind map on, HeyPocket People.base and HeyPocket Threads.base are written next to it. Turn this off to leave existing base files alone.",
 						apply: (setting) => {
 							setting.addToggle((toggle) =>
 								toggle.setValue(s.enableBasesView).onChange(async (value) => {
@@ -626,6 +660,92 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 				],
 			},
 			{
+				id: "threads",
+				heading: "Threads",
+				advanced: true,
+				rows: [
+					{
+						id: "thread-min-recordings",
+						name: "Meetings per thread",
+						desc: `A name becomes a thread when at least this many meetings mention it. Defaults to ${DEFAULT_THREAD_MIN_RECORDINGS}.`,
+						apply: (setting) => {
+							setting.addText((text) =>
+								text
+									.setPlaceholder(String(DEFAULT_THREAD_MIN_RECORDINGS))
+									.setValue(String(s.threadMinRecordings))
+									.onChange(async (value) => {
+										const parsed = parsePositiveInt(value);
+										if (parsed === null) return;
+										s.threadMinRecordings = parsed;
+										await save();
+									}),
+							);
+						},
+					},
+					{
+						id: "thread-max",
+						name: "Maximum threads",
+						desc: `At most this many thread notes, ranked by how many meetings mention them. Defaults to ${DEFAULT_MAX_THREADS}.`,
+						apply: (setting) => {
+							setting.addText((text) =>
+								text
+									.setPlaceholder(String(DEFAULT_MAX_THREADS))
+									.setValue(String(s.maxThreads))
+									.onChange(async (value) => {
+										const parsed = parsePositiveInt(value);
+										if (parsed === null) return;
+										s.maxThreads = parsed;
+										await save();
+									}),
+							);
+						},
+					},
+					{
+						id: "thread-ignore-terms",
+						name: "Ignore terms",
+						desc: "Names that should never become threads, one per line or separated by commas. Use it for your company name or a word every meeting mentions.",
+						apply: (setting) => {
+							setting.settingEl.addClass("heypocket-setting-wide");
+							setting.addTextArea((text) => {
+								text.setPlaceholder("e.g. Acme")
+									.setValue(s.threadIgnoreTerms)
+									.onChange(async (value) => {
+										s.threadIgnoreTerms = value;
+										await save();
+									});
+								text.inputEl.rows = 3;
+							});
+						},
+					},
+				],
+			},
+			{
+				id: "api-key-secret",
+				heading: "API key secret",
+				advanced: true,
+				rows: [
+					{
+						id: "api-key-link",
+						name: "Use an existing secret",
+						desc: `Link a secret you already saved in Obsidian instead of pasting the key in Quick setup. Pasting a key there saves it as ${API_KEY_SECRET_ID} and switches back to it.`,
+						visible: () => hasSecretComponent() && canUseSecretStorage(this.app),
+						apply: (setting) => {
+							if (!requireApiVersion("1.11.4") || !hasSecretComponent() || !canUseSecretStorage(this.app)) return;
+							setting.addComponent((element) =>
+								new SecretComponent(this.app, element)
+									.setValue(s.apiKeySecretName)
+									.onChange(async (value) => {
+										const next = linkExistingSecret(value, s);
+										s.apiKeySecretName = next.apiKeySecretName;
+										s.apiKey = next.apiKey;
+										await save();
+									}),
+							);
+						},
+					},
+				],
+			},
+			{
 				id: "speakers",
 				heading: "Speaker aliases",
 				advanced: true,
@@ -675,42 +795,21 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 		];
 	}
 
+	/**
+	 * One password field. Pasting a key saves it in Obsidian secret storage under heypocket-api-key,
+	 * with no ID prompt. The field never shows the saved key, only whether one is saved.
+	 */
 	private applyApiKey(setting: Setting): void {
-		if (requireApiVersion("1.11.4") && canUseSecretStorage(this.app) && hasSecretComponent()) {
-			setting.addComponent((element) =>
-				new SecretComponent(this.app, element)
-					.setValue(this.plugin.settings.apiKeySecretName)
-					.onChange(async (value) => {
-						this.plugin.settings.apiKeySecretName = (value ?? "").trim();
-						this.plugin.settings.apiKey = "";
-						await this.plugin.saveSettings();
-					}),
-			);
-			return;
-		}
-
-		if (requireApiVersion("1.11.4") && canUseSecretStorage(this.app)) {
-			setting.addText((text) => {
-				text.inputEl.type = "password";
-				text.setPlaceholder("API key").onChange(async (value) => {
-					const trimmed = value.trim();
-					if (!trimmed) return;
-					writeSecret(this.app, FALLBACK_SECRET_ID, trimmed);
-					this.plugin.settings.apiKeySecretName = FALLBACK_SECRET_ID;
-					this.plugin.settings.apiKey = "";
-					await this.plugin.saveSettings();
-				});
-			});
-			return;
-		}
-
+		const s = this.plugin.settings;
 		setting.addText((text) => {
 			text.inputEl.type = "password";
-			text
-				.setPlaceholder("API key")
-				.setValue(this.plugin.settings.apiKey)
+			text.inputEl.autocomplete = "off";
+			text.setPlaceholder(apiKeyPlaceholder(apiKeyState(s, secretStore(this.app)), s.apiKeySecretName))
+				.setValue("")
 				.onChange(async (value) => {
-					this.plugin.settings.apiKey = value.trim();
+					const next = saveApiKeyInput(value, s, secretStore(this.app));
+					s.apiKeySecretName = next.apiKeySecretName;
+					s.apiKey = next.apiKey;
 					await this.plugin.saveSettings();
 				});
 		});
@@ -718,13 +817,10 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 }
 
 function apiKeyDescription(app: App): string {
-	if (requireApiVersion("1.11.4") && canUseSecretStorage(app) && hasSecretComponent()) {
-		return "Stored in Obsidian secret storage, not in data.json. Create a key in the Pocket app under settings, developer, API keys.";
+	if (canUseSecretStorage(app)) {
+		return `Paste the key from the Pocket app under settings, developer, API keys. It is saved in Obsidian secret storage as ${FALLBACK_SECRET_ID}, never in data.json.`;
 	}
-	if (requireApiVersion("1.11.4") && canUseSecretStorage(app)) {
-		return `Stored in Obsidian secret storage as ${FALLBACK_SECRET_ID}. It is not written to data.json. Leave the field blank to keep the saved key.`;
-	}
-	return "This Obsidian version has no secret storage, so the key is saved in plaintext in this plugin's data.json. Obsidian 1.11.4 and later can store it as a secret.";
+	return "Paste the key from the Pocket app under settings, developer, API keys. This Obsidian version has no secret storage, so the key is saved in this plugin's data.json. Obsidian 1.11.4 and later keep it in secret storage.";
 }
 
 function parseNonNegativeInt(value: string): number | null {

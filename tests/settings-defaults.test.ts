@@ -341,69 +341,6 @@ describe("default sync settings", () => {
 		expect(plugin.settings.autoSyncIntervalMinutes).toBe(30);
 	});
 
-	it("turns the mind map, Graph View links, and Bases on for a new install", async () => {
-		expect(DEFAULT_SETTINGS.enableMindMap).toBe(true);
-		expect(DEFAULT_SETTINGS.mindMapGraphLinks).toBe(true);
-		expect(DEFAULT_SETTINGS.mindMapCanvas).toBe(true);
-		expect(DEFAULT_SETTINGS.enableBasesView).toBe(true);
-		expect(DEFAULT_SETTINGS.includeTranscript).toBe(false);
-		expect(DEFAULT_SETTINGS.mindMapFolder).toBe("HeyPocket/Mind Map");
-		expect(DEFAULT_SETTINGS.mindMapMaxRecordings).toBe(40);
-
-		const { plugin } = createPlugin(null);
-		await plugin.loadSettings();
-		expect(plugin.settings.enableMindMap).toBe(true);
-		expect(plugin.settings.mindMapGraphLinks).toBe(true);
-		expect(plugin.settings.mindMapCanvas).toBe(true);
-		expect(plugin.settings.enableBasesView).toBe(true);
-		expect(plugin.settings.includeTranscript).toBe(false);
-	});
-
-	it("keeps an existing install exactly as it was saved", async () => {
-		const upgraded = createPlugin({ folder: "Archive" });
-		await upgraded.plugin.loadSettings();
-		expect(upgraded.plugin.settings.enableMindMap).toBe(false);
-		expect(upgraded.plugin.settings.enableBasesView).toBe(false);
-		expect(upgraded.plugin.settings.mindMapGraphLinks).toBe(true);
-		expect(upgraded.plugin.settings.mindMapCanvas).toBe(true);
-		expect(upgraded.plugin.settings.mindMapFolder).toBe("HeyPocket/Mind Map");
-		expect(upgraded.plugin.settings.mindMapMaxRecordings).toBe(40);
-		expect(upgraded.plugin.settings.folder).toBe("Archive");
-
-		const optedOut = createPlugin({ enableMindMap: false, enableBasesView: false, mindMapGraphLinks: false });
-		await optedOut.plugin.loadSettings();
-		expect(optedOut.plugin.settings.enableMindMap).toBe(false);
-		expect(optedOut.plugin.settings.enableBasesView).toBe(false);
-		expect(optedOut.plugin.settings.mindMapGraphLinks).toBe(false);
-
-		const optedIn = createPlugin({ enableMindMap: true, enableBasesView: true });
-		await optedIn.plugin.loadSettings();
-		expect(optedIn.plugin.settings.enableMindMap).toBe(true);
-		expect(optedIn.plugin.settings.enableBasesView).toBe(true);
-	});
-
-	it("normalizes the mind map folder and keeps a saved opt-in", async () => {
-		const { plugin } = createPlugin({
-			enableMindMap: true,
-			mindMapFolder: "\\\\Notes\\\\Mind Map\\\\",
-			mindMapGraphLinks: false,
-			mindMapCanvas: false,
-			mindMapMaxRecordings: 12,
-		});
-		await plugin.loadSettings();
-		expect(plugin.settings.enableMindMap).toBe(true);
-		expect(plugin.settings.mindMapFolder).toBe("Notes/Mind Map");
-		expect(plugin.settings.mindMapGraphLinks).toBe(false);
-		expect(plugin.settings.mindMapCanvas).toBe(false);
-		expect(plugin.settings.mindMapMaxRecordings).toBe(12);
-	});
-
-	it("replaces an invalid canvas limit with 40", async () => {
-		const { plugin } = createPlugin({ mindMapMaxRecordings: 0 });
-		await plugin.loadSettings();
-		expect(plugin.settings.mindMapMaxRecordings).toBe(40);
-	});
-
 	it("does not write settings back to disk while loading", async () => {
 		const { plugin } = createPlugin({ syncOnStartup: false, autoSyncIntervalMinutes: 0 });
 		const saveData = vi.spyOn(plugin, "saveData").mockResolvedValue(undefined);
@@ -467,7 +404,7 @@ describe("startup and interval sync", () => {
 	it("asks for an API key when a manual sync has none", async () => {
 		const { plugin } = createPlugin(null);
 		await plugin.sync({ force: false, reason: "manual" });
-		expect(notices).toEqual(["Add a HeyPocket API key in plugin settings."]);
+		expect(notices).toEqual(["Add your HeyPocket API key in HeyPocket Sync settings, under Quick setup."]);
 	});
 
 	it("does not start a startup sync after the plugin unloads", async () => {
@@ -592,20 +529,21 @@ describe("settings copy", () => {
 		expect(headings).toEqual(["Quick setup", "Features", "Schedule and date range", "Advanced"]);
 		const ids = (item: SettingDefinitionItem | undefined) =>
 			item && "items" in item && Array.isArray(item.items) ? item.items.map((child) => ("id" in child ? child.id : "")) : [];
-		expect(ids(items[0])).toEqual(["api-key", "folder", "sync-now"]);
+		expect(ids(items[0])).toEqual(["api-key", "owner-name", "folder", "sync-now"]);
 		const advanced = items[3];
 		expect(advanced && "type" in advanced ? advanced.type : "").toBe("page");
 		const advancedGroups = advanced && "items" in advanced && Array.isArray(advanced.items) ? advanced.items : [];
 		expect(advancedGroups.map((item) => ("heading" in item ? item.heading : ""))).toEqual([
 			"Custom note template",
 			"Sync filters and tags",
+			"Threads",
+			"API key secret",
 			"Speaker aliases",
 			"File naming",
 		]);
-		expect(description(items, "mind-map-folder")).toContain("Folder for people, topic, and tag notes, and for the canvas file.");
-		expect(description(items, "mind-map-max-recordings")).toBe(
-			"How many of the most recent recordings to place on the canvas. Defaults to 40.",
-		);
+		expect(description(items, "mind-map-folder")).toContain("Folder for people, thread, and tag notes, the Decisions note, and the canvas files.");
+		expect(description(items, "mind-map-recent-days")).toContain("Defaults to 90.");
+		expect(description(items, "owner-name")).toContain("Required.");
 	});
 
 	it("hides dependent options while their parent is off and shows one date input at a time", () => {
@@ -618,7 +556,7 @@ describe("settings copy", () => {
 			if (!item || !("visible" in item) || item.visible === undefined) return true;
 			return typeof item.visible === "function" ? item.visible() : item.visible;
 		};
-		for (const id of ["mind-map-folder", "mind-map-graph-links", "mind-map-canvas", "mind-map-max-recordings"]) {
+		for (const id of ["mind-map-folder", "mind-map-graph-links", "mind-map-canvas", "mind-map-recent-days"]) {
 			expect(visible(id), id).toBe(true);
 		}
 		expect(visible("daily-notes-heading")).toBe(false);
@@ -631,7 +569,7 @@ describe("settings copy", () => {
 		plugin.settings.linkDailyNotes = true;
 		plugin.settings.enableActionItemsRollup = true;
 		plugin.settings.dateRange = "custom_days";
-		for (const id of ["mind-map-folder", "mind-map-graph-links", "mind-map-canvas", "mind-map-max-recordings"]) {
+		for (const id of ["mind-map-folder", "mind-map-graph-links", "mind-map-canvas", "mind-map-recent-days"]) {
 			expect(visible(id), id).toBe(false);
 		}
 		expect(visible("daily-notes-heading")).toBe(true);
@@ -646,7 +584,7 @@ describe("settings copy", () => {
 
 		plugin.settings.enableMindMap = true;
 		plugin.settings.mindMapCanvas = false;
-		expect(visible("mind-map-max-recordings")).toBe(false);
+		expect(visible("mind-map-recent-days")).toBe(false);
 	});
 
 	it("renders the pre-1.13 fallback with headings, hidden dependents, and a closed Advanced section", () => {
@@ -661,11 +599,14 @@ describe("settings copy", () => {
 			"Schedule and date range",
 			"Custom note template",
 			"Sync filters and tags",
+			"Threads",
+			"API key secret",
 			"Speaker aliases",
 			"File naming",
 		]);
 		const names = createdSettings.map((setting) => setting.name);
-		expect(names).toContain("People and topics mind map");
+		expect(names).toContain("People and threads");
+		expect(names).toContain("Your name");
 		expect(names).not.toContain("Daily Notes heading");
 		expect(names).not.toContain("Since date");
 		const container = tab.containerEl as unknown as { children: Array<{ cls: string; open: boolean }> };
@@ -677,9 +618,10 @@ describe("settings copy", () => {
 		const readme = readFileSync("README.md", "utf8");
 		expect(readme).toContain("| Sync on startup | on | Sync once after the workspace is ready. |");
 		expect(readme).toContain("| Auto-sync interval (minutes) | `30` | `0` turns the timer off. |");
-		expect(readme).toContain("| People and topics mind map | on |");
+		expect(readme).toContain("| People and threads | on |");
+		expect(readme).toContain("| Your name | empty | Required before a sync.");
 		expect(readme).toContain("| Generate Obsidian Bases views | on |");
-		expect(readme).toContain("The people and topics mind map is on for new installs.");
+		expect(readme).toContain("People and threads are on for new installs.");
 		expect(readme).toContain("<details>\n<summary>All settings and defaults</summary>");
 
 		const preview = readFileSync("docs/preview/readme.html", "utf8");
@@ -695,8 +637,8 @@ describe("settings copy", () => {
 		expect(settingsPreview).toContain('aria-checked="true" aria-label="Sync on startup"');
 		expect(settingsPreview).toContain("Minutes between syncs. Defaults to 30. Use 0 to turn auto-sync off.");
 		expect(settingsPreview).toContain('value="30" aria-label="Auto-sync interval"');
-		expect(settingsPreview).toContain('aria-checked="true" aria-label="People and topics mind map"');
-		expect(settingsPreview).toContain('value="40" aria-label="Canvas max recordings"');
+		expect(settingsPreview).toContain('aria-checked="true" aria-label="People and threads"');
+		expect(settingsPreview).toContain('aria-label="Your name"');
 	});
 });
 

@@ -1,7 +1,7 @@
 {
 	"name": "heypocket-sync",
-	"version": "1.3.2",
-	"description": "Sync HeyPocket (Pocket AI) voice recordings into an Obsidian vault as Markdown notes with summaries, transcripts, action items, and a local mind map.",
+	"version": "1.4.0",
+	"description": "Sync HeyPocket (Pocket AI) voice recordings into an Obsidian vault as Markdown notes with summaries, transcripts, action items, and a local map of people and threads.",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {

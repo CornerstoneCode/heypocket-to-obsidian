@@ -1,6 +1,16 @@
 import { Notice, TFile, TFolder, normalizePath, requestUrl, requireApiVersion, type App } from "obsidian";
 import {
 	DEFAULT_MIND_MAP_FOLDER,
+	buildLinkContext,
+	buildPersonFocusCanvas,
+	isDecisionsNote,
+	normalizeThreadRules,
+	parseIgnoreTerms,
+	personFocusCanvasPath,
+	replaceConnectionsSection,
+	serializeMindMapCanvas,
+	type LinkContext,
+	type ThreadRules,
 	PocketApiError,
 	NoteIndex,
 	PocketClient,
@@ -66,7 +76,11 @@ export interface VaultSyncSettings {
 	mindMapFolder: string;
 	mindMapGraphLinks: boolean;
 	mindMapCanvas: boolean;
-	mindMapMaxRecordings: number;
+	mindMapRecentDays: number;
+	ownerName: string;
+	threadMinRecordings: number;
+	maxThreads: number;
+	threadIgnoreTerms: string;
 }
 
 export interface VaultSyncResult {
@@ -84,6 +98,10 @@ export interface VaultSyncResult {
 
 export interface MindMapApplyResult {
 	hubsCreated: number;
+	/** Old generated notes moved to the trash. */
+	hubsRetired: number;
+	/** Recording notes whose Connections section changed. */
+	notesRelinked: number;
 	canvasWritten: boolean;
 	errors: string[];
 }
@@ -110,7 +128,6 @@ export async function probePocketConnection(apiKey: string): Promise<string> {
 	const client = new PocketClient({
 		apiKey,
 		request: (request) => obsidianRequest(request),
-		maxAttempts: 1,
 	});
 	try {
 		return connectionSuccessMessage(await client.probeConnection());
@@ -200,18 +217,39 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 	const aliases = parseSpeakerAliases(settings.speakerAliases);
 	const mindMapFolder = normalizePath(settings.mindMapFolder.trim() || DEFAULT_MIND_MAP_FOLDER) || DEFAULT_MIND_MAP_FOLDER;
 	const graphLinks = settings.enableMindMap && settings.mindMapGraphLinks;
+	const entryOptions = {
+		speakerAliases: aliases,
+		includeActionItems: settings.includeActionItems,
+		tasksDueDate: settings.useTasksDueDateFormat,
+		ownerName: settings.ownerName,
+	};
+	// People and threads are picked across the whole vault before any note is written, so each
+	// note's Connections section matches the hubs from the first write and later syncs change nothing.
+	let context: LinkContext | undefined;
+	if (graphLinks) {
+		try {
+			const scanned = await readMindMapEntries(app, folder, aliases);
+			const incoming: MindMapEntry[] = [];
+			for (const action of [...plan.creates, ...plan.updates]) {
+				incoming.push(await syncedMindMapEntry(app, action.recording, normalizePath(action.path), entryOptions));
+			}
+			context = buildLinkContext(mergeMindMapEntries(scanned, incoming), {
+				ownerName: settings.ownerName,
+				threadRules: threadRulesFrom(settings),
+				speakerAliases: aliases,
+			}).context;
+		} catch (error) {
+			errors.push(`Mind map: ${errorMessage(error)}`);
+		}
+	}
 	const renderOptions: NoteRenderOptions = {
 		includeTranscript: settings.includeTranscript,
 		includeActionItems: settings.includeActionItems,
 		tasksDueDate: settings.useTasksDueDateFormat,
 		speakerAliases: aliases,
-		...(graphLinks ? { mindMap: { folder: mindMapFolder, graphLinks: true } } : {}),
+		ownerName: settings.ownerName,
+		...(graphLinks ? { mindMap: { folder: mindMapFolder, graphLinks: true, ...(context ? { context } : {}) } } : {}),
 		...(template ? { template } : {}),
-	};
-	const entryOptions = {
-		speakerAliases: aliases,
-		includeActionItems: settings.includeActionItems,
-		tasksDueDate: settings.useTasksDueDateFormat,
 	};
 	const linked: DailyLinkInput[] = [];
 	const freshEntries: MindMapEntry[] = [];
@@ -371,14 +409,10 @@ async function syncedMindMapEntry(
  */
 export async function applyMindMap(
 	app: App,
-	settings: Pick<
-		VaultSyncSettings,
-		"enableMindMap" | "mindMapFolder" | "mindMapGraphLinks" | "mindMapCanvas" | "mindMapMaxRecordings" | "speakerAliases"
-	> &
-		Partial<Pick<VaultSyncSettings, "folder">>,
+	settings: MindMapSettings,
 	fresh: MindMapEntry[],
 ): Promise<MindMapApplyResult> {
-	const empty = { hubsCreated: 0, canvasWritten: false, errors: [] as string[] };
+	const empty = { hubsCreated: 0, hubsRetired: 0, notesRelinked: 0, canvasWritten: false, errors: [] as string[] };
 	if (!settings.enableMindMap) return empty;
 	if (!settings.mindMapGraphLinks && !settings.mindMapCanvas) return empty;
 
@@ -396,12 +430,16 @@ export async function applyMindMap(
 		folder,
 		graphLinks: settings.mindMapGraphLinks,
 		canvas: settings.mindMapCanvas,
-		maxRecordings: settings.mindMapMaxRecordings,
 		existingPaths: filesInFolder(app, folder).map((file) => file.path),
 		speakerAliases: aliases,
+		ownerName: settings.ownerName,
+		threadRules: threadRulesFrom(settings),
+		recentDays: settings.mindMapRecentDays,
 	});
 
 	let hubsCreated = 0;
+	let hubsRetired = 0;
+	let notesRelinked = 0;
 	const errors: string[] = [];
 	for (const hub of plan.hubs) {
 		const path = normalizePath(hub.path);
@@ -447,6 +485,38 @@ export async function applyMindMap(
 			// Respect the user's "Deleted files" preference where the API exists.
 			if (requireApiVersion("1.6.6")) await app.fileManager.trashFile(existing);
 			else await app.vault.trash(existing, true);
+			hubsRetired += 1;
+		} catch (error) {
+			errors.push(`Mind map: ${errorMessage(error)}`);
+		}
+	}
+	// Each recording note's Connections section follows the vault-wide people and threads.
+	// Only a section that differs is written, so an upgrade rewrites each note once.
+	for (const item of plan.connections) {
+		const file = app.vault.getAbstractFileByPath(normalizePath(item.path));
+		if (!(file instanceof TFile)) continue;
+		try {
+			const current = await app.vault.read(file);
+			const next = replaceConnectionsSection(current, item.section);
+			if (next === null || next === current) continue;
+			await app.vault.process(file, (data) => replaceConnectionsSection(data, item.section) ?? data);
+			notesRelinked += 1;
+		} catch (error) {
+			errors.push(`Mind map: ${errorMessage(error)}`);
+		}
+	}
+	// The Decisions note is replaced only while it is still the one this plugin wrote.
+	if (settings.mindMapGraphLinks || settings.mindMapCanvas) {
+		const path = normalizePath(plan.decisionsPath);
+		try {
+			const existing = app.vault.getAbstractFileByPath(path);
+			if (existing instanceof TFile) {
+				const current = await app.vault.read(existing);
+				if (isDecisionsNote(current) && current !== plan.decisionsBody) await app.vault.modify(existing, plan.decisionsBody);
+			} else if (!existing) {
+				await ensureFolder(app, parentFolder(path));
+				await app.vault.create(path, plan.decisionsBody);
+			}
 		} catch (error) {
 			errors.push(`Mind map: ${errorMessage(error)}`);
 		}
@@ -475,7 +545,78 @@ export async function applyMindMap(
 		}
 	}
 
-	return { hubsCreated, canvasWritten, errors };
+	return { hubsCreated, hubsRetired, notesRelinked, canvasWritten, errors };
+}
+
+export type MindMapSettings = Pick<
+	VaultSyncSettings,
+	| "enableMindMap"
+	| "mindMapFolder"
+	| "mindMapGraphLinks"
+	| "mindMapCanvas"
+	| "mindMapRecentDays"
+	| "speakerAliases"
+	| "ownerName"
+	| "threadMinRecordings"
+	| "maxThreads"
+	| "threadIgnoreTerms"
+> &
+	Partial<Pick<VaultSyncSettings, "folder">>;
+
+function threadRulesFrom(settings: Pick<VaultSyncSettings, "threadMinRecordings" | "maxThreads" | "threadIgnoreTerms">): ThreadRules {
+	return normalizeThreadRules({
+		minRecordings: settings.threadMinRecordings,
+		maxThreads: settings.maxThreads,
+		ignoreTerms: parseIgnoreTerms(settings.threadIgnoreTerms),
+	});
+}
+
+/**
+ * Write and open the focus canvas for the person in the active note: a person hub, or your own
+ * note behind a speaker alias. Reads only the notes folder.
+ */
+export async function openPersonFocusMap(app: App, settings: MindMapSettings, file: TFile): Promise<void> {
+	const folder = normalizePath(settings.mindMapFolder.trim() || DEFAULT_MIND_MAP_FOLDER) || DEFAULT_MIND_MAP_FOLDER;
+	const aliases = parseSpeakerAliases(settings.speakerAliases);
+	const person = personForNote(app, file, aliases);
+	if (!person) {
+		new Notice("Open a HeyPocket person note first, then run this command.");
+		return;
+	}
+	try {
+		const scanned = await readMindMapEntries(app, (settings.folder ?? "").trim() || DEFAULT_FOLDER, aliases);
+		const { entries } = buildLinkContext(scanned, {
+			ownerName: settings.ownerName,
+			threadRules: threadRulesFrom(settings),
+			speakerAliases: aliases,
+		});
+		const canvas = buildPersonFocusCanvas(entries, person, { folder, hubFiles: settings.mindMapGraphLinks, speakerAliases: aliases });
+		if (!canvas) {
+			new Notice(`No HeyPocket meetings mention ${person} yet.`);
+			return;
+		}
+		const path = normalizePath(personFocusCanvasPath(folder, person));
+		const body = serializeMindMapCanvas(canvas);
+		let target = app.vault.getAbstractFileByPath(path);
+		if (target instanceof TFile) {
+			if ((await app.vault.read(target)) !== body) await app.vault.modify(target, body);
+		} else if (!target) {
+			await ensureFolder(app, parentFolder(path));
+			target = await app.vault.create(path, body);
+		}
+		if (target instanceof TFile) await app.workspace.getLeaf(true).openFile(target);
+	} catch (error) {
+		new Notice(`HeyPocket focus map failed: ${errorMessage(error)}`);
+	}
+}
+
+function personForNote(app: App, file: TFile, aliases: readonly SpeakerAlias[]): string | null {
+	const frontmatter = readFrontmatter(app.metadataCache.getFileCache(file)?.frontmatter);
+	const isPerson = frontmatter?.["type"] === "heypocket-person" || frontmatter?.["heypocket_hub"] === "person";
+	const notePath = file.path.replace(/\.md$/i, "").toLowerCase();
+	const alias = aliases.find((item) => item.notePath.trim().replace(/\\/g, "/").replace(/\.md$/i, "").toLowerCase() === notePath);
+	if (alias) return alias.pocketName.trim() || file.basename;
+	return isPerson ? file.basename : null;
 }
 
 /**

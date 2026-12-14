@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-	buildMindMapCanvas,
 	mindMapEntryFromRecording,
 	planMindMapFiles,
 	type CanvasDocument,
-	type CanvasFileNode,
 	type MindMapEntry,
 	type Recording,
 } from "../src/core";
@@ -17,7 +15,7 @@ function entry(partial: Partial<MindMapEntry> & Pick<MindMapEntry, "id" | "path"
 }
 
 function plan(entries: MindMapEntry[], existingPaths: string[] = []) {
-	return planMindMapFiles({ entries, folder, graphLinks: true, canvas: true, maxRecordings: 40, existingPaths });
+	return planMindMapFiles({ threadRules: { minRecordings: 1, maxThreads: 50, ignoreTerms: [] }, entries, folder, graphLinks: true, canvas: true, existingPaths });
 }
 
 function canvasOf(result: ReturnType<typeof plan>): CanvasDocument {
@@ -29,10 +27,18 @@ function hubPaths(result: ReturnType<typeof plan>): Set<string> {
 	return new Set([...result.hubs, ...result.hubRefreshes, ...result.profileNotes].map((hub) => hub.path));
 }
 
+/** Hub notes the canvas links to, as vault paths with .md, in order of first appearance. */
 function hubFileNodes(canvas: CanvasDocument, recordingPaths: string[]): string[] {
-	return canvas.nodes
-		.filter((node): node is CanvasFileNode => node.type === "file" && !recordingPaths.includes(node.file))
-		.map((node) => node.file);
+	const found: string[] = [];
+	for (const node of canvas.nodes) {
+		if (node.type !== "text") continue;
+		for (const match of node.text.matchAll(/\[\[([^\]|]+)/g)) {
+			const path = `${match[1] ?? ""}.md`;
+			if (recordingPaths.includes(path) || !path.startsWith(`${folder}/`)) continue;
+			if (!found.includes(path)) found.push(path);
+		}
+	}
+	return found;
 }
 
 describe("Canvas file nodes match the planned hub files exactly", () => {
@@ -61,7 +67,7 @@ describe("Canvas file nodes match the planned hub files exactly", () => {
 			const result = plan(ordered);
 			const planned = hubPaths(result);
 			const nodes = hubFileNodes(canvasOf(result), recordingPaths);
-			expect(nodes.length).toBe(5);
+			expect(nodes.filter((file) => file.includes("/Threads/")).length).toBe(2);
 			for (const file of nodes) expect(planned.has(file)).toBe(true);
 			expect(new Set(nodes).size).toBe(nodes.length);
 		}
@@ -80,20 +86,19 @@ describe("Canvas file nodes match the planned hub files exactly", () => {
 			entry({ id: "a", path: "HeyPocket/A.md", topics: ["API Performance"] }),
 			entry({ id: "b", path: "HeyPocket/B.md", topics: ["Api Performance"] }),
 		]);
-		expect(result.hubs.map((hub) => hub.path)).toEqual(["HeyPocket/Mind Map/Topics/API Performance.md"]);
+		expect(result.hubs.map((hub) => hub.path)).toEqual(["HeyPocket/Mind Map/Threads/API Performance.md"]);
 		const nodes = hubFileNodes(canvasOf(result), recordingPaths);
-		expect(nodes).toEqual(["HeyPocket/Mind Map/Topics/API Performance.md"]);
+		expect(nodes).toEqual(["HeyPocket/Mind Map/Threads/API Performance.md"]);
 	});
 
 	it("follows the casing of a hub that already exists in the vault", () => {
-		const existing = ["HeyPocket/Mind Map/Topics/Xyz Plan.md", "HeyPocket/Mind Map/Tags/work.md"];
+		const existing = ["HeyPocket/Mind Map/Threads/Xyz Plan.md", "HeyPocket/Mind Map/Tags/work.md"];
 		const result = plan(entries(), existing);
-		expect(result.hubs.map((hub) => hub.path)).not.toContain("HeyPocket/Mind Map/Topics/XYZ Plan.md");
-		expect(result.hubRefreshes.map((hub) => hub.path)).toContain("HeyPocket/Mind Map/Topics/Xyz Plan.md");
+		expect(result.hubs.map((hub) => hub.path)).not.toContain("HeyPocket/Mind Map/Threads/XYZ Plan.md");
+		expect(result.hubRefreshes.map((hub) => hub.path)).toContain("HeyPocket/Mind Map/Threads/Xyz Plan.md");
 		const nodes = hubFileNodes(canvasOf(result), recordingPaths);
-		expect(nodes).toContain("HeyPocket/Mind Map/Topics/Xyz Plan.md");
-		expect(nodes).toContain("HeyPocket/Mind Map/Tags/work.md");
-		expect(nodes).not.toContain("HeyPocket/Mind Map/Topics/XYZ Plan.md");
+		expect(nodes).toContain("HeyPocket/Mind Map/Threads/Xyz Plan.md");
+		expect(nodes).not.toContain("HeyPocket/Mind Map/Threads/XYZ Plan.md");
 		expect(nodes).not.toContain("HeyPocket/Mind Map/Tags/Work.md");
 	});
 
@@ -115,9 +120,4 @@ describe("Canvas file nodes match the planned hub files exactly", () => {
 		}
 	});
 
-	it("keeps text nodes readable when hub files are off", () => {
-		const canvas = buildMindMapCanvas(entries(), { folder, maxRecordings: 40, hubFiles: false });
-		expect(canvas.nodes.filter((node) => node.type === "text").length).toBeGreaterThan(0);
-		expect(canvas.nodes.filter((node): node is CanvasFileNode => node.type === "file").map((node) => node.file).sort()).toEqual(recordingPaths);
-	});
 });

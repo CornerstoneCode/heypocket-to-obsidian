@@ -24,6 +24,7 @@ const values: NoteTemplateValues = {
 	summary: "Shipped it.",
 	action_items: "- [ ] Write notes",
 	people: "Maya Lin",
+	threads: "Roadmap",
 	topics: "Roadmap",
 	tags: "#meeting",
 	transcript: "Hello {{summary}}",
@@ -114,7 +115,8 @@ describe("notes rendered with a custom template", () => {
 			template: "P: {{people}}\nT: {{topics}}\nS: {{summary}}\n{{transcript}}",
 		});
 		expect(note).toContain("P: [[People/Alice Park]]");
-		expect(note).toContain("T: Key Decisions");
+		// Template headings such as Key Decisions are not threads, and this summary names nothing.
+		expect(note).toMatch(/^T:\s*$/m);
 		expect(note).toContain("S: ### Key Decisions\n\nShip the notes plugin.");
 		expect(note).toContain("**[[People/Alice Park]]:** Let's go over this week's priorities.");
 	});
@@ -126,7 +128,7 @@ describe("notes rendered with a custom template", () => {
 			template: "P: {{people}}\nT: {{topics}}",
 		});
 		expect(note).toContain("P: [[HeyPocket/Mind Map/People/Alice|Alice]]");
-		expect(note).toContain("T: [[HeyPocket/Mind Map/Topics/Key Decisions|Key Decisions]]");
+		expect(note).toMatch(/^T:\s*$/m);
 		expect(note).toContain("## Connections");
 	});
 

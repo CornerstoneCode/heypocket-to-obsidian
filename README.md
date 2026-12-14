@@ -1,6 +1,6 @@
 # HeyPocket Sync for Obsidian
 
-**Sync HeyPocket (Pocket AI) voice recordings into Obsidian as Markdown notes, with summaries, action items, transcripts, and a people and topics knowledge graph.**
+**Sync HeyPocket (Pocket AI) voice recordings into Obsidian as Markdown notes, with summaries, action items, transcripts, and a knowledge graph of the people you meet and the threads that run through your meetings.**
 
 HeyPocket Sync is a free, MIT-licensed Obsidian plugin for anyone who records meetings, calls, and ideas with a HeyPocket (Pocket AI) voice recorder and keeps their knowledge in Obsidian. Each recording becomes one Markdown note in your vault, and every later sync updates that same note. The plugin runs entirely inside Obsidian on your device, with no relay server, no subscription, and no automation service in between.
 
@@ -20,45 +20,52 @@ Requires Obsidian 1.5.0 or later on desktop or mobile.
 ## Quick start
 
 1. In the Pocket app, open **Settings**, **Developer**, **API keys**, and create a key. It starts with `pk_`.
-2. In Obsidian, open **Settings**, **HeyPocket Sync**, and paste the key.
-3. Choose the folder for your notes. The default is `HeyPocket`.
-4. Run **Sync now** from the command palette, the microphone ribbon icon, or the status bar.
+2. In Obsidian, open **Settings**, **HeyPocket Sync**, and paste the key into **API key**. Select **Test connection** to check it.
+3. Enter **Your name** as Pocket shows it when you speak, for example `Maya Lin`. Sync waits until it is set, so your own meetings link to the people you met and items Pocket assigns to "me" are assigned to you.
+4. Choose the folder for your notes. The default is `HeyPocket`.
+5. Run **Sync now** from the command palette, the microphone ribbon icon, or the status bar.
 
-Every recording in your date range (the last 30 days by default) becomes a note, and a notice reports the result, for example `HeyPocket Sync: synced 12 recordings (12 new).` New installs also get person and topic hubs, Graph View links, and Bases tables right away. Sync then runs on startup and every 30 minutes, and both can be changed.
+Every recording in your date range (the last 30 days by default) becomes a note, and a notice reports the result, for example `HeyPocket Sync: synced 12 recordings (12 new).` New installs also get people and thread notes, a Decisions note, an overview canvas, Graph View links, and Bases tables right away. Sync then runs on startup and every 30 minutes, and both can be changed.
 
 ## See it in Obsidian
 
-The screenshots were taken in Obsidian 1.15.1 with HeyPocket Sync 1.3.0. The vault is a sample with made-up people and meetings.
+The screenshots were taken in Obsidian 1.15.1. The vault is a sample with made-up people, products, and meetings.
 
-### People and the topics they discuss
+### Threads across your meetings
 
-![Obsidian person hub note for Maya Lin created by HeyPocket Sync, listing the topics she discusses with recording counts, such as Mobile Redesign in 3 recordings and API Performance in 2, her frequent collaborators, and her open action items, beside a local graph of her people and topics and her linked recordings](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/person-hub.png)
+![HeyPocket overview canvas in Obsidian with one column per thread, such as Orion Launch, Kestrel API, and Nimbus Pilot, each listing its most recent meetings with the date, the people, and the key decision or open question](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/mind-map-canvas.png)
 
-Open any person and see the topics from every recording they were part of, ranked by how often they come up, the people they meet with most, and the action items they own. Topic notes list the people who discuss them, so the correlation works in both directions.
+A thread is a name that keeps coming up across meetings: a product, a customer, a system, or a project. The overview canvas puts your top threads side by side, each with its latest meetings and the decision or open question that came out of each one. It stays small enough to read on a phone.
 
-### Mind Map canvas
+### People and what you work on together
 
-![HeyPocket Mind Map canvas in Obsidian with framed columns for People, Recordings, and Topics, joined by edges from each voice recording to its speakers and topics](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/mind-map-canvas.png)
+![Obsidian person note for Maya Lin created by HeyPocket Sync, listing the threads she works on with meeting counts, her frequent collaborators, and the open action items assigned to her, beside a local graph of her threads and meetings](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/person-hub.png)
 
-People, recordings, and topics sit in separate framed columns on a native Obsidian canvas. Each recording is a file node, so any note opens straight from the map.
+Open anyone you meet regularly and see the threads you share, ranked by how often they come up, the people they meet with most, and the action items they own. Each thread note lists its people, a timeline of recent meetings, and the decisions made along the way.
+
+### Person focus map
+
+![HeyPocket focus map canvas for Maya Lin, with her name in the center, her threads on the left, and her open items, recent decisions, and latest meetings on the right](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/focus-map.png)
+
+Before a one on one, open a person note and run **Open HeyPocket focus map for this person**. You get a canvas with that person's threads, open items, recent decisions, and latest meetings.
 
 ### Graph View
 
-![Obsidian Graph View of synced HeyPocket recordings with people in amber, topics in violet, and recordings in blue, showing which people share which topics](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/graph-view.png)
+![Obsidian Graph View of synced HeyPocket recordings with people, threads, and meetings as connected nodes, showing which people share which threads](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/graph-view.png)
 
-Graph View shows your whole vault at once. People who share a topic end up close together.
+Graph View shows your whole vault at once. People who work on the same thread end up close together.
 
 ### Obsidian Bases tables
 
-![HeyPocket Recordings.base and HeyPocket People.base open in Obsidian Bases, listing seven synced voice recordings with Name, Date, Duration, Tags, and Updated columns, and four people with recording counts, top topics, frequent collaborators, open action items, and last meeting date](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/bases-view.png)
+![HeyPocket Threads.base and HeyPocket People.base open in Obsidian Bases, listing threads with meeting counts, key people, and latest meeting, and people with meeting counts, top threads, open action items, and last meeting date](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/bases-view.png)
 
-`HeyPocket Recordings.base` lists every synced recording with its date, duration, tags, and last update. `HeyPocket People.base` and `HeyPocket Topics.base` do the same for people and topics, with meeting counts, top topics, collaborators, and open action items. Sort, filter, and group them like any Base.
+`HeyPocket Recordings.base` lists every synced recording with its date, duration, meeting type, tags, and last update. `HeyPocket People.base` and `HeyPocket Threads.base` do the same for people and threads, with meeting counts, top threads, key people, and open action items. Sort, filter, and group them like any Base.
 
 ### Structured recording notes
 
-![Synced HeyPocket recording note in Obsidian with frontmatter properties, a summary organized by topic, and action items with owners and due dates](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/synced-note.png)
+![Synced HeyPocket recording note in Obsidian with frontmatter properties including the meeting type, a summary, action items with owners and due dates, and a Connections section linking people and threads](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/synced-note.png)
 
-One note per recording, with properties, the summary, and action items that carry owners and due dates.
+One note per recording, with properties, the summary, action items that carry owners and due dates, and links to the people and threads in it.
 
 ## Features
 
@@ -69,18 +76,26 @@ One note per recording, with properties, the summary, and action items that carr
 - **Transcript.** Optional, with speaker names. Unnamed speakers appear as Speaker 1, Speaker 2, and so on.
 - **Properties.** Title, date, duration, tags, recording id, and last update time, written as frontmatter.
 - **Filters and filing.** Include and exclude tags choose which recordings sync. A date range imports all time, the last 7, 30, or 90 days, or everything since a date you pick. A minimum duration leaves out accidental pocket recordings. A path template with year, month, day, date, title, and id files each note into the folders you want.
-- **Custom note templates.** Lay out the note body your way with `{{title}}`, `{{date}}`, `{{duration}}`, `{{summary}}`, `{{action_items}}`, `{{people}}`, `{{topics}}`, `{{tags}}`, and `{{transcript}}`. Leave it empty to keep the built-in layout.
+- **Custom note templates.** Lay out the note body your way with `{{title}}`, `{{date}}`, `{{duration}}`, `{{summary}}`, `{{action_items}}`, `{{people}}`, `{{threads}}`, `{{tags}}`, and `{{transcript}}`. Leave it empty to keep the built-in layout.
 
-### People and Topics knowledge graph
+### People and threads knowledge graph
 
-The people and topics mind map is on for new installs. It reads the speakers, tags, and topics already in your recordings and links them with wikilinks, so Graph View connects people to the topics they discuss. Person hubs list their related topics, frequent collaborators, and the open action items that are actually theirs. Topic hubs list their related people and a timeline of recent meetings with a one-line takeaway on that topic. Speaker aliases turn a generic label such as `Speaker 1` into a real person: `Speaker 1 = People/Maya Lin` makes your own `People/Maya Lin` note the person hub, so there is never a second Maya Lin note. Hub sections live between HeyPocket markers, and anything you write around them stays yours.
+People and threads are on for new installs. The plugin reads the speakers and summaries already in your recordings and links them with wikilinks, so Graph View connects people to the threads they work on.
+
+- **Threads, not headings.** Pocket summaries use template headings such as Project Updates or Agenda Overview in every meeting, so headings are not used. A thread is a name from the summary text, such as a product, system, customer, or CamelCase or acronym name, that at least three meetings mention. Names in most of your meetings are background and are left out, and you can list terms to ignore, such as your company name.
+- **People who matter.** A person gets a note once you meet them in two or more meetings, or they own an open item. Everyone else is listed as plain text. You never get a note for yourself, and a first name such as Maya joins the full name Maya Lin when there is only one Maya.
+- **Decisions and open questions.** Decisions from every meeting are collected in `HeyPocket Decisions.md`, newest first, and open questions appear in the action items rollup.
+- **Meeting type.** The Pocket summary template, such as Technical meeting or Sales discovery call, is saved as `meeting_type`.
+- **Speaker aliases.** `Speaker 1 = People/Maya Lin` makes your own `People/Maya Lin` note the person note, so there is never a second Maya Lin note.
+
+Generated sections live between HeyPocket markers, and anything you write around them stays yours.
 
 ### Obsidian Bases and Daily Notes integration
 
-- **Bases.** `HeyPocket Recordings.base` gives you a sortable table of every recording, on by default. With the mind map on, `HeyPocket People.base` and `HeyPocket Topics.base` sit next to it, so you can sort people by recordings or open action items and topics by their latest meeting.
+- **Bases.** `HeyPocket Recordings.base` gives you a sortable table of every recording, on by default. With people and threads on, `HeyPocket People.base` and `HeyPocket Threads.base` sit next to it, so you can sort people by meetings or open action items and threads by their latest meeting.
 - **Daily Notes.** Link each day's recordings under a heading you choose. The link is added once and the rest of the daily note stays as you wrote it.
-- **Action items rollup.** One note gathers open tasks, grouped by recording, newest first, with a link back to each source note.
-- **Canvas.** The mind map is written as a native Obsidian canvas file.
+- **Action items rollup.** One note gathers open tasks and open questions, grouped by recording, newest first, with a link back to each source note.
+- **Canvas.** The overview and each person focus map are native Obsidian canvas files.
 
 ### Local-first privacy and idempotent sync
 
@@ -112,7 +127,7 @@ Each recording's title, date, duration, tags, summary, and action items are impo
 
 ### Does it work with Obsidian Bases, Canvas, Graph View, and Daily Notes?
 
-Yes. Bases tables, Graph View links, and the mind map canvas are on for new installs, and Daily Notes links are one toggle away. The plugin can write `HeyPocket Recordings.base`, `HeyPocket People.base`, and `HeyPocket Topics.base` tables for Bases, a mind map canvas for Canvas, wikilinks that connect people, topics, and recordings in Graph View, and links to each day's recordings in your daily note. Opening the canvas requires the core Canvas plugin to be enabled.
+Yes. Bases tables, Graph View links, and the overview canvas are on for new installs, and Daily Notes links are one toggle away. The plugin can write `HeyPocket Recordings.base`, `HeyPocket People.base`, and `HeyPocket Threads.base` tables for Bases, an overview canvas and person focus maps for Canvas, wikilinks that connect people, threads, and recordings in Graph View, and links to each day's recordings in your daily note. Opening the canvas requires the core Canvas plugin to be enabled.
 
 ### Will syncing again overwrite my edits or create duplicate notes?
 
@@ -133,30 +148,33 @@ The plugin saves whatever summaries, transcripts, and action items the Pocket AP
 1. Open the Pocket app.
 2. Go to Settings, Developer, API keys.
 3. Create a key. It starts with `pk_`.
-4. In Obsidian, open Settings, HeyPocket Sync, and save the key.
+4. In Obsidian, open Settings, HeyPocket Sync, and paste the key into **API key** under Quick setup.
 
-On Obsidian 1.11.4 and later the key is stored in Obsidian secret storage and is not written to `data.json`. On older versions it is saved in this plugin's `data.json` in plaintext. The settings page says which one is in use.
+There is one field and no secret ID to choose. On Obsidian 1.11.4 and later, a pasted key is saved in Obsidian secret storage as `heypocket-api-key` and is never written to `data.json`. On older versions, which have no secret storage, it is saved in this plugin's `data.json` in plaintext. The field shows whether a key is saved without showing the key, and leaving it blank never clears a saved key. A key saved in plaintext by an older version moves into secret storage on the next start.
+
+If you already keep the key in an Obsidian secret, link it under **Advanced**, **API key secret**, **Use an existing secret**. A secret linked by 1.3.x keeps working with no change.
 
 ### Settings
 
-Settings open with **Quick setup** (API key, notes folder, Sync now and Resync all), then **Features** and **Schedule and date range**. Options that depend on a toggle stay hidden until you turn it on, and only the date input your date range needs is shown. The custom note template, sync filters and tags, speaker aliases, and file naming sit on a separate **Advanced** page. On Obsidian versions before 1.13, Advanced is a collapsible section that starts closed.
+Settings open with **Quick setup** (API key, your name, notes folder, Sync now and Resync all), then **Features** and **Schedule and date range**. Options that depend on a toggle stay hidden until you turn it on, and only the date input your date range needs is shown. The custom note template, sync filters and tags, thread rules, an existing API key secret, speaker aliases, and file naming sit on a separate **Advanced** page. On Obsidian versions before 1.13, Advanced is a collapsible section that starts closed.
 
 <details>
 <summary>All settings and defaults</summary>
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| API key | empty | Bearer token for the Pocket public API. |
+| API key | empty | Bearer token for the Pocket public API. Saved in Obsidian secret storage when available. |
+| Your name | empty | Required before a sync. Your name as Pocket shows it when you speak. You get no person note, your meetings link to the people you met, and items assigned to "me" are assigned to you. |
 | Notes folder | `HeyPocket` | Folder for new notes. Renamed or moved notes stay where they are and are updated in place, including after you change this setting. The action items rollup and the mind map read only this folder, so keep recording notes inside it. |
-| People and topics mind map | on | Person and topic hubs, Graph View links, and an optional canvas. On for new installs. An install that saved settings before 1.3.0 keeps its saved choice. |
-| Add Graph View links to notes | on | Adds a Connections section and writes person and topic hubs. Run **Resync all** after changing this. |
-| Generate Obsidian Canvas | on | Writes the canvas after each sync. The file is written again only when the map changes. |
-| Canvas max recordings | `40` | How many of the most recent recordings to place on the canvas. |
-| Mind map folder | `HeyPocket/Mind Map` | Folder for generated hub notes and the canvas file. |
-| Generate Obsidian Bases views | on | Writes `HeyPocket Recordings.base` in the notes folder, plus `HeyPocket People.base` and `HeyPocket Topics.base` when the mind map is on. Turning it off leaves existing files alone. An install that saved settings before 1.3.0 keeps its saved choice. |
+| People and threads | on | Person and thread notes, the Decisions note, Graph View links, and an optional overview canvas. On for new installs. An install that saved settings before 1.3.0 keeps its saved choice. |
+| Add Graph View links to notes | on | Adds a Connections section and writes person and thread notes. |
+| Overview canvas | on | Writes the overview canvas after each sync. The file is written again only when the overview changes. |
+| Overview window in days | `90` | The canvas shows threads from meetings in this many days before your newest recording. |
+| Mind map folder | `HeyPocket/Mind Map` | Folder for person, thread, and tag notes, the Decisions note, and the canvas files. |
+| Generate Obsidian Bases views | on | Writes `HeyPocket Recordings.base` in the notes folder, plus `HeyPocket People.base` and `HeyPocket Threads.base` when people and threads are on. Turning it off leaves existing files alone. An install that saved settings before 1.3.0 keeps its saved choice. |
 | Include action items | on | Adds checklist tasks. Run **Resync all** after changing this. |
-| Include transcript | off | Adds a Transcript section. Run **Resync all** after changing this. People hubs do not need it. With the mind map on, the sync asks Pocket for the speaker list even when this is off. |
-| Maintain action items rollup note | off | Rewrites the rollup with open tasks, grouped by recording, newest first. |
+| Include transcript | off | Adds a Transcript section. Run **Resync all** after changing this. People notes do not need it. With people and threads on, the sync asks Pocket for the speaker list even when this is off. |
+| Maintain action items rollup note | off | Rewrites the rollup with open tasks and open questions, grouped by recording, newest first. |
 | Action items rollup path | `HeyPocket/HeyPocket Action Items.md` | Replaced on each rebuild. |
 | Link recordings in Daily Notes | off | Adds `- [[note\|title]]` under the heading in that day's daily note. Existing links stay put. |
 | Daily Notes heading | `## Conversations` | Heading that receives those links. |
@@ -171,20 +189,24 @@ Settings open with **Quick setup** (API key, notes folder, Sync now and Resync a
 | Include tags | empty | Comma-separated. When set, only recordings with one of these tags sync. |
 | Exclude tags | empty | Comma-separated. A matching tag skips the recording, even if it is also included. |
 | Use Obsidian Tasks due-date format | off | Due dates use `📅 YYYY-MM-DD`. |
-| Speaker aliases | empty | One `Pocket name = vault note` mapping per line. The transcript links to that note, and with the mind map on, that note becomes the person hub. |
+| Meetings per thread | `3` | A name becomes a thread when at least this many meetings mention it. |
+| Maximum threads | `15` | At most this many thread notes, ranked by how many meetings mention them. |
+| Ignore terms | empty | Names that never become threads, one per line or comma-separated, such as your company name. |
+| Use an existing secret | empty | Links an Obsidian secret you already saved instead of pasting the key. Obsidian 1.11.4 and later. |
+| Speaker aliases | empty | One `Pocket name = vault note` mapping per line. The transcript links to that note, and with people and threads on, that note becomes the person note. |
 | Note path template | `{{date}} {{title}}` | Tokens: `{{year}}`, `{{month}}`, `{{day}}`, `{{date}}`, `{{title}}`, `{{id}}`. Slashes add folders. A saved `YYYY-MM-DD Title` pattern is copied here on upgrade. |
 
 </details>
 
-**Test connection** sits on the API key row. It calls the list endpoint with `limit=1` and reports the connection, `pagination.total`, and `x-ratelimit-remaining` / `x-ratelimit-limit` when Pocket sends them.
+**Test connection** sits on the API key row. It calls the list endpoint with `limit=1` and reports the connection, `pagination.total`, and `x-ratelimit-remaining` / `x-ratelimit-limit` when Pocket sends them. It retries a temporary Pocket error the same way a sync does.
 
-When a manual sync, or a sync that changed something, finishes, a notice reports the result, for example `HeyPocket Sync: synced 12 recordings (12 new, 3 unchanged).`
+When a manual sync, or a sync that changed something, finishes, a notice reports the result, for example `HeyPocket Sync: synced 12 recordings (12 new, 3 unchanged).` If the API key or your name is missing, a manual sync tells you which one to add instead.
 
-Commands: **Sync now**, **Resync all**, **Rebuild HeyPocket Bases view**, **Rebuild HeyPocket action items**, and **Rebuild HeyPocket Mind Map**. A microphone ribbon icon runs Sync now. The status bar shows `HeyPocket: syncing...`, `HeyPocket: synced 8:30 AM`, or `HeyPocket: sync failed`. Click it to sync. Obsidian hides that item on mobile.
+Commands: **Sync now**, **Resync all**, **Rebuild HeyPocket Bases view**, **Rebuild HeyPocket action items**, **Rebuild HeyPocket Mind Map**, and **Open HeyPocket focus map for this person**. A microphone ribbon icon runs Sync now. The status bar shows `HeyPocket: syncing...`, `HeyPocket: synced 8:30 AM`, or `HeyPocket: sync failed`. Click it to sync. Obsidian hides that item on mobile.
 
-The Bases file has three tables: All Recordings and Recordings with Tags, both sorted by date descending, and Longest First, sorted by the numeric duration. Columns are the file name, date, duration, tags, and the last update time, with display names Name, Date, Duration, Tags, and Updated. Duration reads as `46m` or `1h 12m`, and Updated reads as `2026-12-10 09:04` in your local time. The notes keep the raw `duration` seconds and `heypocket_updated` values in frontmatter. The Duration column shows text, so clicking its header sorts alphabetically. Use the Longest First table, or add the `duration` property as a column, for a numeric sort. The filter is `source == "heypocket"` plus a non-empty `heypocket_id`, so mind map hub notes stay out of the table.
+The Recordings base has three tables: All Recordings and Recordings with Tags, both sorted by date descending, and Longest First, sorted by the numeric duration. Columns are the file name, date, duration, tags, and the last update time, with display names Name, Date, Duration, Tags, and Updated, and All Recordings adds Meeting type. Duration reads as `46m` or `1h 12m`, and Updated reads as `2026-12-10 09:04` in your local time. The notes keep the raw `duration` seconds and `heypocket_updated` values in frontmatter. The Duration column shows text, so clicking its header sorts alphabetically. Use the Longest First table, or add the `duration` property as a column, for a numeric sort. The filter is `source == "heypocket"` plus a non-empty `heypocket_id`, so person and thread notes stay out of the table.
 
-`HeyPocket People.base` matches `type == "heypocket-person"` or `heypocket_hub == "person"`, so generated hubs and your own alias notes each show up once. It has three tables: All People sorted by recording count, People with Open Action Items, and Recently Active People. Columns are Person, Recordings, Top topics, Frequent collaborators, Open action items, and Last meeting. `HeyPocket Topics.base` matches `type == "heypocket-topic"` or `heypocket_hub == "topic"` and has All Topics and Recent Topics, with Topic, Recordings, Key people, and Latest meeting columns. Both read the properties the plugin writes on each hub note.
+`HeyPocket People.base` matches `type == "heypocket-person"` or `heypocket_hub == "person"`, so generated person notes and your own alias notes each show up once. It has three tables: All People sorted by meeting count, People with Open Action Items, and Recently Active People. Columns are Person, Recordings, Top threads, Frequent collaborators, Open action items, and Last meeting. `HeyPocket Threads.base` matches thread notes and has All Threads and Recent Threads, with Thread, Meetings, Key people, and Latest meeting columns. Both read the properties the plugin writes on each note.
 
 The list API filters by recording date, not by "changed since last sync". Notes already in the vault are left alone when their recording falls outside the date range or below the minimum duration.
 
@@ -208,8 +230,9 @@ The **Custom note template** setting replaces the layout inside the managed bloc
 | `{{duration}}` | Readable length, such as `46m` or `1h 5m`. |
 | `{{summary}}` | The Pocket summary as Markdown. |
 | `{{action_items}}` | Checklist tasks, one per line. |
-| `{{people}}` | Named speakers. Aliased speakers, and mind map hubs when graph links are on, become wikilinks. |
-| `{{topics}}` | Topics from the summary, exactly as the Connections section lists them, linked to mind map hubs when graph links are on. |
+| `{{people}}` | Named speakers other than you. Aliased speakers, and people with a person note when graph links are on, become wikilinks. |
+| `{{threads}}` | Threads in the recording, exactly as the Connections section lists them, linked to thread notes when graph links are on. |
+| `{{topics}}` | Same as `{{threads}}`. Kept so templates written for 1.3 keep working. |
 | `{{tags}}` | Pocket tags as inline tags, such as `#meeting`. |
 | `{{transcript}}` | Transcript with speaker names. Using it fetches the transcript even when **Include transcript** is off. |
 
@@ -227,7 +250,7 @@ Recorded {{date}} ({{duration}}) with {{people}}
 {{action_items}}
 ```
 
-Keep an `## Action items` heading above `{{action_items}}` so the action items rollup and person hubs find open tasks. Settings show a warning under the template when either one is missing. Unknown placeholders are left as typed, and settings list them. Run **Resync all** after you change the template so existing notes pick it up.
+Keep an `## Action items` heading above `{{action_items}}` so the action items rollup and person notes find open tasks. Settings show a warning under the template when either one is missing. Unknown placeholders are left as typed, and settings list them. Run **Resync all** after you change the template so existing notes pick it up.
 
 ## Multi-device sync
 
@@ -248,6 +271,7 @@ To keep traffic low, you can turn on **Sync on startup** and auto-sync on one ma
 title: "Team Standup"
 date: "2026-02-17"
 duration: 1800
+meeting_type: "Project team meeting"
 tags:
   - "heypocket"
   - "meeting"
@@ -277,24 +301,25 @@ Write anything you want here. The plugin will not change it.
 - `date` is the UTC calendar date of `recording_at`, or `created_at` if the recording time is missing.
 - `duration` is the length value Pocket returns for the recording.
 - `tags` always includes `heypocket`, plus the recording's tag names. Tags already on the note are kept.
-- These properties are rewritten: `title`, `date`, `duration`, `tags`, `heypocket_id`, `heypocket_updated`, and `source`. Other properties are left as they are.
+- `meeting_type` is the Pocket summary template, such as Technical meeting or Sales discovery call. It is left out when Pocket picked the template automatically.
+- These properties are rewritten: `title`, `date`, `duration`, `meeting_type`, `tags`, `heypocket_id`, `heypocket_updated`, and `source`. Other properties are left as they are.
 - Transcript and action items are omitted when those settings are off.
 - A completed action item is written as `- [x]` and an open one as `- [ ]`.
-- An assignee or due date is appended when Pocket sends one, for example `(Dana, due 2026-03-01)`. With **Use Obsidian Tasks due-date format** on, that due date is written as `📅 2026-03-01` instead.
+- An assignee or due date is appended when Pocket sends one, for example `(Dana, due 2026-03-01)`. An item Pocket assigns to "me" gets your name, a `SPEAKER_01` style label gets that speaker's name, and a placeholder such as `Other` is dropped. With **Use Obsidian Tasks due-date format** on, that due date is written as `📅 2026-03-01` instead.
 - A transcript speaker name from Pocket is kept. A raw label such as `SPEAKER_00` or `SPEAKER_01` is written as `Speaker 1` or `Speaker 2`.
-- A speaker alias such as `Mike G = People/Mike Gotfryd` or `Speaker 1 = People/Maya Lin` links that speaker to the note you already have. The transcript uses a wikilink. Without an alias, the name stays plain text. In the mind map, that note becomes the person hub. See [Speaker aliases and your own people notes](#speaker-aliases-and-your-own-people-notes).
+- A speaker alias such as `Jordan L = People/Jordan Lee` or `Speaker 1 = People/Maya Lin` links that speaker to the note you already have. The transcript uses a wikilink. Without an alias, the name stays plain text. In the mind map, that note becomes the person hub. See [Speaker aliases and your own people notes](#speaker-aliases-and-your-own-people-notes).
 
 File names drop characters that are illegal on Windows. New notes use the note path template inside the folder you chose. If the target name is already used by a different note, the recording id is appended. An existing note is not renamed.
 
 ## HeyPocket Mind Map
 
-The people and topics mind map is on for new installs. An install that saved settings before 1.3.0 keeps its saved choice, so an upgrade never changes your notes on its own. It uses only Obsidian's graph and canvas. Writing the canvas file does not require the core Canvas plugin to be enabled, and sync still finishes if that plugin is off. You need the core Canvas plugin enabled to open the canvas.
+People and threads are on for new installs. An install that saved settings before 1.3.0 keeps its saved choice, so an upgrade never turns them on by itself. They use only Obsidian's graph and canvas. Writing a canvas file does not require the core Canvas plugin to be enabled, and sync still finishes if that plugin is off. You need the core Canvas plugin enabled to open a canvas.
 
 Three kinds of links are taken from each recording:
 
-- **People.** Named speakers from the transcript and from the recording's speaker list. Generic labels such as `SPEAKER_00`, `Speaker 1`, and `Me` are skipped unless a speaker alias names them. The same name with different capitalization is one person. A speaker alias maps the speaker to one canonical person, so `Speaker 1 = People/Maya Lin` and `Maya = People/Maya Lin` both land on your `People/Maya Lin` note.
+- **People.** Named speakers from the transcript and the recording's speaker list, except you. Generic labels such as `SPEAKER_00`, `Speaker 1`, and `Other` are skipped unless a speaker alias names them. The same name with different capitalization is one person. A first name joins a full name when only one person in your vault has that first name, so `Maya` and `Maya Lin` are one person. A speaker alias maps the speaker to one canonical person, so `Speaker 1 = People/Maya Lin` and `Maya = People/Maya Lin` both land on your `People/Maya Lin` note.
 - **Tags.** The recording's Pocket tags.
-- **Topics.** Up to five per recording. Headings at `##` and `###` come first, then a phrase that shows up more than once in the title and the summary. Boilerplate headings such as Summary, Action items, Overview, Key takeaways, Transcript, and Next steps are skipped. Different capitalization of the same topic uses one Title Case name, so the wikilink and the hub file match. Acronyms stay uppercase, including API, Q1, B2B, CI/CD, and APIs. A repeated single word is skipped when it already sits inside a multi-word topic, and generic words such as Launch, Review, and Update are not turned into topics. If a recording already has two multi-word topics, it is not padded with extra single words.
+- **Threads.** Names that recur across meetings. Pocket summary headings come from its meeting templates and repeat in every meeting, so they are not used. Threads come from the summary text instead: capitalized names in the middle of a sentence, CamelCase names, and acronyms, such as a product, a system, a customer, or a project. Common words and a built-in list of everyday terms are skipped, and so are people's names. A name becomes a thread when at least **Meetings per thread** meetings mention it (three by default). Once you have ten or more meetings, a name in more than 60 percent of them is background rather than a thread, unless two or more meeting titles name it. A name that opens a sentence, as in "Orion is on schedule.", links the meeting to an existing thread but never starts one. At most **Maximum threads** names (15 by default) become threads, ranked by how many meetings mention them. Add your company name, or any other word that is everywhere, to **Ignore terms**.
 
 ### Graph links
 
@@ -303,38 +328,51 @@ With **Add Graph View links to notes** on, the managed block includes a Connecti
 ```markdown
 ## Connections
 
-People: [[HeyPocket/Mind Map/People/Alice|Alice]]
+People: [[HeyPocket/Mind Map/People/Maya Lin|Maya Lin]], Ravi Shah
+Threads: [[HeyPocket/Mind Map/Threads/Orion Launch|Orion Launch]], [[HeyPocket/Mind Map/Threads/Kestrel API|Kestrel API]]
 Tags: [[HeyPocket/Mind Map/Tags/meeting|meeting]]
-Topics: [[HeyPocket/Mind Map/Topics/Key Decisions|Key Decisions]]
 ```
 
-The first time a person, topic, or tag appears, the plugin creates a hub note under `HeyPocket/Mind Map/People`, `Topics`, or `Tags`. The note has a type of `heypocket-person`, `heypocket-topic`, or `heypocket-tag`, and person and topic hubs also carry `heypocket_hub`. It does not set `source` to heypocket. A person note lists the topics that show up in the same recordings, and a topic note lists the people, each as a wikilink with a recording count. That gives Graph View a direct link between people and topics.
+A person gets a note under `HeyPocket/Mind Map/People` once you have met them in two or more meetings, once they own an open action item, or when a speaker alias names them. Everyone else stays plain text on the People line, like Ravi Shah above, so a one-time guest does not add a note. Threads get notes under `Threads`, and tags under `Tags`. The notes have a type of `heypocket-person`, `heypocket-thread`, or `heypocket-tag`, and person and thread notes also carry `heypocket_hub`.
 
-Person and topic hubs keep their generated sections between `<!-- heypocket:person-hub:start -->` and `<!-- heypocket:person-hub:end -->` (or the `topic-hub` markers). Write anything you like above or below them: every sync and **Rebuild HeyPocket Mind Map** refreshes the counts, topics, collaborators, action items, timelines, and Bases properties inside the markers and leaves the rest of the note, including your own properties, as you wrote it. A hub from 1.2.x that you never edited is upgraded in place. A 1.2.x hub you edited has no markers yet, so it is left alone. Delete it and run **Rebuild HeyPocket Mind Map** to get a fresh one.
+A person note has these sections:
+
+- **Threads.** Threads from the meetings this person was in, with meeting counts.
+- **Frequent collaborators.** Other people from the same meetings, with a meeting count, most frequent first.
+- **Open action items.** Unchecked items, only from meetings this person was in. **Assigned or mentioned** lists items whose Pocket assignee is this person, or that name them in full (or by a multi-word speaker alias). A first name on its own never assigns an item, so "Mark the milestone complete" or "Will review the budget" never lands on Mark or Will. **Unassigned, from shared recordings** lists items with no owner from the same meetings, labeled as such. The `open_action_items` property counts only the assigned list. Each item links to its source recording and date. Check an item off in the recording note and it leaves the person note on the next sync or rebuild.
+
+A thread note has a **People** section, a **Timeline of recent meetings** with the date, a link to the recording, the people in it, and the first sentence about that thread, and the **Decisions** made in those meetings.
+
+Generated sections sit between `<!-- heypocket:person-hub:start -->` and `<!-- heypocket:person-hub:end -->` (or the `topic-hub` markers on thread notes). Write anything you like above or below them. Every sync and **Rebuild HeyPocket Mind Map** refreshes the content inside the markers and the Bases properties, `recording_count`, `last_meeting`, `top_threads`, `collaborators`, `open_action_items`, and `key_people`, and leaves the rest of the note, including your own properties, as you wrote it. A person or thread note that no longer qualifies, and that holds only generated content, moves to the trash. One you edited is kept.
+
+`HeyPocket Decisions.md` in the mind map folder lists the decisions from each meeting, newest first, with a link to the meeting and its threads. A file of that name that you wrote yourself is never replaced.
 
 ### Speaker aliases and your own people notes
 
-A speaker alias that points at a note path, such as `Speaker 1 = People/Maya Lin`, makes `People/Maya Lin.md` the person hub. The plugin writes its managed block and its `heypocket_hub`, `recording_count`, `last_meeting`, `top_topics`, `collaborators`, and `open_action_items` properties into that note, and creates the note if it does not exist yet. Everything else in the note stays yours, including properties such as `type` or `aliases`. No second `Maya Lin` note is created under the mind map folder, so Quick Switcher, Graph View, the canvas, and `HeyPocket People.base` all show one Maya Lin. If an older generated hub for that person still holds only generated content, it moves to the trash. A bare alias such as `Speaker 1 = Maya Lin` only names the speaker and keeps a generated hub.
+A speaker alias that points at a note path, such as `Speaker 1 = People/Maya Lin`, makes `People/Maya Lin.md` the person note. The plugin writes its managed block and its `heypocket_hub`, `recording_count`, `last_meeting`, `top_threads`, `collaborators`, and `open_action_items` properties into that note, and creates the note if it does not exist yet. Everything else in the note stays yours, including properties such as `type` or `aliases`. No second `Maya Lin` note is created under the mind map folder. If an older generated note for that person still holds only generated content, it moves to the trash. A bare alias such as `Speaker 1 = Maya Lin` only names the speaker.
 
-A person hub has these sections:
+### Overview canvas
 
-- **Topics.** Topics from the recordings this person is in, with recording counts.
-- **Frequent collaborators.** Other people from the same recordings, with a meeting count, most frequent first.
-- **Open action items.** Unchecked items, only from recordings this person was in. **Assigned or mentioned** lists items whose Pocket assignee is this person, or that name them in full (or by a multi-word speaker alias). A first name on its own never assigns an item, so "Mark the milestone complete" or "Will review the budget" never lands on Mark or Will, and "Maya to book the room" is not split between two people named Maya. **Unassigned, from shared recordings** lists items with no owner from the same recordings, labeled as such. The `open_action_items` property counts only the assigned list. Each item links to its source recording and date. Check an item off in the recording note and it leaves the hub on the next sync or rebuild.
+With **Overview canvas** on, sync writes `HeyPocket/Mind Map/HeyPocket Mind Map.canvas`. It shows up to eight threads from the last **Overview window in days** (90 by default, counted back from your newest recording), as columns of four per row. Each column lists the thread's five latest meetings, newest first, with the date, the meeting type, the people, and the key decision or open question, and a final card counts older meetings. The layout is the same on every device and every run, and the cards are wide enough to read on a phone. With no threads yet, it shows your latest meetings instead.
 
-A topic hub has a **People** section and a **Timeline of recent meetings**, newest first, with the date, a link to the recording, the people in it, and the first sentence of its summary.
+The canvas file is generated. The next sync, or **Rebuild HeyPocket Mind Map**, writes it again only when the overview changes. Copy the file first if you want to keep a layout you arranged by hand.
 
-Hub notes also carry properties for Bases: `recording_count` and `last_meeting` on both, plus `top_topics`, `collaborators`, and `open_action_items` on person hubs and `key_people` on topic hubs. Run **Resync all** after turning graph links on so existing recording notes pick up the section. Turn the mind map off and run **Resync all** to remove it.
+### Person focus map
 
-### Canvas
+Open a person note, or your own note that a speaker alias points at, and run **Open HeyPocket focus map for this person**. The plugin writes `HeyPocket/Mind Map/Focus/<name>.canvas` and opens it: the person in the middle with their meeting count and the people they work with most, the threads they come up in on the left, and their open items, recent decisions, and latest meetings on the right. Run it again to refresh it.
 
-With **Generate Obsidian Canvas** on, sync writes `HeyPocket/Mind Map/HeyPocket Mind Map.canvas`. Recordings are file nodes, so you can open the note from the canvas. People sit in a column on the left, recordings in the center, and topics on the right. Tags sit in their own lane under the recordings, so those edges do not cut across the people and topic cards. People and topics are ordered by the recordings they connect to, which keeps an edge short and horizontal. Each column has a group frame. Edges connect each recording to its people, tags, and topics.
+**Rebuild HeyPocket Mind Map** refreshes person and thread notes, alias notes, the Decisions note, the Connections sections, and the overview canvas from the notes already in the vault. It does not call Pocket.
 
-Only the most recent recordings are placed on the canvas. The default cap is 40, so a large vault stays readable. When graph links are on, hub notes are still created for links that fall outside that cap.
+### Upgrading from 1.3
 
-The canvas file is generated. The next sync, or **Rebuild HeyPocket Mind Map**, writes it again only when the map changes. Copy the file first if you want to keep a layout you arranged by hand.
+The first sync or rebuild after the upgrade moves your vault from topics to threads, once:
 
-**Rebuild HeyPocket Mind Map** refreshes hub notes, alias notes, and the canvas from the notes already in the vault. It does not call Pocket.
+- Topic notes under `HeyPocket/Mind Map/Topics` that hold only generated content move to the trash. A topic note you edited is kept as it is.
+- Each recording note's Connections section is rewritten with People and Threads. Nothing outside the managed block changes.
+- The canvas is replaced with the overview canvas, and `HeyPocket Topics.base` moves to the trash unless you edited it. `HeyPocket Threads.base` takes its place.
+- A person note for yourself, a note for a first name that belongs to a full name, and notes for people you met only once move to the trash when they hold only generated content.
+
+Set **Your name** before the first sync after upgrading, then run **Resync all** once so existing notes get `meeting_type` and action items assigned to your name instead of "me" or a speaker label. Checked items stay checked. Later syncs change nothing when nothing in Pocket changed.
 
 ## Privacy and network
 
@@ -349,7 +387,7 @@ Requests go only to `https://public.heypocketai.com`:
 
 The header is `Authorization: Bearer` and your key. No other host. No telemetry.
 
-A 429 waits for `Retry-After` when Pocket sends one. Otherwise it waits until `x-ratelimit-reset` (Unix seconds), and never longer than 60 seconds. If neither header is usable, it backs off and retries.
+Requests run one at a time. A 429 waits for `Retry-After` when Pocket sends one. Otherwise it waits until `x-ratelimit-reset` (Unix seconds), and never longer than 60 seconds. If neither header is usable, it backs off and retries. A 502, 503, or 504 from Pocket is retried with growing waits, honoring `Retry-After`. If Pocket is still down after the last retry, the sync stops with `HeyPocket is temporarily unavailable. Try again in a few minutes.` When `x-ratelimit-remaining` drops to 2 or less, the plugin waits for the reset, at most 60 seconds, before the next request.
 
 To report a vulnerability, use GitHub private security advisories. See [SECURITY.md](SECURITY.md). Do not include your API key.
 

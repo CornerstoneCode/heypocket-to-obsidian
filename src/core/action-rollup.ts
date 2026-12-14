@@ -1,3 +1,4 @@
+import { extractOpenQuestions } from "./sections";
 import { MANAGED_BLOCK_END, MANAGED_BLOCK_START } from "./types";
 import { wikiLabel } from "./daily-note";
 
@@ -7,6 +8,8 @@ export interface ActionRollupNote {
 	/** `YYYY-MM-DD`, or null when the note has no date. */
 	date: string | null;
 	openItems: string[];
+	/** Open questions from the summary, listed under the meeting's items. */
+	openQuestions?: string[];
 }
 
 const OPEN_TASK = /^\s*-\s+\[ \]\s+(.+)$/;
@@ -62,7 +65,10 @@ function actionItemLines(markdown: string, task: RegExp): string[] {
  * The whole note is replaced on each rebuild.
  */
 export function renderActionItemsRollup(notes: readonly ActionRollupNote[]): string {
-	const groups = notes.filter((note) => note.openItems.length > 0).slice().sort(compareNewestFirst);
+	const groups = notes
+		.filter((note) => note.openItems.length > 0 || (note.openQuestions ?? []).length > 0)
+		.slice()
+		.sort(compareNewestFirst);
 	if (groups.length === 0) {
 		return "# HeyPocket action items\n\nNo open action items.\n";
 	}
@@ -71,9 +77,27 @@ export function renderActionItemsRollup(notes: readonly ActionRollupNote[]): str
 		const target = stripMd(group.path);
 		lines.push(`## [[${target}|${wikiLabel(group.title)}]]`, "");
 		for (const item of group.openItems) lines.push(`- [ ] ${item}`);
+		const questions = group.openQuestions ?? [];
+		if (questions.length > 0) {
+			if (group.openItems.length > 0) lines.push("");
+			lines.push("Open questions:", "");
+			for (const question of questions) lines.push(`- ${question}`);
+		}
 		lines.push("");
 	}
 	return `${lines.join("\n").replace(/\n+$/, "")}\n`;
+}
+
+/** Open questions from the Summary section of a recording note's managed block. */
+export function extractNoteOpenQuestions(markdown: string): string[] {
+	const block = managedBlock(markdown);
+	if (!block) return [];
+	const lines = block.split(/\r?\n/);
+	const start = lines.findIndex((line) => /^##\s+Summary\s*$/.test(line.trim()));
+	if (start === -1) return [];
+	const rest = lines.slice(start + 1);
+	const end = rest.findIndex((line) => /^##\s+\S/.test(line.trim()));
+	return extractOpenQuestions((end === -1 ? rest : rest.slice(0, end)).join("\n"));
 }
 
 function compareNewestFirst(a: ActionRollupNote, b: ActionRollupNote): number {

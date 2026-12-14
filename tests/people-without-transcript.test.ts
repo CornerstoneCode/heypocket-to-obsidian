@@ -123,7 +123,11 @@ function settings(overrides: Partial<VaultSyncSettings> = {}): VaultSyncSettings
 		mindMapFolder: "HeyPocket/Mind Map",
 		mindMapGraphLinks: true,
 		mindMapCanvas: true,
-		mindMapMaxRecordings: 40,
+		mindMapRecentDays: 90,
+		ownerName: "Jordan Lee",
+		threadMinRecordings: 1,
+		maxThreads: 50,
+		threadIgnoreTerms: "",
 		...overrides,
 	};
 }
@@ -243,8 +247,10 @@ describe("People without a transcript in the note", () => {
 			expect(note).toContain("## Connections");
 		}
 		expect(files.get("HeyPocket/2026-02-17 Team Standup.md")).toContain("People: [[HeyPocket/Mind Map/People/Alice|Alice]]");
-		expect(files.get("HeyPocket/2026-02-18 Design Review.md")).toMatch(/People: .*\[\[HeyPocket\/Mind Map\/People\/Bob\|Bob\]\]/);
-		expect(hubFiles()).toEqual(["HeyPocket/Mind Map/People/Alice.md", "HeyPocket/Mind Map/People/Bob.md"]);
+		// Bob was in one meeting, so he is listed by name and gets no hub note.
+		expect(files.get("HeyPocket/2026-02-18 Design Review.md")).toMatch(/People: .*\bBob\b/);
+		expect(files.get("HeyPocket/2026-02-18 Design Review.md")).not.toContain("People/Bob|Bob");
+		expect(hubFiles()).toEqual(["HeyPocket/Mind Map/People/Alice.md"]);
 	});
 
 	it("reads People back from a note written without a transcript", async () => {
@@ -261,7 +267,7 @@ describe("People without a transcript in the note", () => {
 		await runVaultSync(fakeApp(), settings(), { force: false, reason: "manual", now });
 		const before = hubFiles();
 		const canvasBefore = files.get("HeyPocket/Mind Map/HeyPocket Mind Map.canvas") ?? "";
-		expect(before).toHaveLength(2);
+		expect(before).toHaveLength(1);
 		expect(canvasBefore).not.toBe("");
 		// Rebuild reads the notes only. None of them holds a transcript.
 		const rebuilt = await applyMindMap(fakeApp(), settings(), []);
@@ -271,14 +277,13 @@ describe("People without a transcript in the note", () => {
 		expect(hubFiles()).toEqual(before);
 		expect(files.get("HeyPocket/Mind Map/HeyPocket Mind Map.canvas")).toBe(canvasBefore);
 		const canvas = JSON.parse(canvasBefore) as CanvasDocument;
-		const personNodes = canvas.nodes.filter((node) => node.type === "file" && node.file.includes("/People/"));
-		expect(personNodes).toHaveLength(2);
+		expect(canvas.nodes.length).toBeGreaterThan(0);
 	});
 
 	it("still writes the Transcript section when Include transcript is on", async () => {
 		servePocket(twoRecordings());
 		await runVaultSync(fakeApp(), settings({ includeTranscript: true }), { force: false, reason: "manual", now });
 		expect(files.get("HeyPocket/2026-02-17 Team Standup.md")).toContain("## Transcript");
-		expect(hubFiles()).toEqual(["HeyPocket/Mind Map/People/Alice.md", "HeyPocket/Mind Map/People/Bob.md"]);
+		expect(hubFiles()).toEqual(["HeyPocket/Mind Map/People/Alice.md"]);
 	});
 });

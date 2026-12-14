@@ -89,6 +89,12 @@ export interface SummarizationPackage {
 	created_at?: string;
 	updatedAt?: string;
 	updated_at?: string;
+	/** Template settings. themeId names the meeting template Pocket used, such as it_technical_meeting. */
+	settings?: {
+		themeId?: string;
+		language?: string;
+		modelId?: string;
+	};
 	v2?: {
 		summary?: {
 			title?: string;
@@ -155,6 +161,7 @@ export const OWNED_FRONTMATTER_KEYS = [
 	"title",
 	"date",
 	"duration",
+	"meeting_type",
 	"tags",
 	"heypocket_id",
 	"heypocket_updated",
