@@ -4,7 +4,7 @@
 
 ### Threads replace topics
 
-- Topics came from summary headings, and Pocket's meeting templates put the same headings, such as Project Updates or Agenda Overview, in every meeting. Threads come from the summary text instead: the products, systems, customers, and projects that recur across meetings. A name becomes a thread when at least three meetings mention it, at most 15 threads are kept, and once you have ten or more meetings a name in more than 60 percent of them is treated as background. A built-in list of everyday terms and people's names never become threads, and **Ignore terms** under Advanced takes your own, such as your company name.
+- Topics came from summary headings, and Pocket's meeting templates put the same headings, such as Project Updates or Agenda Overview, in every meeting. Threads come from the summary text instead: the products, systems, customers, and projects that recur across meetings. A name becomes a thread when at least three meetings mention it, at most 15 threads are kept, and once you have ten or more meetings a name in more than 60 percent of them is treated as background, unless two or more meeting titles name it. A built-in list of everyday terms and people's names never become threads, and **Ignore terms** under Advanced takes your own, such as your company name.
 - Thread notes live under `HeyPocket/Mind Map/Threads` with a People section, a timeline of recent meetings, and the decisions made in them. `HeyPocket Threads.base` replaces `HeyPocket Topics.base`, and the `{{threads}}` template placeholder joins `{{topics}}`, which keeps working.
 
 ### People
@@ -16,7 +16,7 @@
 ### Overview canvas, focus maps, and decisions
 
 - The canvas is now a small overview: up to eight threads from the last 90 days, each a column with its five latest meetings and the key decision or open question from each one. It is the same on every run and readable on a phone.
-- **Open HeyPocket focus map for this person** builds a canvas for the person in the current note with their threads, open items, recent decisions, and latest meetings.
+- **Open HeyPocket focus map for this person** builds a canvas for the person note you have open with their threads, open items, recent decisions, and latest meetings.
 - `HeyPocket Decisions.md` collects the decisions from every meeting, newest first. A note of that name that you wrote is never replaced.
 - Open questions appear in the action items rollup, and the Pocket summary template is saved as `meeting_type`, also shown in the Recordings base.
 
@@ -33,6 +33,7 @@
 
 - Enter **Your name** in Quick setup first. Sync waits for it.
 - The first sync or **Rebuild HeyPocket Mind Map** after the upgrade runs a one time migration. Topic notes that hold only generated content, an unedited `HeyPocket Topics.base`, your own person note, first name duplicates, and notes for people you met once move to the trash. Topic notes and bases you edited are kept. Each recording note's Connections section is rewritten once with People and Threads, the canvas is replaced with the overview, and nothing outside the managed blocks changes. Later syncs change nothing unless Pocket changed.
+- Run **Resync all** once after the upgrade so existing notes get `meeting_type` and action items assigned to your name instead of "me" or a speaker label. Checked items stay checked.
 - **Canvas max recordings** is replaced by **Overview window in days**.
 
 ## 1.3.2 - 2026-12-13

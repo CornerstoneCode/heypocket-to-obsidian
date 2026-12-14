@@ -47,7 +47,7 @@ Open anyone you meet regularly and see the threads you share, ranked by how ofte
 
 ![HeyPocket focus map canvas for Maya Lin, with her name in the center, her threads on the left, and her open items, recent decisions, and latest meetings on the right](https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/focus-map.png)
 
-Before a one on one, open a meeting note or a person note and run **Open HeyPocket focus map for this person**. You get a canvas with that person's threads, open items, recent decisions, and latest meetings.
+Before a one on one, open a person note and run **Open HeyPocket focus map for this person**. You get a canvas with that person's threads, open items, recent decisions, and latest meetings.
 
 ### Graph View
 
@@ -319,7 +319,7 @@ Three kinds of links are taken from each recording:
 
 - **People.** Named speakers from the transcript and the recording's speaker list, except you. Generic labels such as `SPEAKER_00`, `Speaker 1`, and `Other` are skipped unless a speaker alias names them. The same name with different capitalization is one person. A first name joins a full name when only one person in your vault has that first name, so `Maya` and `Maya Lin` are one person. A speaker alias maps the speaker to one canonical person, so `Speaker 1 = People/Maya Lin` and `Maya = People/Maya Lin` both land on your `People/Maya Lin` note.
 - **Tags.** The recording's Pocket tags.
-- **Threads.** Names that recur across meetings. Pocket summary headings come from its meeting templates and repeat in every meeting, so they are not used. Threads come from the summary text instead: capitalized names in the middle of a sentence, CamelCase names, and acronyms, such as a product, a system, a customer, or a project. Common words and a built-in list of everyday terms are skipped, and so are people's names. A name becomes a thread when at least **Meetings per thread** meetings mention it (three by default). Once you have ten or more meetings, a name in more than 60 percent of them is background rather than a thread. At most **Maximum threads** names (15 by default) become threads, ranked by how many meetings mention them. Add your company name, or any other word that is everywhere, to **Ignore terms**.
+- **Threads.** Names that recur across meetings. Pocket summary headings come from its meeting templates and repeat in every meeting, so they are not used. Threads come from the summary text instead: capitalized names in the middle of a sentence, CamelCase names, and acronyms, such as a product, a system, a customer, or a project. Common words and a built-in list of everyday terms are skipped, and so are people's names. A name becomes a thread when at least **Meetings per thread** meetings mention it (three by default). Once you have ten or more meetings, a name in more than 60 percent of them is background rather than a thread, unless two or more meeting titles name it. A name that opens a sentence, as in "Orion is on schedule.", links the meeting to an existing thread but never starts one. At most **Maximum threads** names (15 by default) become threads, ranked by how many meetings mention them. Add your company name, or any other word that is everywhere, to **Ignore terms**.
 
 ### Graph links
 
@@ -359,7 +359,7 @@ The canvas file is generated. The next sync, or **Rebuild HeyPocket Mind Map**, 
 
 ### Person focus map
 
-Open a recording note or a person note and run **Open HeyPocket focus map for this person**. The plugin writes `HeyPocket/Mind Map/Focus/<name>.canvas` and opens it: the person in the middle with their meeting count and the people they work with most, the threads they come up in on the left, and their open items, recent decisions, and latest meetings on the right. Run it again to refresh it.
+Open a person note, or your own note that a speaker alias points at, and run **Open HeyPocket focus map for this person**. The plugin writes `HeyPocket/Mind Map/Focus/<name>.canvas` and opens it: the person in the middle with their meeting count and the people they work with most, the threads they come up in on the left, and their open items, recent decisions, and latest meetings on the right. Run it again to refresh it.
 
 **Rebuild HeyPocket Mind Map** refreshes person and thread notes, alias notes, the Decisions note, the Connections sections, and the overview canvas from the notes already in the vault. It does not call Pocket.
 
@@ -372,7 +372,7 @@ The first sync or rebuild after the upgrade moves your vault from topics to thre
 - The canvas is replaced with the overview canvas, and `HeyPocket Topics.base` moves to the trash unless you edited it. `HeyPocket Threads.base` takes its place.
 - A person note for yourself, a note for a first name that belongs to a full name, and notes for people you met only once move to the trash when they hold only generated content.
 
-Set **Your name** before the first sync after upgrading. Later syncs change nothing when nothing in Pocket changed.
+Set **Your name** before the first sync after upgrading, then run **Resync all** once so existing notes get `meeting_type` and action items assigned to your name instead of "me" or a speaker label. Checked items stay checked. Later syncs change nothing when nothing in Pocket changed.
 
 ## Privacy and network
 

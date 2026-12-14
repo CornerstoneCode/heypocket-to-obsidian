@@ -121,7 +121,7 @@ export class PocketClient {
 	}
 
 	/**
-	 * One list request with `limit=1`. Does not page and does not retry.
+	 * One list request with `limit=1`. Does not page. A 502, 503, or 504 is retried a few times.
 	 * Used by the Test connection button.
 	 */
 	async probeConnection(): Promise<{ total: number | null; remaining: string | null; limit: string | null }> {

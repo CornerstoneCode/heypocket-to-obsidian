@@ -126,3 +126,11 @@ describe("rate limit pacing", () => {
 		expect(maxInFlight).toBe(1);
 	});
 });
+
+describe("test connection message when Pocket is down", () => {
+	it("says HeyPocket is temporarily unavailable for 502, 503, and 504", async () => {
+		const { connectionFailureMessage, PocketApiError: ApiError, UNAVAILABLE_MESSAGE: unavailable } = await import("../src/core");
+		for (const status of [502, 503, 504]) expect(connectionFailureMessage(new ApiError("x", status))).toBe(unavailable);
+		expect(connectionFailureMessage(new ApiError("x", 401))).toContain("rejected the API key");
+	});
+});

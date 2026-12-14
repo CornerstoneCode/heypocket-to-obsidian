@@ -137,6 +137,8 @@ export {
 	personFocusCanvasPath,
 	renderDecisionsNote,
 	resolvePeople,
+	resolvePersonName,
+	withActionAssignee,
 	cleanMindMapFolder,
 	extractMindMapLinks,
 	extractMindMapTags,

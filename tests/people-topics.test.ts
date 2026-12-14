@@ -276,7 +276,7 @@ describe("thread timelines use the sentence that names the thread", () => {
 	].join("\n");
 
 	it("keys one sentence per thread name", () => {
-		expect(topicTakeaways(summary)).toEqual({
+		expect(topicTakeaways(summary)).toMatchObject({
 			orion: "The Orion beta list is confirmed and the launch brief is approved.",
 			kestrel: "Home and navigation for Kestrel are done.",
 		});

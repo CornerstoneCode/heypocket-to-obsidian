@@ -135,6 +135,8 @@ export interface MindMapLinks {
 	people: string[];
 	topics: string[];
 	tags: string[];
+	/** Names that open a sentence. They join a thread that other meetings establish, but never start one. */
+	mentions?: string[];
 }
 
 /**
@@ -158,6 +160,8 @@ export interface MindMapEntry extends MindMapLinks {
 	topicTakeaways?: Record<string, string>;
 	/** Single names that read like a person in this meeting. They never become threads. */
 	personHints?: string[];
+	/** Names that open a sentence. They join an established thread but never start one. */
+	mentions?: string[];
 	/** Items from the decision sections of the summary. */
 	decisions?: string[];
 	/** Items from the open question sections of the summary. */
@@ -358,10 +362,12 @@ export function extractMindMapLinks(
 	aliases: readonly SpeakerAlias[] = [],
 ): MindMapLinks {
 	const resolvedTitle = title?.trim() || recording.title?.trim() || "";
+	const candidates = extractThreadCandidates(resolvedTitle, summaryMarkdown);
 	return {
 		people: extractSpeakerNames(recording, aliases),
 		tags: extractMindMapTags(recording),
-		topics: extractThreadCandidates(resolvedTitle, summaryMarkdown).terms,
+		topics: candidates.terms,
+		...(candidates.mentions.length > 0 ? { mentions: candidates.mentions } : {}),
 	};
 }
 
@@ -400,7 +406,8 @@ export function summaryTakeaway(summaryMarkdown: string): string {
  * timeline shows what was said about that thread. Keys are thread keys.
  */
 export function topicTakeaways(summaryMarkdown: string, title = ""): Record<string, string> {
-	return threadTakeaways(summaryMarkdown, extractThreadCandidates(title, summaryMarkdown).terms);
+	const candidates = extractThreadCandidates(title, summaryMarkdown);
+	return threadTakeaways(summaryMarkdown, [...candidates.terms, ...candidates.mentions]);
 }
 
 function truncateTakeaway(text: string): string {
@@ -936,7 +943,7 @@ export function mindMapEntryFromNote(
 	const source = summary.trim() ? summary : topicSource(inner);
 	const candidates = extractThreadCandidates(title, source);
 	const takeaway = summaryTakeaway(summary);
-	const byTopic = threadTakeaways(source, candidates.terms);
+	const byTopic = threadTakeaways(source, [...candidates.terms, ...candidates.mentions]);
 	const decisions = extractDecisions(source);
 	const openQuestions = extractOpenQuestions(source);
 	const meetingType = frontmatterScalar(content, "meeting_type")?.trim();
@@ -947,6 +954,7 @@ export function mindMapEntryFromNote(
 		recordedAt,
 		people,
 		topics: candidates.terms,
+		...(candidates.mentions.length > 0 ? { mentions: candidates.mentions } : {}),
 		tags: links.tags,
 		...(actionItems.length > 0 ? { actionItems } : {}),
 		...(takeaway ? { takeaway } : {}),
@@ -1028,6 +1036,35 @@ export function buildPeopleContext(
  * you, then the one person in the vault who has it. An ambiguous first name stays as it is.
  * Generic labels such as Speaker 2, Other, and Pocket are dropped.
  */
+/**
+ * The full name for one person, as resolvePeople picks it: a first name becomes the one full name
+ * with that first name in the same meeting, then you, then the one person in the vault. Unlike
+ * resolvePeople, you are kept, so an action item assigned to you keeps your name.
+ */
+export function resolvePersonName(name: string, context: PeopleContext, meetingPeople: readonly string[] = []): string {
+	const trimmed = name.trim();
+	if (!trimmed || isMultiWordName(trimmed)) return trimmed;
+	const first = trimmed.toLowerCase();
+	const inMeeting = orderedUniquePeople([...meetingPeople], context.aliases).filter((full) => isMultiWordName(full) && firstToken(full) === first);
+	if (inMeeting.length === 1) return inMeeting[0] ?? trimmed;
+	if (inMeeting.length > 1) return trimmed;
+	if (firstToken(context.ownerName) === first) return context.ownerName;
+	const owner = context.ownerName.toLowerCase();
+	const known = context.fullNames.filter((full) => firstToken(full) === first && full.toLowerCase() !== owner);
+	return known.length === 1 ? known[0] ?? trimmed : trimmed;
+}
+
+/** An action item with its assignee replaced, as in "Send it (Maya, due ...)" to "Send it (Maya Lin, due ...)". */
+export function withActionAssignee(text: string, from: string, to: string): string {
+	if (!from || from === to) return text;
+	return text.replace(/\(([^()]+)\)(\s*\u{1F4C5}\s*\d{4}-\d{2}-\d{2})?\s*$/u, (whole: string, inner: string, due?: string) => {
+		const parts = inner.split(",");
+		if ((parts[0] ?? "").trim() !== from) return whole;
+		parts[0] = to;
+		return `(${parts.join(",")})${due ?? ""}`;
+	});
+}
+
 export function resolvePeople(names: readonly string[], context: PeopleContext): string[] {
 	const aliases = context.aliases;
 	const owner = context.ownerName.toLowerCase();
@@ -1071,7 +1108,16 @@ export function buildLinkContext(
 	const aliases = options.speakerAliases ?? [];
 	const unique = uniqueEntries([...entries]);
 	const people = buildPeopleContext(unique, options.ownerName ?? "", aliases);
-	const withPeople = unique.map((entry) => ({ ...entry, people: resolvePeople(entry.people, people) }));
+	const withPeople = unique.map((entry) => {
+		const next: MindMapEntry = { ...entry, people: resolvePeople(entry.people, people) };
+		if (entry.actionItems) {
+			next.actionItems = entry.actionItems.map((text) => {
+				const assignee = splitActionItem(text).assignee;
+				return assignee ? withActionAssignee(text, assignee, resolvePersonName(assignee, people, entry.people)) : text;
+			});
+		}
+		return next;
+	});
 
 	// Every name that belongs to a person, so no thread is ever named after one.
 	const personNames = new Set<string>([...people.fullNames]);
@@ -1090,7 +1136,8 @@ export function buildLinkContext(
 	const rules = options.threadRules ?? DEFAULT_THREAD_RULES;
 	const threads = selectThreads(withPeople, rules, [...personNames]);
 	const resolved = withPeople.map((entry) => {
-		const next: MindMapEntry = { ...entry, topics: applyThreadSelection(entry.topics, threads) };
+		const next: MindMapEntry = { ...entry, topics: applyThreadSelection([...entry.topics, ...(entry.mentions ?? [])], threads) };
+		delete next.mentions;
 		const takeaways = remapThreadTakeaways(entry.topicTakeaways, threads);
 		if (takeaways) next.topicTakeaways = takeaways;
 		else delete next.topicTakeaways;
@@ -1118,7 +1165,7 @@ export function buildLinkContext(
 export function linksForNote(links: MindMapLinks, context: LinkContext): MindMapLinks {
 	return {
 		people: resolvePeople(links.people, context.people),
-		topics: applyThreadSelection(links.topics, context.threads),
+		topics: applyThreadSelection([...links.topics, ...(links.mentions ?? [])], context.threads),
 		tags: links.tags,
 	};
 }

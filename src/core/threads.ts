@@ -161,8 +161,12 @@ export function extractThreadTerms(title: string, summaryMarkdown: string): stri
  * ("ask Dana about", "Dana said", "Dana's team"). The person hints are pooled across meetings, so a
  * name that acts like a person anywhere never becomes a thread.
  */
-export function extractThreadCandidates(title: string, summaryMarkdown: string): { terms: string[]; personHints: string[] } {
+export function extractThreadCandidates(
+	title: string,
+	summaryMarkdown: string,
+): { terms: string[]; personHints: string[]; mentions: string[] } {
 	const found = new Map<string, string>();
+	const opening = new Map<string, string>();
 	const personLike = new Set<string>();
 	const strongSingles = new Set<string>();
 	const add = (term: string) => {
@@ -178,8 +182,12 @@ export function extractThreadCandidates(title: string, summaryMarkdown: string):
 				const key = threadKey(term);
 				if (run.personHint) personLike.add(key);
 				else strongSingles.add(key);
-				if (!run.mid && !isDistinctive(term)) continue;
+				if (!run.mid && !isDistinctive(term)) {
+					if (!opening.has(threadKey(term))) opening.set(threadKey(term), term);
+					continue;
+				}
 			} else if (!run.mid && !run.words.some(isDistinctive)) {
+				if (!opening.has(threadKey(term))) opening.set(threadKey(term), term);
 				continue;
 			}
 			add(term);
@@ -196,9 +204,14 @@ export function extractThreadCandidates(title: string, summaryMarkdown: string):
 	const hints: string[] = [];
 	for (const key of personLike) {
 		hints.push(key);
-		if (!strongSingles.has(key)) found.delete(key);
+		if (strongSingles.has(key)) continue;
+		found.delete(key);
+		opening.delete(key);
 	}
-	return { terms: [...found.values()], personHints: hints.sort() };
+	// Names that open a sentence, such as "Orion is on schedule.", are too noisy to start a thread,
+	// but they still link the meeting to a thread that other meetings establish.
+	const mentions = [...opening.entries()].filter(([key]) => !found.has(key)).map(([, term]) => term);
+	return { terms: [...found.values()], personHints: hints.sort(), mentions };
 }
 
 /**
@@ -276,11 +289,15 @@ export interface ThreadSource {
 	topics: readonly string[];
 	/** Single names that read like a person in this meeting, from extractThreadCandidates. */
 	personHints?: readonly string[];
+	/** Meeting title. A name in the titles of two or more meetings is a subject, never background. */
+	title?: string;
 }
 
 /** A single name is a person when two meetings, or a quarter of the meetings that name it, treat it as one. */
 const PERSON_HINT_MEETINGS = 2;
 const PERSON_HINT_SHARE = 0.25;
+/** Meeting titles that must name a common thread for it to count as a subject rather than background. */
+const TITLE_SUBJECT_MEETINGS = 2;
 
 export interface ThreadSelection {
 	/** Thread names, most meetings first. */
@@ -340,19 +357,26 @@ export function selectThreads(
 			stats.set(key, current);
 		}
 	}
+	// Meetings named after a name make it a subject: never background, and never a person from a
+	// few "Nimbus confirmed" style sentences.
+	const titleKeys = sources.map((source) => ` ${threadKey(source.title ?? "")} `).filter((text) => text.trim().length > 0);
+	const titleHits = (key: string): number => titleKeys.filter((text) => text.includes(` ${key} `)).length;
 	const blocked = (key: string): boolean => {
 		if (ignore.has(key)) return true;
 		const words = key.split(" ");
 		if (words.some((word) => personTokens.has(word))) return true;
 		const hints = hintCounts.get(key) ?? 0;
 		const mentions = (stats.get(key)?.ids.size ?? 0) + hints;
-		if (hints >= PERSON_HINT_MEETINGS || (hints > 0 && hints / mentions >= PERSON_HINT_SHARE)) return true;
+		const subject = titleHits(key) >= TITLE_SUBJECT_MEETINGS;
+		if (!subject && (hints >= PERSON_HINT_MEETINGS || (hints > 0 && hints / mentions >= PERSON_HINT_SHARE))) return true;
 		for (const ignored of ignore) {
 			if (` ${key} `.includes(` ${ignored} `)) return true;
 		}
 		return false;
 	};
 	const shareLimit = total >= THREAD_SHARE_MIN_RECORDINGS ? Math.floor(total * THREAD_MAX_SHARE) : Number.POSITIVE_INFINITY;
+	// A name in most meetings is background, such as a company name, unless meetings are named after it.
+	const withinShare = (item: TermStats): boolean => item.ids.size <= shareLimit || titleHits(item.key) >= TITLE_SUBJECT_MEETINGS;
 	const ranked = [...stats.values()]
 		.filter((item) => !blocked(item.key))
 		.sort((a, b) => b.ids.size - a.ids.size || a.key.split(" ").length - b.key.split(" ").length || a.key.localeCompare(b.key));
@@ -374,7 +398,7 @@ export function selectThreads(
 
 	const qualifying = ranked
 		.filter((item) => !parent.has(item.key))
-		.filter((item) => item.ids.size >= Math.max(1, rules.minRecordings) && item.ids.size <= shareLimit)
+		.filter((item) => item.ids.size >= Math.max(1, rules.minRecordings) && withinShare(item))
 		.sort((a, b) => b.ids.size - a.ids.size || b.latest.localeCompare(a.latest) || a.key.localeCompare(b.key))
 		.slice(0, Math.max(1, rules.maxThreads));
 
@@ -396,7 +420,7 @@ export function selectThreads(
 	return { ordered, byKey, counts };
 }
 
-/** The threads a recording belongs to, in thread rank order, from its candidate names. */
+/** The threads a recording belongs to, in thread rank order, from its candidate names and sentence-opening mentions. */
 export function applyThreadSelection(terms: readonly string[], selection: ThreadSelection): string[] {
 	const names = new Set<string>();
 	for (const term of terms) {

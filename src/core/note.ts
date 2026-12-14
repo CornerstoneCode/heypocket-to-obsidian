@@ -16,11 +16,14 @@ import {
 	aliasForPerson,
 	isGenericSpeakerName,
 	linksForNote,
+	extractSpeakerNames,
+	resolvePersonName,
 	renderConnectionsSection,
 	summaryTakeaway,
 	topicTakeaways,
 	type MindMapEntry,
 	type MindMapNoteOptions,
+	type LinkContext,
 } from "./mind-map";
 import { formatDurationLabel, hasCustomTemplate, renderNoteTemplate, type NoteTemplateValues } from "./template";
 import {
@@ -133,8 +136,17 @@ export function resolveActionAssignee(
 	return value;
 }
 
-function assigneeResolver(recording: Recording, ownerName: string, aliases: readonly SpeakerAlias[]): (raw: string) => string {
-	return (raw) => resolveActionAssignee(raw, recording, ownerName, aliases);
+function assigneeResolver(
+	recording: Recording,
+	ownerName: string,
+	aliases: readonly SpeakerAlias[],
+	context?: LinkContext,
+): (raw: string) => string {
+	return (raw) => {
+		const name = resolveActionAssignee(raw, recording, ownerName, aliases);
+		if (!name || !context) return name;
+		return resolvePersonName(name, context.people, extractSpeakerNames(recording, aliases));
+	};
 }
 
 export function recordingTimestamp(recording: Recording): string | undefined {
@@ -195,7 +207,7 @@ export function renderManagedBlock(recording: Recording, options: NoteRenderOpti
 	if (options.includeActionItems) {
 		lines.push("", "## Action items", "");
 		const items = extractActionItems(recording);
-		const resolveAssignee = assigneeResolver(recording, options.ownerName ?? "", options.speakerAliases ?? []);
+		const resolveAssignee = assigneeResolver(recording, options.ownerName ?? "", options.speakerAliases ?? [], options.mindMap?.context);
 		if (items.length === 0) {
 			lines.push("No action items.");
 		} else {
@@ -235,7 +247,7 @@ export function templateValues(recording: Recording, summary: string, options: N
 	const raw = extractMindMapLinks(recording, summary, title, aliases);
 	const context = options.mindMap?.context;
 	const links = context ? linksForNote(raw, context) : raw;
-	const resolveAssignee = assigneeResolver(recording, options.ownerName ?? "", aliases);
+	const resolveAssignee = assigneeResolver(recording, options.ownerName ?? "", aliases, context);
 	const people = links.people.map((name) => {
 		const linked = !context || context.linkedPeople.has(name.toLowerCase());
 		if (options.mindMap?.graphLinks && linked) return hubLink(options.mindMap.folder, "person", name, aliases);
