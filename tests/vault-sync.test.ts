@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { App } from "obsidian";
 
 const { notices, requests, responder } = vi.hoisted(() => ({
@@ -25,7 +25,11 @@ vi.mock("obsidian", () => {
 		normalizePath: (path: string) => path.replace(/\\/g, "/").replace(/\/+/g, "/").replace(/^\/|\/$/g, ""),
 		requestUrl: async (request: { url: string }) => {
 			requests.push(request.url);
-			return { status: 200, headers: {}, text: JSON.stringify(responder.fn(request.url)) };
+			const out = responder.fn(request.url) as { __http?: { status: number; headers?: Record<string, string>; body?: unknown } } | null;
+			if (out && typeof out === "object" && out.__http) {
+				return { status: out.__http.status, headers: out.__http.headers ?? {}, text: JSON.stringify(out.__http.body ?? {}) };
+			}
+			return { status: 200, headers: {}, text: JSON.stringify(out) };
 		},
 	};
 });
@@ -385,5 +389,122 @@ describe("runVaultSync moved notes without a vault listing", () => {
 		const result = await runVaultSync(vault.app, settings(), { force: false, reason: "manual", now });
 		expect(result.ok).toBe(true);
 		expect(result.created).toBe(1);
+	});
+});
+
+describe("runVaultSync rate limits and outages", () => {
+	const standup = (id: string, title: string) => teamStandupRecording({ id, title, recording_at: "2026-02-17T15:02:00.000Z" });
+	const three = [standup("rec_a", "Alpha"), standup("rec_b", "Bravo"), standup("rec_c", "Charlie")];
+	const limit = (headers: Record<string, string> = {}) => ({
+		__http: { status: 429, headers, body: { success: false, error: "slow down", error_code: "rate_limited" } },
+	});
+
+	/** Serves the list and each recording, except that the answer for one id can be overridden per request. */
+	function serveWith(override: (id: string, count: number) => unknown): void {
+		const seen = new Map<string, number>();
+		responder.fn = (url: string) => {
+			const detail = /\/public\/recordings\/([^?]+)/.exec(url);
+			if (!detail) return { success: true, data: three, pagination: { page: 1, total_pages: 1 } };
+			const id = decodeURIComponent(detail[1] ?? "");
+			const count = (seen.get(id) ?? 0) + 1;
+			seen.set(id, count);
+			return override(id, count) ?? { success: true, data: three.find((item) => item.id === id) ?? null };
+		};
+	}
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.setSystemTime(now);
+		vi.stubGlobal("window", globalThis);
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	});
+
+	it("waits out a 429 in the middle of a sync, tells you once, and writes every note", async () => {
+		serveWith((id, count) => (id === "rec_b" && count === 1 ? limit({ "Retry-After": "20" }) : null));
+		const vault = fakeVault();
+		const pending = runVaultSync(vault.app, settings(), { force: false, reason: "manual", now });
+		await vi.advanceTimersByTimeAsync(20_000);
+		const result = await pending;
+		expect(result.ok).toBe(true);
+		expect(result.created).toBe(3);
+		expect(vault.files.size).toBe(3);
+		expect(notices).toContain("HeyPocket asked us to slow down, resuming in 20s.");
+		expect(requests.filter((url) => url.includes("rec_b"))).toHaveLength(2);
+	});
+
+	it("keeps the notes it has when the limit outlasts the wait budget, and the next sync finishes without duplicates", async () => {
+		serveWith((id) => (id === "rec_b" ? limit({ "Retry-After": "3000" }) : null));
+		const vault = fakeVault();
+		const first = await runVaultSync(vault.app, settings(), { force: false, reason: "manual", now });
+		expect(first.created).toBe(1);
+		expect(first.ok).toBe(false);
+		expect(first.errors).toHaveLength(1);
+		expect(first.errors[0]).toContain("still asking us to slow down");
+		expect(first.errors[0]).toContain("2 recordings are waiting for the next sync.");
+		expect([...vault.files.keys()]).toEqual(["HeyPocket/2026-02-17 Alpha.md"]);
+		expect(requests.filter((url) => url.includes("rec_c"))).toHaveLength(0);
+
+		serveWith(() => null);
+		requests.length = 0;
+		const second = await runVaultSync(vault.app, settings(), { force: false, reason: "manual", now });
+		expect(second.ok).toBe(true);
+		expect(second.created).toBe(2);
+		expect([...vault.files.keys()].sort()).toEqual([
+			"HeyPocket/2026-02-17 Alpha.md",
+			"HeyPocket/2026-02-17 Bravo.md",
+			"HeyPocket/2026-02-17 Charlie.md",
+		]);
+		expect(requests.some((url) => url.includes("rec_a"))).toBe(false);
+		expect(vault.writes.filter((write) => write.includes("Alpha"))).toHaveLength(1);
+	});
+
+	it("waits much longer for a background sync before it stops", async () => {
+		serveWith((id, count) => (id === "rec_b" && count <= 10 ? limit({ "Retry-After": "120" }) : null));
+		const vault = fakeVault();
+		const pending = runVaultSync(vault.app, settings(), { force: false, reason: "interval", now });
+		await vi.advanceTimersByTimeAsync(20 * 60_000);
+		const result = await pending;
+		expect(result.ok).toBe(true);
+		expect(result.created).toBe(3);
+		expect(notices.filter((message) => message.includes("slow down"))).toHaveLength(1);
+	});
+
+	it("stops without writing or a failure notice when the plugin unloads during a wait", async () => {
+		serveWith((id) => (id === "rec_b" ? limit({ "Retry-After": "120" }) : null));
+		const vault = fakeVault();
+		const controller = new AbortController();
+		const pending = runVaultSync(vault.app, settings(), { force: false, reason: "manual", now, signal: controller.signal });
+		await vi.advanceTimersByTimeAsync(10_000);
+		controller.abort();
+		const result = await pending;
+		expect(result).toMatchObject({ ok: false, created: 0, errors: [] });
+		expect(vault.files.size).toBe(0);
+		expect(notices.some((message) => message.includes("failed") || message.includes("error"))).toBe(false);
+		expect(vi.getTimerCount()).toBe(0);
+
+		serveWith(() => null);
+		const again = await runVaultSync(vault.app, settings(), { force: false, reason: "manual", now });
+		expect(again.created).toBe(3);
+	});
+
+	it("stops at the first 401 instead of asking again for every recording", async () => {
+		serveWith(() => ({ __http: { status: 401, body: { success: false, error: "Unauthorized" } } }));
+		const vault = fakeVault();
+		const result = await runVaultSync(vault.app, settings(), { force: false, reason: "manual", now });
+		expect(requests.filter((url) => url.includes("/public/recordings/"))).toHaveLength(1);
+		expect(result.errors).toEqual(["Unauthorized"]);
+		expect(vault.files.size).toBe(0);
+	});
+
+	it("reports a persistent outage on the list request in one calm notice", async () => {
+		responder.fn = () => ({ __http: { status: 503, headers: { "Retry-After": "3000" }, body: {} } });
+		const result = await runVaultSync(fakeVault().app, settings(), { force: false, reason: "manual", now });
+		expect(result.ok).toBe(false);
+		expect(notices).toEqual(["HeyPocket sync failed: HeyPocket is temporarily unavailable. Try again in a few minutes."]);
+		expect(requests).toHaveLength(1);
 	});
 });

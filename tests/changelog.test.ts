@@ -5,6 +5,14 @@ import { extractChangelogSection } from "../src/core";
 const changelog = readFileSync("CHANGELOG.md", "utf8");
 
 describe("changelog extraction", () => {
+	it("returns the 1.4.3 rate limit notes and stops before 1.4.2", () => {
+		const notes = extractChangelogSection(changelog, "1.4.3");
+		expect(notes).toContain("### Rate limits and outages");
+		expect(notes).toContain("Saved connections and keys are untouched");
+		expect(notes).not.toContain("## 1.4.2");
+		expect(notes).not.toMatch(/[\u2013\u2014]/);
+	});
+
 	it("returns the 1.4.2 upgrade fix notes and stops before 1.4.1", () => {
 		const notes = extractChangelogSection(changelog, "1.4.2");
 		expect(notes).toContain("### Upgrade fix");

@@ -198,7 +198,7 @@ Settings open with **Quick setup** (API key, your name, notes folder, Sync now a
 
 </details>
 
-**Test connection** sits on the API key row. It calls the list endpoint with `limit=1` and reports the connection, `pagination.total`, and `x-ratelimit-remaining` / `x-ratelimit-limit` when Pocket sends them. It retries a temporary Pocket error the same way a sync does.
+**Test connection** sits on the API key row. It calls the list endpoint with `limit=1` and reports the connection, `pagination.total`, and `x-ratelimit-remaining` / `x-ratelimit-limit` when Pocket sends them. It waits out a short rate limit or a temporary Pocket error, up to 30 seconds, before it reports.
 
 When a manual sync, or a sync that changed something, finishes, a notice reports the result, for example `HeyPocket Sync: synced 12 recordings (12 new, 3 unchanged).` If the API key is missing, a manual sync tells you to add it instead. A missing name never stops a sync; the plugin only suggests adding it.
 
@@ -387,7 +387,7 @@ Requests go only to `https://public.heypocketai.com`:
 
 The header is `Authorization: Bearer` and your key. No other host. No telemetry.
 
-Requests run one at a time. A 429 waits for `Retry-After` when Pocket sends one. Otherwise it waits until `x-ratelimit-reset` (Unix seconds), and never longer than 60 seconds. If neither header is usable, it backs off and retries. A 502, 503, or 504 from Pocket is retried with growing waits, honoring `Retry-After`. If Pocket is still down after the last retry, the sync stops with `HeyPocket is temporarily unavailable. Try again in a few minutes.` When `x-ratelimit-remaining` drops to 2 or less, the plugin waits for the reset, at most 60 seconds, before the next request.
+Requests run one at a time. A 429 waits for the time Pocket names, from `Retry-After` (seconds or an HTTP date) or `x-ratelimit-reset`, then repeats the same request. Without either, the wait doubles from one second up to 60 seconds, with a little randomness. A 502, 503, or 504 is retried the same way, honoring `Retry-After`. A sync you start waits up to 10 minutes in total, and a startup or scheduled sync up to 30 minutes. If the limit lasts longer, the sync keeps every note it already fetched, and the next sync continues with the recordings that are left, because notes are matched by recording id. Waits of five seconds or more show a short notice, and turning the plugin off ends a wait at once. A 401 or 403 stops the sync with a clear message. When `x-ratelimit-remaining` drops to 2 or less, the plugin also waits for the reset, at most 60 seconds, before the next request.
 
 To report a vulnerability, use GitHub private security advisories. See [SECURITY.md](SECURITY.md). Do not include your API key.
 

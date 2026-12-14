@@ -11,9 +11,15 @@ import {
 	serializeMindMapCanvas,
 	type LinkContext,
 	type ThreadRules,
+	DEFAULT_WAIT_BUDGET_MS,
 	PocketApiError,
 	NoteIndex,
 	PocketClient,
+	SyncCancelledError,
+	isAuthError,
+	isDeferrable,
+	waitNoticeText,
+	type WaitEvent,
 	connectionFailureMessage,
 	connectionSuccessMessage,
 	needsTranscriptDetail,
@@ -115,6 +121,8 @@ export interface VaultSyncOptions {
 	 * folder. The plugin keeps it current from rename and delete events and saves it with its data.
 	 */
 	noteIndex?: NoteIndex;
+	/** Aborting cancels a wait on HeyPocket and ends the sync without writing anything more. */
+	signal?: AbortSignal;
 }
 
 const DEFAULT_FOLDER = "HeyPocket";
@@ -124,16 +132,40 @@ const DEFAULT_PATTERN = "YYYY-MM-DD Title";
  * Obsidian adapter. HTTP goes through requestUrl so the plugin works on mobile.
  * Core planning and markdown rendering stay free of Obsidian imports.
  */
-export async function probePocketConnection(apiKey: string): Promise<string> {
+export async function probePocketConnection(apiKey: string, signal?: AbortSignal): Promise<string> {
 	const client = new PocketClient({
 		apiKey,
 		request: (request) => obsidianRequest(request),
+		// A button press should not wait long, so Test connection retries for at most half a minute.
+		waitBudgetMs: TEST_CONNECTION_WAIT_BUDGET_MS,
+		...(signal ? { signal } : {}),
+		onWait: waitNotifier("manual"),
 	});
 	try {
 		return connectionSuccessMessage(await client.probeConnection());
 	} catch (error) {
+		if (error instanceof SyncCancelledError) return "HeyPocket connection test was cancelled.";
 		return connectionFailureMessage(error);
 	}
+}
+
+const TEST_CONNECTION_WAIT_BUDGET_MS = 30_000;
+/** A background sync may wait out a long rate limit, since nobody is watching it. A sync you started waits less. */
+const BACKGROUND_WAIT_BUDGET_MS = 30 * 60_000;
+
+/**
+ * Tells the user about a pause, calmly. A sync you started shows every pause of five seconds or
+ * more. A background sync shows only its first rate limit pause, and never the pacing pauses.
+ */
+function waitNotifier(reason: VaultSyncOptions["reason"]): (event: WaitEvent) => void {
+	let shown = false;
+	return (event) => {
+		if (reason !== "manual" && (shown || event.kind === "pacing")) return;
+		const text = waitNoticeText(event);
+		if (!text) return;
+		shown = true;
+		new Notice(text);
+	};
 }
 
 export async function runVaultSync(app: App, settings: VaultSyncSettings, options: VaultSyncOptions): Promise<VaultSyncResult> {
@@ -143,6 +175,9 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 	const client = new PocketClient({
 		apiKey,
 		request: (request) => obsidianRequest(request),
+		waitBudgetMs: options.reason === "manual" ? DEFAULT_WAIT_BUDGET_MS : BACKGROUND_WAIT_BUDGET_MS,
+		...(options.signal ? { signal: options.signal } : {}),
+		onWait: waitNotifier(options.reason),
 	});
 	const startDate = resolveSyncStartDate(
 		{ dateRange: settings.dateRange, lookbackDays: settings.lookbackDays, sinceDate: settings.sinceDate },
@@ -154,6 +189,7 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 	try {
 		listed = await client.listRecordings({ startDate, limit: 100 });
 	} catch (error) {
+		if (error instanceof SyncCancelledError) return { ok: false, ...empty, errors: [] };
 		const message = redact(errorMessage(error), apiKey);
 		new Notice(`HeyPocket sync failed: ${message}`);
 		return { ok: false, ...empty, errors: [message] };
@@ -187,11 +223,25 @@ export async function runVaultSync(app: App, settings: VaultSyncSettings, option
 		template,
 	});
 
-	for (const item of selection.fetch) {
+	// A 429 or a temporary outage is waited out inside the client. If the wait budget runs out, the
+	// recordings already fetched are still written below, the rest wait for the next sync, and
+	// nothing is duplicated, because a recording that already has a note is matched by its id.
+	for (const [index, item] of selection.fetch.entries()) {
 		try {
 			fetched.push(await client.getRecording(item.id, { includeTranscript }));
 		} catch (error) {
-			errors.push(`${item.id}: ${redact(errorMessage(error), apiKey)}`);
+			if (error instanceof SyncCancelledError) return { ok: false, ...empty, errors: [] };
+			const message = redact(errorMessage(error), apiKey);
+			if (isAuthError(error)) {
+				errors.push(message);
+				break;
+			}
+			if (isDeferrable(error)) {
+				const waiting = selection.fetch.length - index;
+				errors.push(`${message} ${waiting} ${waiting === 1 ? "recording is" : "recordings are"} waiting for the next sync.`);
+				break;
+			}
+			errors.push(`${item.id}: ${message}`);
 		}
 	}
 

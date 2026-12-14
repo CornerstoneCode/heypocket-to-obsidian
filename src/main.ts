@@ -112,6 +112,8 @@ export default class HeyPocketSyncPlugin extends Plugin {
 	private readonly saveIndexSoon = debounce(() => void this.persistNoteIndex(), 2000, true);
 	private syncing = false;
 	private unloaded = false;
+	/** Cancels a wait on HeyPocket when the plugin is turned off. */
+	private readonly abort = new AbortController();
 	private autoSyncId: number | null = null;
 	private statusItem: HTMLElement | null = null;
 
@@ -188,6 +190,7 @@ export default class HeyPocketSyncPlugin extends Plugin {
 
 	onunload(): void {
 		this.unloaded = true;
+		this.abort.abort();
 		if (this.noteIndex.needsSave) void this.persistNoteIndex();
 		if (this.autoSyncId !== null) {
 			window.clearInterval(this.autoSyncId);
@@ -357,7 +360,7 @@ export default class HeyPocketSyncPlugin extends Plugin {
 					maxThreads: this.settings.maxThreads,
 					threadIgnoreTerms: this.settings.threadIgnoreTerms,
 				},
-				{ ...options, noteIndex: this.noteIndex },
+				{ ...options, noteIndex: this.noteIndex, signal: this.abort.signal },
 			);
 			await this.persistNoteIndex();
 			this.renderStatus(result.ok ? "synced" : "failed", new Date());
@@ -374,7 +377,7 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			new Notice(MISSING_API_KEY_MESSAGE);
 			return;
 		}
-		const message = await probePocketConnection(apiKey);
+		const message = await probePocketConnection(apiKey, this.abort.signal);
 		new Notice(message);
 	}
 

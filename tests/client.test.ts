@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PocketApiError, PocketClient, defaultSleep, retryDelayMs, type HttpRequest, type HttpResponse } from "../src/core";
+import { PocketApiError, PocketClient, RATE_LIMITED_MESSAGE, backoffDelayMs, defaultSleep, serverWaitMs, type HttpRequest, type HttpResponse } from "../src/core";
 
 function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}): HttpResponse {
 	return {
@@ -111,6 +111,7 @@ describe("Pocket API client", () => {
 			apiKey: "pk_test",
 			request,
 			maxAttempts: 2,
+			random: () => 1,
 			sleep: (ms) => {
 				delays.push(ms);
 				return Promise.resolve();
@@ -119,7 +120,8 @@ describe("Pocket API client", () => {
 		await expect(client.listRecordings()).rejects.toMatchObject({
 			name: "PocketApiError",
 			status: 429,
-			message: "slow down (rate_limited)",
+			message: RATE_LIMITED_MESSAGE,
+			retryable: true,
 		});
 		expect(delays).toEqual([1000]);
 	});
@@ -197,33 +199,51 @@ describe("Pocket API client", () => {
 describe("retry delay", () => {
 	const now = Date.parse("2026-02-18T12:00:00.000Z");
 
-	it("reads Retry-After seconds and HTTP dates, otherwise backs off", () => {
-		expect(retryDelayMs({ "Retry-After": "2" }, 0, now)).toBe(2000);
-		expect(retryDelayMs({ "retry-after": "Wed, 18 Feb 2026 12:00:05 GMT" }, 0, now)).toBe(5000);
-		expect(retryDelayMs({}, 0, now)).toBe(1000);
-		expect(retryDelayMs({}, 3, now)).toBe(8000);
+	it("reads Retry-After seconds and HTTP dates, and names no wait when there is none", () => {
+		expect(serverWaitMs({ "Retry-After": "2" }, now)).toBe(2000);
+		expect(serverWaitMs({ "retry-after": "Wed, 18 Feb 2026 12:00:05 GMT" }, now)).toBe(5000);
+		expect(serverWaitMs({ "retry-after": "Wed, 18 Feb 2026 11:59:00 GMT" }, now)).toBe(0);
+		expect(serverWaitMs({}, now)).toBeUndefined();
+		expect(serverWaitMs({ "retry-after": "" }, now)).toBeUndefined();
 	});
 
-	it("uses x-ratelimit-reset seconds when Retry-After is absent", () => {
+	it("backs off from one second with jitter between half and all of each step, capped at 60 seconds", () => {
+		expect(backoffDelayMs(0, () => 1)).toBe(1000);
+		expect(backoffDelayMs(3, () => 1)).toBe(8000);
+		expect(backoffDelayMs(0, () => 0)).toBe(500);
+		expect(backoffDelayMs(3, () => 0.5)).toBe(6000);
+		expect(backoffDelayMs(20, () => 1)).toBe(60_000);
+		for (let i = 0; i < 50; i++) {
+			const value = backoffDelayMs(2);
+			expect(value).toBeGreaterThanOrEqual(2000);
+			expect(value).toBeLessThanOrEqual(4000);
+		}
+	});
+
+	it("uses x-ratelimit-reset as a Unix time in seconds when Retry-After is absent", () => {
 		const reset = String(now / 1000 + 4);
-		expect(retryDelayMs({ "x-ratelimit-reset": reset }, 0, now)).toBe(4000);
-		expect(retryDelayMs({ "X-RateLimit-Reset": reset }, 0, now)).toBe(4000);
+		expect(serverWaitMs({ "x-ratelimit-reset": reset }, now)).toBe(4000);
+		expect(serverWaitMs({ "X-RateLimit-Reset": reset }, now)).toBe(4000);
 	});
 
-	it("caps a far-future reset and does not wait when the reset is already past", () => {
-		expect(retryDelayMs({ "x-ratelimit-reset": String(now / 1000 + 3600) }, 0, now)).toBe(60_000);
-		expect(retryDelayMs({ "x-ratelimit-reset": String(now / 1000 - 30) }, 4, now)).toBe(0);
+	it("reads a small x-ratelimit-reset as seconds from now instead of a time long past", () => {
+		expect(serverWaitMs({ "x-ratelimit-reset": "30" }, now)).toBe(30_000);
+	});
+
+	it("does not cap a far-future reset, and does not wait when the reset is already past", () => {
+		expect(serverWaitMs({ "x-ratelimit-reset": String(now / 1000 + 3600) }, now)).toBe(3_600_000);
+		expect(serverWaitMs({ "x-ratelimit-reset": String(now / 1000 - 30) }, now)).toBe(0);
 	});
 
 	it("prefers a usable Retry-After over x-ratelimit-reset", () => {
 		const reset = String(now / 1000 + 30);
-		expect(retryDelayMs({ "Retry-After": "2", "x-ratelimit-reset": reset }, 0, now)).toBe(2000);
+		expect(serverWaitMs({ "Retry-After": "2", "x-ratelimit-reset": reset }, now)).toBe(2000);
 	});
 
-	it("falls back to x-ratelimit-reset when Retry-After is not a delay, then to backoff", () => {
+	it("falls back to x-ratelimit-reset when Retry-After is not a delay", () => {
 		const reset = String(now / 1000 + 4);
-		expect(retryDelayMs({ "Retry-After": "soon", "x-ratelimit-reset": reset }, 0, now)).toBe(4000);
-		expect(retryDelayMs({ "x-ratelimit-reset": "soon" }, 1, now)).toBe(2000);
+		expect(serverWaitMs({ "Retry-After": "soon", "x-ratelimit-reset": reset }, now)).toBe(4000);
+		expect(serverWaitMs({ "x-ratelimit-reset": "soon" }, now)).toBeUndefined();
 	});
 });
 
