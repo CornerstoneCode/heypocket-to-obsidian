@@ -7,11 +7,15 @@ import {
 	type SummarizationPackage,
 } from "./types";
 import { parseUtcParts } from "./filename";
+import { extractDecisions, extractOpenQuestions, meetingTypeLabel } from "./sections";
+import { extractThreadCandidates } from "./threads";
 import {
 	extractMindMapLinks,
 	hubNotePath,
 	personHubPath,
 	aliasForPerson,
+	isGenericSpeakerName,
+	linksForNote,
 	renderConnectionsSection,
 	summaryTakeaway,
 	topicTakeaways,
@@ -32,6 +36,8 @@ export interface NoteRenderOptions {
 	/** Write due dates as `📅 YYYY-MM-DD` for the Obsidian Tasks plugin. */
 	tasksDueDate?: boolean;
 	speakerAliases?: readonly SpeakerAlias[];
+	/** Your name from settings. Action items Pocket assigns to "me" show it. */
+	ownerName?: string;
 	/** Present only when HeyPocket Mind Map graph links are on. */
 	mindMap?: MindMapNoteOptions;
 	/**
@@ -43,6 +49,8 @@ export interface NoteRenderOptions {
 
 export interface ActionItemFormatOptions {
 	tasksDueDate?: boolean;
+	/** Turns Pocket's raw assignee into a name. Return an empty string to leave it out. */
+	resolveAssignee?: (raw: string) => string;
 }
 
 export interface MindMapEntryOptions {
@@ -50,6 +58,7 @@ export interface MindMapEntryOptions {
 	/** False when recording notes leave out the Action items section. */
 	includeActionItems?: boolean;
 	tasksDueDate?: boolean;
+	ownerName?: string;
 }
 
 /**
@@ -64,13 +73,18 @@ export function mindMapEntryFromRecording(
 ): MindMapEntry {
 	const title = recordingTitle(recording);
 	const summary = extractSummaryMarkdown(recording);
+	const resolveAssignee = assigneeResolver(recording, options.ownerName ?? "", options.speakerAliases ?? []);
 	const actionItems = options.includeActionItems === false
 		? []
 		: extractActionItems(recording)
 			.filter((item) => !isActionItemCompleted(item))
-			.map((item) => formatActionItem(item, { tasksDueDate: options.tasksDueDate }).replace(/^- \[ \] /, ""));
+			.map((item) => formatActionItem(item, { tasksDueDate: options.tasksDueDate, resolveAssignee }).replace(/^- \[ \] /, ""));
 	const takeaway = summaryTakeaway(summary);
-	const byTopic = topicTakeaways(summary);
+	const byTopic = topicTakeaways(summary, title);
+	const personHints = extractThreadCandidates(title, summary).personHints;
+	const decisions = extractDecisions(summary);
+	const openQuestions = extractOpenQuestions(summary);
+	const meetingType = recordingMeetingType(recording);
 	return {
 		id: recording.id.trim(),
 		path,
@@ -80,7 +94,47 @@ export function mindMapEntryFromRecording(
 		...(actionItems.length > 0 ? { actionItems } : {}),
 		...(takeaway ? { takeaway } : {}),
 		...(Object.keys(byTopic).length > 0 ? { topicTakeaways: byTopic } : {}),
+		...(personHints.length > 0 ? { personHints } : {}),
+		...(decisions.length > 0 ? { decisions } : {}),
+		...(openQuestions.length > 0 ? { openQuestions } : {}),
+		...(meetingType ? { meetingType } : {}),
 	};
+}
+
+/** The meeting template as a readable label, such as Technical meeting. Empty for auto detect. */
+export function recordingMeetingType(recording: Recording): string {
+	return meetingTypeLabel(selectSummarization(recording)?.settings?.themeId ?? "");
+}
+
+const SELF_ASSIGNEES = new Set(["me", "myself", "i", "self", "owner", "you"]);
+
+/**
+ * Turn Pocket's assignee into a name. "me" is you, SPEAKER_01 becomes that speaker's name, and
+ * placeholders such as Other or Unknown are left out, since they tell you nothing.
+ */
+export function resolveActionAssignee(
+	raw: string,
+	recording: Pick<Recording, "speakers">,
+	ownerName: string,
+	aliases: readonly SpeakerAlias[] = [],
+): string {
+	const value = cleanInline(raw);
+	if (!value) return "";
+	if (SELF_ASSIGNEES.has(value.toLowerCase())) return ownerName.trim();
+	if (/^SPEAKER_\d+$/i.test(value)) {
+		const speakers = recording.speakers ?? {};
+		const key = Object.keys(speakers).find((item) => item.toLowerCase() === value.toLowerCase());
+		const name = key ? speakers[key]?.name?.trim() ?? "" : "";
+		const resolved = resolveSpeaker(name || value, aliases);
+		const display = resolved.aliased ? resolved.displayName : name;
+		return display && !isGenericSpeakerName(display) ? display : "";
+	}
+	if (isGenericSpeakerName(value)) return "";
+	return value;
+}
+
+function assigneeResolver(recording: Recording, ownerName: string, aliases: readonly SpeakerAlias[]): (raw: string) => string {
+	return (raw) => resolveActionAssignee(raw, recording, ownerName, aliases);
 }
 
 export function recordingTimestamp(recording: Recording): string | undefined {
@@ -141,10 +195,11 @@ export function renderManagedBlock(recording: Recording, options: NoteRenderOpti
 	if (options.includeActionItems) {
 		lines.push("", "## Action items", "");
 		const items = extractActionItems(recording);
+		const resolveAssignee = assigneeResolver(recording, options.ownerName ?? "", options.speakerAliases ?? []);
 		if (items.length === 0) {
 			lines.push("No action items.");
 		} else {
-			for (const item of items) lines.push(formatActionItem(item, { tasksDueDate: options.tasksDueDate }));
+			for (const item of items) lines.push(formatActionItem(item, { tasksDueDate: options.tasksDueDate, resolveAssignee }));
 		}
 	}
 	if (options.includeTranscript) {
@@ -158,10 +213,13 @@ export function renderManagedBlock(recording: Recording, options: NoteRenderOpti
 
 function connectionsFor(recording: Recording, summary: string, options: NoteRenderOptions): string {
 	if (!options.mindMap?.graphLinks) return "";
+	const raw = extractMindMapLinks(recording, summary, recordingTitle(recording), options.speakerAliases ?? []);
+	const context = options.mindMap.context;
 	return renderConnectionsSection(
-		extractMindMapLinks(recording, summary, recordingTitle(recording), options.speakerAliases ?? []),
+		context ? linksForNote(raw, context) : raw,
 		options.mindMap.folder,
 		options.speakerAliases ?? [],
+		context?.linkedPeople,
 	);
 }
 
@@ -174,9 +232,13 @@ export function templateValues(recording: Recording, summary: string, options: N
 	const aliases = options.speakerAliases ?? [];
 	const items = extractActionItems(recording);
 	// People and topics come from the same extraction as the Connections section, so the two never disagree.
-	const links = extractMindMapLinks(recording, summary, title, aliases);
+	const raw = extractMindMapLinks(recording, summary, title, aliases);
+	const context = options.mindMap?.context;
+	const links = context ? linksForNote(raw, context) : raw;
+	const resolveAssignee = assigneeResolver(recording, options.ownerName ?? "", aliases);
 	const people = links.people.map((name) => {
-		if (options.mindMap?.graphLinks) return hubLink(options.mindMap.folder, "person", name, aliases);
+		const linked = !context || context.linkedPeople.has(name.toLowerCase());
+		if (options.mindMap?.graphLinks && linked) return hubLink(options.mindMap.folder, "person", name, aliases);
 		const alias = aliasForPerson(name, aliases);
 		return alias ? speakerWikilink(resolveSpeaker(alias.pocketName, aliases)) : name;
 	});
@@ -191,8 +253,9 @@ export function templateValues(recording: Recording, summary: string, options: N
 		action_items:
 			items.length === 0
 				? "No action items."
-				: items.map((item) => formatActionItem(item, { tasksDueDate: options.tasksDueDate })).join("\n"),
+				: items.map((item) => formatActionItem(item, { tasksDueDate: options.tasksDueDate, resolveAssignee })).join("\n"),
 		people: people.join(", "),
+		threads: topics.join(", "),
 		topics: topics.join(", "),
 		tags: pocketTagNames(recording).map(inlineTag).filter((tag) => tag.length > 1).join(" "),
 		transcript: extractTranscript(recording, aliases),
@@ -223,6 +286,7 @@ export function renderNewNote(recording: Recording, options: NoteRenderOptions):
 		title: recordingTitle(recording),
 		date: recordingDate(recording),
 		duration: finiteDuration(recording.duration),
+		meetingType: recordingMeetingType(recording) || undefined,
 		tags: mergeTagList([], pocketTagNames(recording)),
 		id: recording.id,
 		updated: recording.updated_at?.trim() || undefined,
@@ -259,7 +323,8 @@ export function formatActionItem(item: ActionItem, options: ActionItemFormatOpti
 	const title = actionItemText(item);
 	const checked = isActionItemCompleted(item) ? "x" : " ";
 	const extras: string[] = [];
-	const assignee = cleanInline(item.assignee);
+	const rawAssignee = cleanInline(item.assignee);
+	const assignee = options.resolveAssignee ? options.resolveAssignee(rawAssignee) : rawAssignee;
 	if (assignee) extras.push(assignee);
 	const due = formatDueDate(item.dueDate);
 	if (due && !options.tasksDueDate) extras.push(`due ${due}`);
@@ -316,6 +381,8 @@ export interface FrontmatterValues {
 	title: string;
 	date?: string;
 	duration?: number;
+	/** Readable meeting template, such as Technical meeting. */
+	meetingType?: string;
 	tags: string[];
 	id: string;
 	updated?: string;
@@ -327,6 +394,7 @@ export function renderFrontmatter(values: FrontmatterValues): string {
 		`title: ${yamlString(values.title)}`,
 		...(values.date ? [`date: ${yamlString(values.date)}`] : []),
 		...(values.duration !== undefined ? [`duration: ${formatDuration(values.duration)}`] : []),
+		...(values.meetingType ? [`meeting_type: ${yamlString(values.meetingType)}`] : []),
 		...renderTags(values.tags),
 		`heypocket_id: ${yamlString(values.id)}`,
 		...(values.updated ? [`heypocket_updated: ${yamlString(values.updated)}`] : []),

@@ -5,6 +5,13 @@ import { extractChangelogSection } from "../src/core";
 const changelog = readFileSync("CHANGELOG.md", "utf8");
 
 describe("changelog extraction", () => {
+	it("returns the 1.4.0 notes with upgrade notes and stops before 1.3.2", () => {
+		const notes = extractChangelogSection(changelog, "1.4.0");
+		expect(notes).toContain("### Upgrade notes");
+		expect(notes).toContain("Your name");
+		expect(notes).not.toContain("## 1.3.2");
+	});
+
 	it("returns the 1.3.2 notes and stops before 1.3.1", () => {
 		const notes = extractChangelogSection(changelog, "1.3.2");
 		expect(notes).toBeTruthy();

@@ -60,6 +60,7 @@ describe("speaker aliases", () => {
 		expect(section).toContain("[[People/Mike Gotfryd|Mike Gotfryd]]");
 		expect(section).not.toContain("People/Mike G|");
 		const plan = planMindMapFiles({
+			threadRules: { minRecordings: 1, maxThreads: 50, ignoreTerms: [] },
 			entries: [
 				{
 					id: "rec_1",
@@ -73,16 +74,13 @@ describe("speaker aliases", () => {
 			folder: "HeyPocket/Mind Map",
 			graphLinks: true,
 			canvas: false,
-			maxRecordings: 40,
 			existingPaths: [],
 			speakerAliases: aliases,
 		});
-		expect(plan.hubs.map((hub) => hub.path)).toEqual(["HeyPocket/Mind Map/People/Jordan.md"]);
+		// Jordan was in one meeting and owns nothing, so there is no hub for Jordan.
+		expect(plan.hubs.map((hub) => hub.path)).toEqual([]);
 		expect(plan.profileNotes.map((hub) => hub.path)).toEqual(["People/Mike Gotfryd.md"]);
-		const mike = plan.profileNotes[0];
-		expect(mike?.body).toContain("[[HeyPocket/Mind Map/People/Jordan|Jordan]] (1 meeting)");
-		const jordan = plan.hubs[0];
-		expect(jordan?.body).toContain("[[People/Mike Gotfryd|Mike Gotfryd]] (1 meeting)");
+		expect(plan.profileNotes[0]?.body).not.toContain("People/Jordan|Jordan");
 	});
 
 	it("lets the last mapping win", () => {

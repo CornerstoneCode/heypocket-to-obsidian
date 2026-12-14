@@ -45,6 +45,8 @@ export function renderRecordingsBase(): string {
 		"    displayName: Date",
 		"  formula.duration_label:",
 		"    displayName: Duration",
+		"  note.meeting_type:",
+		"    displayName: Meeting type",
 		"  note.tags:",
 		"    displayName: Tags",
 		"  formula.updated_label:",
@@ -56,6 +58,7 @@ export function renderRecordingsBase(): string {
 		"      - file.name",
 		"      - date",
 		"      - formula.duration_label",
+		"      - meeting_type",
 		"      - tags",
 		"      - formula.updated_label",
 		"    sort:",
@@ -92,9 +95,11 @@ export function renderRecordingsBase(): string {
 
 export const BASES_FILE_NAME = "HeyPocket Recordings.base";
 export const PEOPLE_BASE_FILE_NAME = "HeyPocket People.base";
+/** Written by 1.3.x. Retired on upgrade when it still holds the generated content. */
 export const TOPICS_BASE_FILE_NAME = "HeyPocket Topics.base";
+export const THREADS_BASE_FILE_NAME = "HeyPocket Threads.base";
 
-const PEOPLE_COLUMNS = ["file.name", "recording_count", "top_topics", "collaborators", "open_action_items", "last_meeting"];
+const PEOPLE_COLUMNS = ["file.name", "recording_count", "top_threads", "collaborators", "open_action_items", "last_meeting"];
 const TOPIC_COLUMNS = ["file.name", "recording_count", "key_people", "last_meeting"];
 
 /**
@@ -102,7 +107,7 @@ const TOPIC_COLUMNS = ["file.name", "recording_count", "key_people", "last_meeti
  * A person hub is a generated note with `type: heypocket-person`, or your own note behind a speaker
  * alias, which carries `heypocket_hub: person` and keeps whatever `type` you gave it. Both match, so
  * aliased and generated people show up once each.
- * Hubs carry recording_count, top_topics, collaborators, open_action_items, and last_meeting.
+ * Hubs carry recording_count, top_threads, collaborators, open_action_items, and last_meeting.
  */
 export function renderPeopleBase(): string {
 	return [
@@ -117,8 +122,8 @@ export function renderPeopleBase(): string {
 		"    displayName: Person",
 		"  note.recording_count:",
 		"    displayName: Recordings",
-		"  note.top_topics:",
-		"    displayName: Top topics",
+		"  note.top_threads:",
+		"    displayName: Top threads",
 		"  note.collaborators:",
 		"    displayName: Frequent collaborators",
 		"  note.open_action_items:",
@@ -157,6 +162,33 @@ export function renderTopicsBase(): string {
 		"views:",
 		...tableView("All Topics", TOPIC_COLUMNS, "recording_count"),
 		...tableView("Recent Topics", TOPIC_COLUMNS, "last_meeting"),
+		"",
+	].join("\n");
+}
+
+/**
+ * Obsidian Bases file for thread notes. Threads carry recording_count, key_people, and last_meeting.
+ */
+export function renderThreadsBase(): string {
+	return [
+		"filters:",
+		"  and:",
+		"    - or:",
+		"        - 'type == \"heypocket-thread\"'",
+		"        - 'heypocket_hub == \"thread\"'",
+		"    - 'file.ext == \"md\"'",
+		"properties:",
+		"  file.name:",
+		"    displayName: Thread",
+		"  note.recording_count:",
+		"    displayName: Meetings",
+		"  note.key_people:",
+		"    displayName: Key people",
+		"  note.last_meeting:",
+		"    displayName: Latest meeting",
+		"views:",
+		...tableView("All Threads", TOPIC_COLUMNS, "recording_count"),
+		...tableView("Recent Threads", TOPIC_COLUMNS, "last_meeting"),
 		"",
 	].join("\n");
 }

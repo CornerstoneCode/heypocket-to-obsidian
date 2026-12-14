@@ -1,9 +1,11 @@
-import { TFile, TFolder, normalizePath, type App } from "obsidian";
+import { TFile, TFolder, normalizePath, requireApiVersion, type App } from "obsidian";
 import {
 	BASES_FILE_NAME,
 	PEOPLE_BASE_FILE_NAME,
+	THREADS_BASE_FILE_NAME,
 	TOPICS_BASE_FILE_NAME,
 	appendDailyNoteLink,
+	extractNoteOpenQuestions,
 	dailyNoteFilePath,
 	extractOpenActionItems,
 	joinVaultPath,
@@ -12,6 +14,7 @@ import {
 	renderActionItemsRollup,
 	renderPeopleBase,
 	renderRecordingsBase,
+	renderThreadsBase,
 	renderTopicsBase,
 	resolveDailyNoteLocation,
 	sanitizeVaultFilePath,
@@ -78,9 +81,19 @@ export async function writeBasesView(
 	if (!enabled) return [];
 	const files: Array<[string, string]> = [[BASES_FILE_NAME, renderRecordingsBase()]];
 	if (hubViews) {
-		files.push([PEOPLE_BASE_FILE_NAME, renderPeopleBase()], [TOPICS_BASE_FILE_NAME, renderTopicsBase()]);
+		files.push([PEOPLE_BASE_FILE_NAME, renderPeopleBase()], [THREADS_BASE_FILE_NAME, renderThreadsBase()]);
 	}
 	const errors: string[] = [];
+	// 1.3.x wrote a Topics base. Threads replace topics, so it goes to the trash, unless you edited it.
+	try {
+		const legacy = app.vault.getAbstractFileByPath(normalizePath(joinVaultPath(folder, TOPICS_BASE_FILE_NAME)));
+		if (legacy instanceof TFile && (await app.vault.read(legacy)) === renderTopicsBase()) {
+			if (requireApiVersion("1.6.6")) await app.fileManager.trashFile(legacy);
+			else await app.vault.trash(legacy, true);
+		}
+	} catch (error) {
+		errors.push(errorText(error));
+	}
 	for (const [name, body] of files) {
 		try {
 			await writeVaultFile(app, normalizePath(joinVaultPath(folder, name)), body);
@@ -142,12 +155,14 @@ async function collectRollupNotes(app: App, rollupPath: string, notesFolder: str
 		if (!isHeyPocketNote(frontmatter)) continue;
 		const content = await app.vault.cachedRead(file);
 		const openItems = extractOpenActionItems(content);
-		if (openItems.length === 0) continue;
+		const openQuestions = extractNoteOpenQuestions(content);
+		if (openItems.length === 0 && openQuestions.length === 0) continue;
 		notes.push({
 			path: file.path,
 			title: frontmatterTitle(frontmatter, file.basename),
 			date: frontmatterDate(frontmatter?.["date"]),
 			openItems,
+			...(openQuestions.length > 0 ? { openQuestions } : {}),
 		});
 	}
 	return notes;

@@ -1,7 +1,14 @@
 import { Notice, Plugin, TFile, debounce, normalizePath } from "obsidian";
 import {
+	DEFAULT_MAX_THREADS,
 	DEFAULT_MIND_MAP_FOLDER,
-	DEFAULT_MIND_MAP_MAX_RECORDINGS,
+	DEFAULT_OVERVIEW_DAYS,
+	DEFAULT_THREAD_MIN_RECORDINGS,
+	MISSING_API_KEY_MESSAGE,
+	MISSING_OWNER_MESSAGE,
+	migrateApiKey,
+	resolveApiKey,
+	syncBlocker,
 	dateRangeFromLookbackDays,
 	filenamePatternToTemplate,
 	isSyncDateRange,
@@ -11,8 +18,8 @@ import {
 	formatStatusBar,
 	type SyncStatusKind,
 } from "./core";
-import { FALLBACK_SECRET_ID, HeyPocketSettingTab, canUseSecretStorage, readSecret, writeSecret } from "./settings";
-import { applyMindMap, probePocketConnection, runVaultSync, type VaultSyncOptions } from "./vault-sync";
+import { HeyPocketSettingTab, secretStore } from "./settings";
+import { applyMindMap, openPersonFocusMap, probePocketConnection, runVaultSync, type VaultSyncOptions } from "./vault-sync";
 import { writeActionItemsRollup, writeBasesView } from "./vault-features";
 
 export interface HeyPocketSettings {
@@ -51,7 +58,15 @@ export interface HeyPocketSettings {
 	mindMapFolder: string;
 	mindMapGraphLinks: boolean;
 	mindMapCanvas: boolean;
-	mindMapMaxRecordings: number;
+	/** Days before your newest recording that the overview canvas covers. */
+	mindMapRecentDays: number;
+	/** Your name as it appears in HeyPocket. Required before the first sync. */
+	ownerName: string;
+	/** A name becomes a thread once this many meetings mention it. */
+	threadMinRecordings: number;
+	maxThreads: number;
+	/** Words that never become threads, one per line or comma separated. */
+	threadIgnoreTerms: string;
 }
 
 export const DEFAULT_SETTINGS: HeyPocketSettings = {
@@ -83,7 +98,11 @@ export const DEFAULT_SETTINGS: HeyPocketSettings = {
 	mindMapFolder: DEFAULT_MIND_MAP_FOLDER,
 	mindMapGraphLinks: true,
 	mindMapCanvas: true,
-	mindMapMaxRecordings: DEFAULT_MIND_MAP_MAX_RECORDINGS,
+	mindMapRecentDays: DEFAULT_OVERVIEW_DAYS,
+	ownerName: "",
+	threadMinRecordings: DEFAULT_THREAD_MIN_RECORDINGS,
+	maxThreads: DEFAULT_MAX_THREADS,
+	threadIgnoreTerms: "",
 };
 
 export default class HeyPocketSyncPlugin extends Plugin {
@@ -137,12 +156,27 @@ export default class HeyPocketSyncPlugin extends Plugin {
 				void this.rebuildMindMap();
 			},
 		});
+		this.addCommand({
+			id: "open-focus-map",
+			name: "Open HeyPocket focus map for this person",
+			checkCallback: (checking) => {
+				const file = this.app.workspace.getActiveFile();
+				if (!file || file.extension !== "md" || !this.settings.enableMindMap) return false;
+				if (!checking) void openPersonFocusMap(this.app, this.settings, file);
+				return true;
+			},
+		});
 		this.addRibbonIcon("mic", "Sync HeyPocket", () => {
 			void this.sync({ force: false, reason: "manual" });
 		});
 		this.mountStatusBar();
 
 		this.scheduleAutoSync();
+		if (!this.settings.ownerName.trim() && this.resolveApiKey()) {
+			this.app.workspace.onLayoutReady(() => {
+				new Notice(MISSING_OWNER_MESSAGE);
+			});
+		}
 		if (this.settings.syncOnStartup) {
 			this.app.workspace.onLayoutReady(() => {
 				if (this.unloaded) return;
@@ -216,10 +250,12 @@ export default class HeyPocketSyncPlugin extends Plugin {
 		this.settings.mindMapGraphLinks = this.settings.mindMapGraphLinks !== false;
 		this.settings.mindMapCanvas = this.settings.mindMapCanvas !== false;
 		this.settings.mindMapFolder = normalizeMindMapFolder(this.settings.mindMapFolder);
-		this.settings.mindMapMaxRecordings = positiveInt(
-			this.settings.mindMapMaxRecordings,
-			DEFAULT_SETTINGS.mindMapMaxRecordings,
-		);
+		this.settings.mindMapRecentDays = positiveInt(this.settings.mindMapRecentDays, DEFAULT_SETTINGS.mindMapRecentDays);
+		this.settings.ownerName = settingString(this.settings.ownerName, "").replace(/\s+/g, " ").trim();
+		this.settings.threadMinRecordings = Math.max(2, positiveInt(this.settings.threadMinRecordings, DEFAULT_SETTINGS.threadMinRecordings));
+		this.settings.maxThreads = positiveInt(this.settings.maxThreads, DEFAULT_SETTINGS.maxThreads);
+		this.settings.threadIgnoreTerms = settingString(this.settings.threadIgnoreTerms, "");
+		delete (this.settings as { mindMapMaxRecordings?: unknown }).mindMapMaxRecordings;
 	}
 
 	async saveSettings(): Promise<void> {
@@ -269,12 +305,7 @@ export default class HeyPocketSyncPlugin extends Plugin {
 	}
 
 	resolveApiKey(): string {
-		const name = this.settings.apiKeySecretName.trim();
-		if (name) {
-			const secret = readSecret(this.app, name);
-			if (secret?.trim()) return secret.trim();
-		}
-		return this.settings.apiKey.trim();
+		return resolveApiKey(this.settings, secretStore(this.app));
 	}
 
 	async sync(options: VaultSyncOptions): Promise<void> {
@@ -283,8 +314,9 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			return;
 		}
 		const apiKey = this.resolveApiKey();
-		if (!apiKey) {
-			if (options.reason === "manual") new Notice("Add a HeyPocket API key in plugin settings.");
+		const blocked = syncBlocker({ apiKey, ownerName: this.settings.ownerName });
+		if (blocked) {
+			if (options.reason === "manual") new Notice(blocked);
 			return;
 		}
 		this.syncing = true;
@@ -318,7 +350,11 @@ export default class HeyPocketSyncPlugin extends Plugin {
 					mindMapFolder: this.settings.mindMapFolder,
 					mindMapGraphLinks: this.settings.mindMapGraphLinks,
 					mindMapCanvas: this.settings.mindMapCanvas,
-					mindMapMaxRecordings: this.settings.mindMapMaxRecordings,
+					mindMapRecentDays: this.settings.mindMapRecentDays,
+					ownerName: this.settings.ownerName,
+					threadMinRecordings: this.settings.threadMinRecordings,
+					maxThreads: this.settings.maxThreads,
+					threadIgnoreTerms: this.settings.threadIgnoreTerms,
 				},
 				{ ...options, noteIndex: this.noteIndex },
 			);
@@ -334,7 +370,7 @@ export default class HeyPocketSyncPlugin extends Plugin {
 	async testConnection(): Promise<void> {
 		const apiKey = this.resolveApiKey();
 		if (!apiKey) {
-			new Notice("Add a HeyPocket API key in plugin settings.");
+			new Notice(MISSING_API_KEY_MESSAGE);
 			return;
 		}
 		const message = await probePocketConnection(apiKey);
@@ -376,24 +412,23 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			return;
 		}
 		const parts: string[] = [];
-		if (result.hubsCreated > 0) parts.push(`created ${result.hubsCreated} hub notes`);
+		if (result.hubsCreated > 0) parts.push(`created ${result.hubsCreated} notes`);
+		if (result.hubsRetired > 0) parts.push(`retired ${result.hubsRetired} old notes`);
 		if (result.canvasWritten) parts.push("updated the canvas");
 		new Notice(parts.length > 0 ? `HeyPocket Mind Map rebuilt: ${parts.join(", ")}.` : "HeyPocket Mind Map rebuilt.");
 	}
 
 	private async migrateLegacyApiKey(): Promise<void> {
-		const legacy = this.settings.apiKey.trim();
-		if (!legacy || !canUseSecretStorage(this.app)) return;
-		const name = this.settings.apiKeySecretName.trim() || FALLBACK_SECRET_ID;
+		let next: ReturnType<typeof migrateApiKey>;
 		try {
-			const current = readSecret(this.app, name);
-			if (!current?.trim()) writeSecret(this.app, name, legacy);
+			next = migrateApiKey(this.settings, secretStore(this.app));
 		} catch {
 			new Notice("HeyPocket could not move the API key into secret storage. It remains in plugin data.");
 			return;
 		}
-		this.settings.apiKeySecretName = name;
-		this.settings.apiKey = "";
+		if (!next) return;
+		this.settings.apiKeySecretName = next.apiKeySecretName;
+		this.settings.apiKey = next.apiKey;
 		await this.saveSettings();
 	}
 
