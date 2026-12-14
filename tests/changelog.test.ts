@@ -5,6 +5,14 @@ import { extractChangelogSection } from "../src/core";
 const changelog = readFileSync("CHANGELOG.md", "utf8");
 
 describe("changelog extraction", () => {
+	it("returns the 1.4.2 upgrade fix notes and stops before 1.4.1", () => {
+		const notes = extractChangelogSection(changelog, "1.4.2");
+		expect(notes).toContain("### Upgrade fix");
+		expect(notes).toContain("nothing to change in settings");
+		expect(notes).not.toContain("## 1.4.1");
+		expect(notes).not.toMatch(/[\u2013\u2014]/);
+	});
+
 	it("returns the 1.4.0 notes with upgrade notes and stops before 1.3.2", () => {
 		const notes = extractChangelogSection(changelog, "1.4.0");
 		expect(notes).toContain("### Upgrade notes");

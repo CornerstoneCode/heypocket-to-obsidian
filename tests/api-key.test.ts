@@ -62,17 +62,25 @@ describe("single API key field", () => {
 		expect(migrateApiKey(moved ?? { apiKeySecretName: "", apiKey: "" }, secrets)).toBeNull();
 
 		const linked = store({ "my-pocket": "pk_linked" });
-		expect(migrateApiKey({ apiKeySecretName: "my-pocket", apiKey: "pk_old" }, linked)).toEqual({ apiKeySecretName: "my-pocket", apiKey: "" });
+		// A different key already linked is never overwritten, and the plaintext key is kept too.
+		expect(migrateApiKey({ apiKeySecretName: "my-pocket", apiKey: "pk_old" }, linked)).toBeNull();
 		expect(linked.values.get("my-pocket")).toBe("pk_linked");
+		expect(resolveApiKey({ apiKeySecretName: "my-pocket", apiKey: "pk_old" }, linked)).toBe("pk_linked");
+
+		const same = store({ "my-pocket": "pk_old" });
+		expect(migrateApiKey({ apiKeySecretName: "my-pocket", apiKey: "pk_old" }, same)).toEqual({ apiKeySecretName: "my-pocket", apiKey: "" });
+
+		const failing: SecretStore = { getSecret: () => null, setSecret: () => undefined };
+		expect(migrateApiKey({ apiKeySecretName: "", apiKey: "pk_old" }, failing)).toBeNull();
 		expect(migrateApiKey({ apiKeySecretName: "", apiKey: "pk_old" }, null)).toBeNull();
 	});
 });
 
 describe("your name in quick setup", () => {
-	it("blocks a sync with a clear prompt until the key and your name are set", () => {
-		expect(syncBlocker({ apiKey: "", ownerName: "Jordan Lee" })).toBe(MISSING_API_KEY_MESSAGE);
-		expect(syncBlocker({ apiKey: "pk", ownerName: "  " })).toBe(MISSING_OWNER_MESSAGE);
-		expect(MISSING_OWNER_MESSAGE).toContain("Add your name");
-		expect(syncBlocker({ apiKey: "pk", ownerName: "Jordan Lee" })).toBeNull();
+	it("only a missing key blocks a sync; a missing name never does", () => {
+		expect(syncBlocker({ apiKey: "" })).toBe(MISSING_API_KEY_MESSAGE);
+		expect(syncBlocker({ apiKey: "pk" })).toBeNull();
+		expect(MISSING_OWNER_MESSAGE).toContain("add your name");
+		expect(MISSING_OWNER_MESSAGE).not.toContain("before syncing");
 	});
 });

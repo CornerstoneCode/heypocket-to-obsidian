@@ -196,7 +196,7 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 					{
 						id: "owner-name",
 						name: "Your name",
-						desc: `Required. Your name as HeyPocket shows it when you speak, for example Maya Lin. Your own meetings then link to the people you met instead of a note for you, and items HeyPocket assigns to "me" are assigned to you.`,
+						desc: `Recommended. Your name as HeyPocket shows it when you speak, for example Maya Lin. Your own meetings then link to the people you met instead of a note for you, and items HeyPocket assigns to "me" are assigned to you. Sync works without it.`,
 						apply: (setting) => {
 							setting.addText((text) =>
 								text

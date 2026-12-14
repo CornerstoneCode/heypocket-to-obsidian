@@ -173,8 +173,9 @@ export default class HeyPocketSyncPlugin extends Plugin {
 
 		this.scheduleAutoSync();
 		if (!this.settings.ownerName.trim() && this.resolveApiKey()) {
+			// A suggestion only. Sync never waits for your name.
 			this.app.workspace.onLayoutReady(() => {
-				new Notice(MISSING_OWNER_MESSAGE);
+				if (!this.unloaded) new Notice(MISSING_OWNER_MESSAGE, 8000);
 			});
 		}
 		if (this.settings.syncOnStartup) {
@@ -314,7 +315,7 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			return;
 		}
 		const apiKey = this.resolveApiKey();
-		const blocked = syncBlocker({ apiKey, ownerName: this.settings.ownerName });
+		const blocked = syncBlocker({ apiKey });
 		if (blocked) {
 			if (options.reason === "manual") new Notice(blocked);
 			return;
