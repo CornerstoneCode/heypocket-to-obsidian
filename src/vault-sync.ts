@@ -482,9 +482,8 @@ export async function applyMindMap(
 		if (!(existing instanceof TFile)) continue;
 		try {
 			if (!isGeneratedOnlyHub(await app.vault.read(existing))) continue;
-			// Respect the user's "Deleted files" preference where the API exists.
+			// Respect the user's "Deleted files" preference.
 			if (requireApiVersion("1.6.6")) await app.fileManager.trashFile(existing);
-			else await app.vault.trash(existing, true);
 			hubsRetired += 1;
 		} catch (error) {
 			errors.push(`Mind map: ${errorMessage(error)}`);

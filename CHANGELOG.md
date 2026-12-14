@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.1 - 2026-12-14
+
+### Directory review fixes
+
+- **Use an existing secret** under Advanced is now a dropdown of the secrets saved in Obsidian, instead of the secret picker component. It lists the same secrets, and a secret linked by an earlier version stays selected. This keeps the plugin installable on Obsidian 1.5.0 and later while meeting the community directory check for newer APIs.
+- Generated notes that the mind map retires now always go to the trash through Obsidian's file manager, which respects your "Deleted files" preference.
+
 ## 1.4.0 - 2026-12-13
 
 ### Threads replace topics

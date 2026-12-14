@@ -1,6 +1,5 @@
 import {
 	PluginSettingTab,
-	SecretComponent,
 	Setting,
 	normalizePath,
 	requireApiVersion,
@@ -88,10 +87,6 @@ export function secretStore(app: App): SecretStore | null {
 		getSecret: (id) => readSecret(app, id),
 		setSecret: (id, secret) => writeSecret(app, id, secret),
 	};
-}
-
-export function hasSecretComponent(): boolean {
-	return typeof SecretComponent === "function";
 }
 
 export class HeyPocketSettingTab extends PluginSettingTab {
@@ -728,19 +723,25 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 						id: "api-key-link",
 						name: "Use an existing secret",
 						desc: `Link a secret you already saved in Obsidian instead of pasting the key in Quick setup. Pasting a key there saves it as ${API_KEY_SECRET_ID} and switches back to it.`,
-						visible: () => hasSecretComponent() && canUseSecretStorage(this.app),
+						visible: () => canUseSecretStorage(this.app),
 						apply: (setting) => {
-							if (!requireApiVersion("1.11.4") || !hasSecretComponent() || !canUseSecretStorage(this.app)) return;
-							setting.addComponent((element) =>
-								new SecretComponent(this.app, element)
-									.setValue(s.apiKeySecretName)
-									.onChange(async (value) => {
-										const next = linkExistingSecret(value, s);
-										s.apiKeySecretName = next.apiKeySecretName;
-										s.apiKey = next.apiKey;
-										await save();
-									}),
-							);
+							if (!requireApiVersion("1.11.4") || !canUseSecretStorage(this.app)) return;
+							const names = new Set<string>();
+							if (requireApiVersion("1.11.4")) {
+								for (const name of this.app.secretStorage.listSecrets()) names.add(name);
+							}
+							const linked = s.apiKeySecretName.trim();
+							if (linked) names.add(linked);
+							setting.addDropdown((dropdown) => {
+								dropdown.addOption("", "None");
+								for (const name of [...names].sort()) dropdown.addOption(name, name);
+								dropdown.setValue(linked).onChange(async (value) => {
+									const next = linkExistingSecret(value, s);
+									s.apiKeySecretName = next.apiKeySecretName;
+									s.apiKey = next.apiKey;
+									await save();
+								});
+							});
 						},
 					},
 				],
