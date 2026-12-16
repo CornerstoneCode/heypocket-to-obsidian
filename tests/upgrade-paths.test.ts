@@ -68,6 +68,9 @@ vi.mock("obsidian", () => {
 		Notice,
 		Plugin,
 		PluginSettingTab,
+		Modal: class {
+			constructor(public app: unknown) {}
+		},
 		Setting,
 		TFile,
 		TFolder,
@@ -86,6 +89,14 @@ vi.mock("../src/vault-sync", () => ({
 	probePocketConnection: vi.fn(),
 	runVaultSync: vi.fn((_app: unknown, settings: { apiKey: string }, options: { reason: string }) => {
 		syncCalls.push({ apiKey: settings.apiKey, reason: options.reason });
+		return Promise.resolve({ ok: true, created: 0, updated: 0, unchanged: 0, failed: 0 });
+	}),
+}));
+
+vi.mock("../src/structured-sync", () => ({
+	emptyStructuredState: () => ({ emptyIds: {} }),
+	runStructuredSync: vi.fn((_app: unknown, settings: { apiKey: string }, options: { reason: string }) => {
+		syncCalls.push({ apiKey: settings.apiKey, reason: `structured ${options.reason}` });
 		return Promise.resolve({ ok: true, created: 0, updated: 0, unchanged: 0, failed: 0 });
 	}),
 }));
@@ -185,5 +196,32 @@ describe("upgrading to 1.4.2 keeps syncing with zero user action", () => {
 		await plugin.sync({ force: false, reason: "manual" });
 		expect(syncCalls).toEqual([]);
 		expect(notices).toContain(MISSING_API_KEY_MESSAGE);
+	});
+});
+
+describe("upgrading to 1.5.0 keeps the layout you have", () => {
+	it("1.3.2 and 1.2.x vaults stay on the classic layout and sync with zero user action", async () => {
+		const quick = await upgrade(data132, { "heypocket-api-key": "pk_demo_quick_setup" });
+		expect(quick.plugin.settings.layout).toBe("classic");
+		expect(syncCalls).toEqual([{ apiKey: "pk_demo_quick_setup", reason: "startup" }]);
+		syncCalls.length = 0;
+		const plain = await upgrade(data122, {});
+		expect(plain.plugin.settings.layout).toBe("classic");
+		expect(syncCalls.length).toBe(1);
+		expect(syncCalls[0]?.reason).toBe("startup");
+	});
+
+	it("a vault saved by 1.4.3 stays classic and keeps its mind map", async () => {
+		const saved143 = { ...structuredClone(data132), enableMindMap: true, mindMapGraphLinks: true, mindMapCanvas: true, enableBasesView: true, ownerName: "" };
+		const { plugin } = await upgrade(saved143, { "heypocket-api-key": "pk_demo_quick_setup" });
+		expect(plugin.settings.layout).toBe("classic");
+		expect(plugin.settings.enableMindMap).toBe(true);
+		expect(syncCalls).toEqual([{ apiKey: "pk_demo_quick_setup", reason: "startup" }]);
+	});
+
+	it("a new install with a key in secret storage syncs structured notes", async () => {
+		const { plugin } = await upgrade(null, { "heypocket-api-key": "pk_demo_new" });
+		expect(plugin.settings.layout).toBe("structured");
+		expect(syncCalls).toEqual([{ apiKey: "pk_demo_new", reason: "structured startup" }]);
 	});
 });

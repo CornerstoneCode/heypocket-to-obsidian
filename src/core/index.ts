@@ -311,3 +311,10 @@ export {
 export type { ThreadRules, ThreadSelection, ThreadSource } from "./threads";
 
 export { extractDecisions, extractOpenQuestions, meetingTypeLabel } from "./sections";
+
+export { parseLocalParts } from "./filename";
+export type { LocalParts } from "./filename";
+export { mergeOwned } from "./merge";
+export { headingKey, isDecisionHeading, isQuestionHeading } from "./sections";
+export * from "./structured";
+export * from "./structured-hubs";

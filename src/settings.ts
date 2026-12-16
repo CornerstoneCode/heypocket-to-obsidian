@@ -13,6 +13,7 @@ import {
 	DEFAULT_MIND_MAP_FOLDER,
 	DEFAULT_OVERVIEW_DAYS,
 	DEFAULT_THREAD_MIN_RECORDINGS,
+	DEFAULT_PEOPLE_MIN_MEETINGS,
 	apiKeyPlaceholder,
 	apiKeyState,
 	linkExistingSecret,
@@ -170,7 +171,26 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 		this.display();
 	}
 
+	/**
+	 * Sections for the current layout. Options that only the classic layout uses are hidden on the
+	 * structured layout, and the structured options are hidden on the classic one.
+	 */
 	private sections(): SettingSection[] {
+		const s = this.plugin.settings;
+		const structured = s.layout === "structured";
+		const sections = this.allSections().map((section) => ({
+			...section,
+			rows: section.rows
+				.filter((row) => (structured ? !CLASSIC_ONLY_ROWS.has(row.id) : !STRUCTURED_ONLY_ROWS.has(row.id)))
+				.map((row) => {
+					const desc = structured ? STRUCTURED_DESCRIPTIONS[row.id] : undefined;
+					return desc ? { ...row, desc } : row;
+				}),
+		}));
+		return sections.filter((section) => section.rows.length > 0);
+	}
+
+	private allSections(): SettingSection[] {
 		const s = this.plugin.settings;
 		const save = async () => {
 			await this.plugin.saveSettings();
@@ -238,6 +258,30 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 							setting.addButton((button) =>
 								button.setButtonText("Resync all").onClick(() => {
 									void this.plugin.sync({ force: true, reason: "manual" });
+								}),
+							);
+						},
+					},
+				],
+			},
+			{
+				id: "layout",
+				heading: "Note layout",
+				rows: [
+					{
+						id: "layout-structured",
+						name: "Structured notes",
+						desc: "One note per meeting in Meetings, by year and month, named by local date and time. Decisions and action items come first. Recurring meetings get a series note, names that recur in meeting titles get a project note, and people you meet often get a people note. One action items note lists what is overdue, what is yours, and what is with others.",
+						apply: () => {},
+					},
+					{
+						id: "layout-classic",
+						name: "Switch to structured notes",
+						desc: "This vault uses the classic layout. Preview the switch first: notes move by recording id with links kept, older generated notes go to an archive folder, and nothing is deleted.",
+						apply: (setting) => {
+							setting.addButton((button) =>
+								button.setButtonText("Preview switch").onClick(() => {
+									this.plugin.openMigration();
 								}),
 							);
 						},
@@ -771,6 +815,79 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 				],
 			},
 			{
+				id: "structured-groups",
+				heading: "Projects and people",
+				advanced: true,
+				rows: [
+					{
+						id: "people-min-meetings",
+						name: "Meetings before a people note",
+						desc: `A named speaker gets a people note after this many meetings with you. Generic labels such as Speaker 1 never do. Defaults to ${DEFAULT_PEOPLE_MIN_MEETINGS}.`,
+						apply: (setting) => {
+							setting.addText((text) =>
+								text
+									.setPlaceholder(String(DEFAULT_PEOPLE_MIN_MEETINGS))
+									.setValue(String(s.peopleMinMeetings))
+									.onChange(async (value) => {
+										const parsed = parsePositiveInt(value);
+										if (parsed === null) return;
+										s.peopleMinMeetings = parsed;
+										await save();
+									}),
+							);
+						},
+					},
+					{
+						id: "people-hide",
+						name: "No people note for",
+						desc: "Names that never get a people note, one per line. They still show in the meeting note.",
+						apply: (setting) => {
+							setting.addTextArea((text) =>
+								text
+									.setPlaceholder("Front desk")
+									.setValue(s.peopleHide)
+									.onChange(async (value) => {
+										s.peopleHide = value;
+										await save();
+									}),
+							);
+						},
+					},
+					{
+						id: "project-aliases",
+						name: "Project names",
+						desc: "Optional. Projects are found in meeting titles on their own. Add a line such as Harbor = Blue Harbor rebuild to file every meeting whose title says Harbor under that project.",
+						apply: (setting) => {
+							setting.addTextArea((text) =>
+								text
+									.setPlaceholder("Title text = project name")
+									.setValue(s.projectAliases)
+									.onChange(async (value) => {
+										s.projectAliases = value;
+										await save();
+									}),
+							);
+						},
+					},
+					{
+						id: "project-ignore",
+						name: "Never a project",
+						desc: "Words or names in meeting titles that should never become a project, one per line.",
+						apply: (setting) => {
+							setting.addTextArea((text) =>
+								text
+									.setPlaceholder("Lunch")
+									.setValue(s.projectIgnore)
+									.onChange(async (value) => {
+										s.projectIgnore = value;
+										await save();
+									}),
+							);
+						},
+					},
+				],
+			},
+			{
 				id: "file-naming",
 				heading: "File naming",
 				advanced: true,
@@ -816,6 +933,31 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 		});
 	}
 }
+
+/** Options only the classic layout uses. */
+const CLASSIC_ONLY_ROWS = new Set([
+	"layout-classic",
+	"enable-mind-map",
+	"mind-map-graph-links",
+	"mind-map-canvas",
+	"mind-map-recent-days",
+	"mind-map-folder",
+	"note-template",
+	"thread-min-recordings",
+	"thread-max",
+	"thread-ignore-terms",
+	"note-path-template",
+	"tasks-due-date",
+]);
+
+/** Options only the structured layout uses. */
+const STRUCTURED_ONLY_ROWS = new Set(["layout-structured", "people-min-meetings", "people-hide", "project-aliases", "project-ignore"]);
+
+const STRUCTURED_DESCRIPTIONS: Record<string, string> = {
+	"enable-bases-view": "Write HeyPocket Meetings.base in the notes folder: every meeting with its date, type, series, projects, and people. Turn this off to leave the file alone.",
+	"include-transcript": "Write each transcript to its own note under Transcripts, linked from the meeting note, so meeting notes stay short. Off by default.",
+	"action-items-rollup": "One note with every open action item: overdue first, then yours, then everyone else's. Check an item there and the next sync checks it in its meeting note.",
+};
 
 function apiKeyDescription(app: App): string {
 	if (canUseSecretStorage(app)) {

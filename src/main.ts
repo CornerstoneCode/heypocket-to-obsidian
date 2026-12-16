@@ -17,7 +17,19 @@ import {
 	type SyncDateRange,
 	formatStatusBar,
 	type SyncStatusKind,
+	DEFAULT_PEOPLE_MIN_MEETINGS,
+	MEETINGS_BASE_FILE_NAME,
+	renderMeetingsBase,
 } from "./core";
+import { emptyStructuredState, runStructuredSync, type StructuredSyncState } from "./structured-sync";
+import {
+	StructuredMigrationModal,
+	applyStructuredMigration,
+	listAllRecordings,
+	migrationNotice,
+	planStructuredMigration,
+	type MigrationPlan,
+} from "./migration";
 import { HeyPocketSettingTab, secretStore } from "./settings";
 import { applyMindMap, openPersonFocusMap, probePocketConnection, runVaultSync, type VaultSyncOptions } from "./vault-sync";
 import { writeActionItemsRollup, writeBasesView } from "./vault-features";
@@ -67,7 +79,23 @@ export interface HeyPocketSettings {
 	maxThreads: number;
 	/** Words that never become threads, one per line or comma separated. */
 	threadIgnoreTerms: string;
+	/**
+	 * structured: Meetings/YYYY/YYYY-MM notes with series, project, and people notes. classic: the
+	 * 1.4 layout. New installs start structured. A vault that already has settings stays classic
+	 * until you switch.
+	 */
+	layout: NoteLayout;
+	/** Structured layout. One per line: text in a meeting title, an equals sign, then the project. */
+	projectAliases: string;
+	/** Structured layout. Words or names that are never a project. */
+	projectIgnore: string;
+	/** Structured layout. Names that never get a People note. */
+	peopleHide: string;
+	/** Structured layout. A named speaker gets a People note after this many meetings. */
+	peopleMinMeetings: number;
 }
+
+export type NoteLayout = "classic" | "structured";
 
 export const DEFAULT_SETTINGS: HeyPocketSettings = {
 	apiKeySecretName: "",
@@ -103,12 +131,19 @@ export const DEFAULT_SETTINGS: HeyPocketSettings = {
 	threadMinRecordings: DEFAULT_THREAD_MIN_RECORDINGS,
 	maxThreads: DEFAULT_MAX_THREADS,
 	threadIgnoreTerms: "",
+	layout: "structured",
+	projectAliases: "",
+	projectIgnore: "",
+	peopleHide: "",
+	peopleMinMeetings: DEFAULT_PEOPLE_MIN_MEETINGS,
 };
 
 export default class HeyPocketSyncPlugin extends Plugin {
 	settings: HeyPocketSettings = { ...DEFAULT_SETTINGS };
 	/** Where each recording note was last seen. Saved with the settings, never read from the whole vault. */
 	private noteIndex = new NoteIndex();
+	/** What the structured sync remembers between runs. Saved with the settings. */
+	private structuredState: StructuredSyncState = emptyStructuredState();
 	private readonly saveIndexSoon = debounce(() => void this.persistNoteIndex(), 2000, true);
 	private syncing = false;
 	private unloaded = false;
@@ -152,6 +187,15 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			},
 		});
 		this.addCommand({
+			id: "switch-to-structured",
+			name: "Switch to structured notes",
+			checkCallback: (checking) => {
+				if (this.settings.layout !== "classic") return false;
+				if (!checking) this.openMigration();
+				return true;
+			},
+		});
+		this.addCommand({
 			id: "rebuild-mind-map",
 			name: "Rebuild HeyPocket Mind Map",
 			callback: () => {
@@ -163,7 +207,7 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			name: "Open HeyPocket focus map for this person",
 			checkCallback: (checking) => {
 				const file = this.app.workspace.getActiveFile();
-				if (!file || file.extension !== "md" || !this.settings.enableMindMap) return false;
+				if (!file || file.extension !== "md" || !this.settings.enableMindMap || this.settings.layout !== "classic") return false;
 				if (!checking) void openPersonFocusMap(this.app, this.settings, file);
 				return true;
 			},
@@ -199,10 +243,14 @@ export default class HeyPocketSyncPlugin extends Plugin {
 	}
 
 	async loadSettings(): Promise<void> {
-		const data = (await this.loadData()) as (Partial<HeyPocketSettings> & { noteIndex?: unknown }) | null;
+		const data = (await this.loadData()) as
+			| (Partial<HeyPocketSettings> & { noteIndex?: unknown; structuredState?: unknown })
+			| null;
 		this.noteIndex = new NoteIndex(data?.noteIndex);
+		this.structuredState = readStructuredState(data?.structuredState);
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, data ?? {});
 		delete (this.settings as { noteIndex?: unknown }).noteIndex;
+		delete (this.settings as { structuredState?: unknown }).structuredState;
 		this.settings.apiKey = typeof this.settings.apiKey === "string" ? this.settings.apiKey : "";
 		this.settings.apiKeySecretName =
 			typeof this.settings.apiKeySecretName === "string" ? this.settings.apiKeySecretName : "";
@@ -241,7 +289,10 @@ export default class HeyPocketSyncPlugin extends Plugin {
 		// has saved settings keeps exactly what it had: a value it never saved stays off.
 		const freshInstall = data === null || data === undefined;
 		this.settings.enableBasesView = freshInstall ? DEFAULT_SETTINGS.enableBasesView : data.enableBasesView === true;
-		this.settings.enableActionItemsRollup = this.settings.enableActionItemsRollup === true;
+		// New installs start on the structured layout, which keeps one action items note. A vault that
+		// already has settings keeps its layout and every choice it made until you switch.
+		this.settings.layout = data && (data.layout === "structured" || data.layout === "classic") ? data.layout : freshInstall ? "structured" : "classic";
+		this.settings.enableActionItemsRollup = freshInstall ? true : data.enableActionItemsRollup === true;
 		this.settings.useTasksDueDateFormat = this.settings.useTasksDueDateFormat === true;
 		if (data && typeof data.notePathTemplate === "string") {
 			this.settings.notePathTemplate = data.notePathTemplate.trim() || DEFAULT_SETTINGS.notePathTemplate;
@@ -250,7 +301,7 @@ export default class HeyPocketSyncPlugin extends Plugin {
 				data && typeof data.filenamePattern === "string" ? data.filenamePattern : DEFAULT_SETTINGS.filenamePattern;
 			this.settings.notePathTemplate = filenamePatternToTemplate(pattern);
 		}
-		this.settings.enableMindMap = freshInstall ? DEFAULT_SETTINGS.enableMindMap : data.enableMindMap === true;
+		this.settings.enableMindMap = freshInstall ? false : data.enableMindMap === true;
 		this.settings.mindMapGraphLinks = this.settings.mindMapGraphLinks !== false;
 		this.settings.mindMapCanvas = this.settings.mindMapCanvas !== false;
 		this.settings.mindMapFolder = normalizeMindMapFolder(this.settings.mindMapFolder);
@@ -259,6 +310,10 @@ export default class HeyPocketSyncPlugin extends Plugin {
 		this.settings.threadMinRecordings = Math.max(2, positiveInt(this.settings.threadMinRecordings, DEFAULT_SETTINGS.threadMinRecordings));
 		this.settings.maxThreads = positiveInt(this.settings.maxThreads, DEFAULT_SETTINGS.maxThreads);
 		this.settings.threadIgnoreTerms = settingString(this.settings.threadIgnoreTerms, "");
+		this.settings.projectAliases = settingString(this.settings.projectAliases, "");
+		this.settings.projectIgnore = settingString(this.settings.projectIgnore, "");
+		this.settings.peopleHide = settingString(this.settings.peopleHide, "");
+		this.settings.peopleMinMeetings = positiveInt(this.settings.peopleMinMeetings, DEFAULT_SETTINGS.peopleMinMeetings);
 		delete (this.settings as { mindMapMaxRecordings?: unknown }).mindMapMaxRecordings;
 	}
 
@@ -270,11 +325,12 @@ export default class HeyPocketSyncPlugin extends Plugin {
 		this.scheduleAutoSync();
 	}
 
-	private storedData(): HeyPocketSettings & { noteIndex: Record<string, string> } {
+	private storedData(): HeyPocketSettings & { noteIndex: Record<string, string>; structuredState: StructuredSyncState } {
 		return {
 			...this.settings,
 			apiKey: this.settings.apiKeySecretName.trim() ? "" : this.settings.apiKey,
 			noteIndex: this.noteIndex.toJSON(),
+			structuredState: this.structuredState,
 		};
 	}
 
@@ -326,42 +382,54 @@ export default class HeyPocketSyncPlugin extends Plugin {
 		this.syncing = true;
 		this.renderStatus("syncing");
 		try {
-			const result = await runVaultSync(
-				this.app,
-				{
-					apiKey,
-					folder: this.settings.folder,
-					filenamePattern: this.settings.filenamePattern,
-					notePathTemplate: this.settings.notePathTemplate,
-					includeTranscript: this.settings.includeTranscript,
-					includeActionItems: this.settings.includeActionItems,
-					lookbackDays: this.settings.lookbackDays,
-					dateRange: this.settings.dateRange,
-					sinceDate: this.settings.sinceDate,
-					minDurationSeconds: this.settings.minDurationSeconds,
-					noteTemplate: this.settings.noteTemplate,
-					includeTags: this.settings.includeTags,
-					excludeTags: this.settings.excludeTags,
-					linkDailyNotes: this.settings.linkDailyNotes,
-					dailyNotesHeading: this.settings.dailyNotesHeading,
-					dailyNotesFolder: this.settings.dailyNotesFolder,
-					enableBasesView: this.settings.enableBasesView,
-					enableActionItemsRollup: this.settings.enableActionItemsRollup,
-					actionItemsRollupPath: this.settings.actionItemsRollupPath,
-					useTasksDueDateFormat: this.settings.useTasksDueDateFormat,
-					speakerAliases: this.settings.speakerAliases,
-					enableMindMap: this.settings.enableMindMap,
-					mindMapFolder: this.settings.mindMapFolder,
-					mindMapGraphLinks: this.settings.mindMapGraphLinks,
-					mindMapCanvas: this.settings.mindMapCanvas,
-					mindMapRecentDays: this.settings.mindMapRecentDays,
-					ownerName: this.settings.ownerName,
-					threadMinRecordings: this.settings.threadMinRecordings,
-					maxThreads: this.settings.maxThreads,
-					threadIgnoreTerms: this.settings.threadIgnoreTerms,
-				},
-				{ ...options, noteIndex: this.noteIndex, signal: this.abort.signal },
-			);
+			const shared = {
+				apiKey,
+				folder: this.settings.folder,
+				filenamePattern: this.settings.filenamePattern,
+				notePathTemplate: this.settings.notePathTemplate,
+				includeTranscript: this.settings.includeTranscript,
+				includeActionItems: this.settings.includeActionItems,
+				lookbackDays: this.settings.lookbackDays,
+				dateRange: this.settings.dateRange,
+				sinceDate: this.settings.sinceDate,
+				minDurationSeconds: this.settings.minDurationSeconds,
+				noteTemplate: this.settings.noteTemplate,
+				includeTags: this.settings.includeTags,
+				excludeTags: this.settings.excludeTags,
+				linkDailyNotes: this.settings.linkDailyNotes,
+				dailyNotesHeading: this.settings.dailyNotesHeading,
+				dailyNotesFolder: this.settings.dailyNotesFolder,
+				enableBasesView: this.settings.enableBasesView,
+				enableActionItemsRollup: this.settings.enableActionItemsRollup,
+				actionItemsRollupPath: this.settings.actionItemsRollupPath,
+				useTasksDueDateFormat: this.settings.useTasksDueDateFormat,
+				speakerAliases: this.settings.speakerAliases,
+				enableMindMap: this.settings.enableMindMap,
+				mindMapFolder: this.settings.mindMapFolder,
+				mindMapGraphLinks: this.settings.mindMapGraphLinks,
+				mindMapCanvas: this.settings.mindMapCanvas,
+				mindMapRecentDays: this.settings.mindMapRecentDays,
+				ownerName: this.settings.ownerName,
+				threadMinRecordings: this.settings.threadMinRecordings,
+				maxThreads: this.settings.maxThreads,
+				threadIgnoreTerms: this.settings.threadIgnoreTerms,
+			};
+			const syncOptions = { ...options, noteIndex: this.noteIndex, signal: this.abort.signal };
+			const result =
+				this.settings.layout === "structured"
+					? await runStructuredSync(
+							this.app,
+							{
+								...shared,
+								projectAliases: this.settings.projectAliases,
+								projectIgnore: this.settings.projectIgnore,
+								peopleHide: this.settings.peopleHide,
+								peopleMinMeetings: this.settings.peopleMinMeetings,
+							},
+							{ ...syncOptions, state: this.structuredState },
+						)
+					: await runVaultSync(this.app, shared, syncOptions);
+			if (this.settings.layout === "structured") await this.saveData(this.storedData());
 			await this.persistNoteIndex();
 			this.renderStatus(result.ok ? "synced" : "failed", new Date());
 		} catch {
@@ -386,6 +454,19 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			new Notice("Enable the Bases view in settings, then run this command again.");
 			return;
 		}
+		if (this.settings.layout === "structured") {
+			const root = normalizePath(this.settings.folder.trim() || DEFAULT_SETTINGS.folder);
+			const path = normalizePath(root + "/" + MEETINGS_BASE_FILE_NAME);
+			try {
+				const file = this.app.vault.getAbstractFileByPath(path);
+				if (file instanceof TFile) await this.app.vault.modify(file, renderMeetingsBase(root));
+				else await this.app.vault.create(path, renderMeetingsBase(root));
+				new Notice("HeyPocket Bases view updated.");
+			} catch (error) {
+				new Notice("HeyPocket Bases view failed: " + (error instanceof Error ? error.message : "unknown error"));
+			}
+			return;
+		}
 		const hubViews = this.settings.enableMindMap && this.settings.mindMapGraphLinks;
 		const errors = await writeBasesView(this.app, this.settings.folder, true, hubViews);
 		new Notice(errors[0] ? `HeyPocket Bases view failed: ${errors[0]}` : "HeyPocket Bases view updated.");
@@ -396,11 +477,20 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			new Notice("Enable the action items rollup in settings, then run this command again.");
 			return;
 		}
+		if (this.settings.layout === "structured") {
+			// The structured rollup is rebuilt at the end of every sync from the meeting notes.
+			await this.sync({ force: false, reason: "manual" });
+			return;
+		}
 		const errors = await writeActionItemsRollup(this.app, this.settings.actionItemsRollupPath, true, this.settings.folder);
 		new Notice(errors[0] ? `HeyPocket action items failed: ${errors[0]}` : "HeyPocket action items updated.");
 	}
 
 	async rebuildMindMap(): Promise<void> {
+		if (this.settings.layout !== "classic") {
+			new Notice("The mind map is part of the classic layout. Structured notes build series, project, and people notes on every sync.");
+			return;
+		}
 		if (!this.settings.enableMindMap) {
 			new Notice("HeyPocket Mind Map is off. Turn it on in settings, then try again.");
 			return;
@@ -420,6 +510,37 @@ export default class HeyPocketSyncPlugin extends Plugin {
 		if (result.hubsRetired > 0) parts.push(`retired ${result.hubsRetired} old notes`);
 		if (result.canvasWritten) parts.push("updated the canvas");
 		new Notice(parts.length > 0 ? `HeyPocket Mind Map rebuilt: ${parts.join(", ")}.` : "HeyPocket Mind Map rebuilt.");
+	}
+
+	/** Preview the switch to structured notes, and run it only when you confirm. */
+	openMigration(): void {
+		const apiKey = this.resolveApiKey();
+		if (!apiKey) {
+			new Notice(MISSING_API_KEY_MESSAGE);
+			return;
+		}
+		if (this.syncing) {
+			new Notice("HeyPocket sync is running. Try again when it finishes.");
+			return;
+		}
+		new StructuredMigrationModal(
+			this.app,
+			async () => planStructuredMigration(this.app, this.settings, await listAllRecordings(apiKey, this.abort.signal), this.noteIndex, new Date()),
+			(plan) => this.runMigration(plan),
+			apiKey,
+		).open();
+	}
+
+	/** Move notes, archive the older generated notes, switch the layout, then rewrite every note. */
+	async runMigration(plan: MigrationPlan): Promise<void> {
+		if (this.syncing || this.settings.layout !== "classic") return;
+		const result = await applyStructuredMigration(this.app, plan);
+		this.settings.layout = "structured";
+		this.settings.enableActionItemsRollup = true;
+		this.structuredState = { ...emptyStructuredState(), migrationPending: true };
+		await this.saveSettings();
+		migrationNotice(result);
+		await this.sync({ force: true, reason: "manual" });
 	}
 
 	private async migrateLegacyApiKey(): Promise<void> {
@@ -490,4 +611,20 @@ function normalizeMindMapFolder(value: unknown): string {
 	if (typeof value !== "string") return DEFAULT_MIND_MAP_FOLDER;
 	const normalized = normalizePath(value.trim());
 	return normalized || DEFAULT_MIND_MAP_FOLDER;
+}
+
+function readStructuredState(value: unknown): StructuredSyncState {
+	const state = emptyStructuredState();
+	if (!value || typeof value !== "object") return state;
+	const raw = value as Record<string, unknown>;
+	if (typeof raw["lastSyncAt"] === "string") state.lastSyncAt = raw["lastSyncAt"];
+	if (typeof raw["rangeKey"] === "string") state.rangeKey = raw["rangeKey"];
+	if (raw["migrationPending"] === true) state.migrationPending = true;
+	const ids = raw["emptyIds"];
+	if (ids && typeof ids === "object") {
+		for (const [id, updated] of Object.entries(ids as Record<string, unknown>)) {
+			if (typeof updated === "string") state.emptyIds[id] = updated;
+		}
+	}
+	return state;
 }

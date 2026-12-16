@@ -43,6 +43,57 @@ export function sanitizePathSegment(segment: string): string {
 	return sanitizeFilename(trimmed);
 }
 
+const ZONED_TIMESTAMP = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i;
+
+/**
+ * Date and time parts in your local time zone, or in timeZone when given. A timestamp with a zone,
+ * such as Pocket's 2026-12-08T03:30:00Z, is converted, so an evening meeting in Chicago is filed
+ * under its local date instead of the next UTC day. A timestamp without a zone is read as written.
+ */
+export function parseLocalParts(iso: string | undefined, timeZone?: string): LocalParts | undefined {
+	if (!iso) return undefined;
+	const trimmed = iso.trim();
+	if (ZONED_TIMESTAMP.test(trimmed)) {
+		const time = Date.parse(trimmed.replace(" ", "T"));
+		if (Number.isFinite(time)) return zonedParts(new Date(time), timeZone);
+	}
+	const literal = parseUtcParts(trimmed);
+	if (!literal) return undefined;
+	const weekday = new Date(Date.UTC(Number(literal.yyyy), Number(literal.mm) - 1, Number(literal.dd))).getUTCDay();
+	return { ...literal, weekday: WEEKDAYS[weekday] ?? "" };
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+export interface LocalParts extends UtcParts {
+	/** Short English weekday, such as Tue. */
+	weekday: string;
+}
+
+function zonedParts(date: Date, timeZone?: string): LocalParts {
+	const format = new Intl.DateTimeFormat("en-US", {
+		...(timeZone ? { timeZone } : {}),
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+		hour: "2-digit",
+		minute: "2-digit",
+		hourCycle: "h23",
+		weekday: "short",
+	});
+	const parts: Record<string, string> = {};
+	for (const part of format.formatToParts(date)) parts[part.type] = part.value;
+	return {
+		yyyy: parts["year"] ?? "0000",
+		mm: parts["month"] ?? "00",
+		dd: parts["day"] ?? "00",
+		hh: (parts["hour"] ?? "00") === "24" ? "00" : parts["hour"] ?? "00",
+		min: parts["minute"] ?? "00",
+		weekday: parts["weekday"] ?? "",
+	};
+}
+
+/** The literal date and time written in a timestamp, without any time zone conversion. */
 export function parseUtcParts(iso: string | undefined): UtcParts | undefined {
 	if (!iso) return undefined;
 	const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(iso.trim());
@@ -58,10 +109,10 @@ export function parseUtcParts(iso: string | undefined): UtcParts | undefined {
 
 /**
  * Render a file stem from a pattern. Supported tokens: YYYY, MM, DD, HH, mm, Title.
- * HH and mm are the UTC time from the recording timestamp. The result is sanitized.
+ * HH and mm are the local time of the recording. The result is sanitized.
  */
 export function renderFilename(pattern: string, parts: FilenameParts): string {
-	const dt = parseUtcParts(parts.iso);
+	const dt = parseLocalParts(parts.iso);
 	const title = sanitizeFilename(parts.title || "Untitled");
 	let result = pattern.trim() || "YYYY-MM-DD Title";
 	const tokens: Record<string, string> = dt
@@ -110,7 +161,7 @@ export function filenamePatternToTemplate(pattern: string): string {
  * Token values are sanitized before they are joined, so a title cannot add a folder.
  */
 export function renderNotePathTemplate(folder: string, template: string, parts: NotePathParts): string {
-	const dt = parseUtcParts(parts.iso);
+	const dt = parseLocalParts(parts.iso);
 	const date = dt ? `${dt.yyyy}-${dt.mm}-${dt.dd}` : "undated";
 	const values: Record<string, string> = {
 		year: dt?.yyyy ?? "undated",

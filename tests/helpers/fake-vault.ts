@@ -7,8 +7,8 @@ export interface FakeVault {
 	app(): App;
 }
 
-function fileId(content: string): string {
-	const match = /^heypocket_id:\s*(.+)$/m.exec(content);
+function fileId(content: string, key = "heypocket_id"): string {
+	const match = new RegExp("^" + key + ":\\s*(.+)$", "m").exec(content);
 	const raw = match?.[1]?.trim() ?? "";
 	if (raw.startsWith('"')) {
 		try {
@@ -25,6 +25,7 @@ function vaultFile(path: string): TFile {
 	const file = new TFile();
 	(file as unknown as { path: string }).path = path;
 	(file as unknown as { basename: string }).basename = path.slice(path.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "");
+	(file as unknown as { name: string }).name = path.slice(path.lastIndexOf("/") + 1);
 	return file;
 }
 
@@ -46,6 +47,8 @@ export function fakeVault(initial: Record<string, string> = {}): FakeVault {
 				if (known) return known;
 				const created = new TFolder();
 				(created as unknown as { path: string }).path = path;
+				(created as unknown as { name: string }).name = path.slice(path.lastIndexOf("/") + 1);
+				(created as unknown as { children: unknown[] }).children ??= [];
 				folders.set(path, created);
 				if (path !== "") folderAt(path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "").children.push(created);
 				return created;
@@ -85,6 +88,17 @@ export function fakeVault(initial: Record<string, string> = {}): FakeVault {
 				createFolder: async () => {},
 			},
 			fileManager: {
+				renameFile: async (file: TFile | TFolder, to: string) => {
+					const from = file.path;
+					writes.push({ op: "rename", path: `${from} -> ${to}` });
+					for (const key of [...files.keys()]) {
+						if (key !== from && !key.startsWith(from + "/")) continue;
+						const content = files.get(key) ?? "";
+						files.delete(key);
+						objects.delete(key);
+						files.set(to + key.slice(from.length), content);
+					}
+				},
 				trashFile: async (file: TFile) => {
 					trashed.push(file.path);
 					files.delete(file.path);
@@ -93,8 +107,10 @@ export function fakeVault(initial: Record<string, string> = {}): FakeVault {
 			},
 			metadataCache: {
 				getFileCache: (file: TFile) => {
-					const id = fileId(files.get(file.path) ?? "");
-					return { frontmatter: id ? { heypocket_id: id } : {} };
+					const content = files.get(file.path) ?? "";
+					const id = fileId(content);
+					const updated = fileId(content, "heypocket_updated");
+					return { frontmatter: id ? { heypocket_id: id, ...(updated ? { heypocket_updated: updated } : {}) } : {} };
 				},
 			},
 		} as unknown as App;

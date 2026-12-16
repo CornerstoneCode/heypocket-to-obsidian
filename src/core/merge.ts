@@ -54,6 +54,33 @@ export function mergeNote(existing: string, recording: Recording, options: NoteR
 	return compose(frontmatter, body, newline);
 }
 
+/**
+ * Replace the frontmatter keys in ownedKeys with the lines ownedLines returns, and the managed block
+ * with block when one is given. Keys you added and text outside the managed block stay as they were,
+ * and a task you checked stays checked.
+ */
+export function mergeOwned(
+	existing: string,
+	ownedKeys: readonly string[],
+	ownedLines: (existingTags: string[]) => string[],
+	block?: string,
+): string {
+	const split = splitFrontmatter(existing);
+	const newline = split.newline;
+	const blocks = split.frontmatter === null ? [] : parseBlocks(split.frontmatter, newline);
+	const owned = new Set(ownedKeys);
+	const kept = blocks.filter((item) => item.key === null || !owned.has(item.key));
+	const frontmatter = [...kept.map((item) => item.raw), ownedLines(readExistingTags(blocks)).join(newline)]
+		.filter((part) => part.trim().length > 0)
+		.join(newline);
+	let body = split.body;
+	if (block !== undefined) {
+		const completed = collectCompletedTasks(managedInner(split.body) ?? "");
+		body = replaceManagedBlock(split.body, applyCompletedTasks(block, completed), newline);
+	}
+	return compose(frontmatter, body, newline);
+}
+
 const CHECKED_TASK = /^\s*[-*+]\s+\[[xX]\]\s+(.+?)\s*$/;
 const OPEN_TASK_LINE = /^(\s*[-*+]\s+)\[ \](\s+)(.+?)\s*$/;
 
