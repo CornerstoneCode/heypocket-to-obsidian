@@ -11,11 +11,11 @@ td, th { border: 1px solid #d0d7de; padding: 6px 10px; }
 a { color: #0969da; }
 </style></head><body><main>
 <h1>HeyPocket Sync for Obsidian</h1>
-<p><strong>Sync HeyPocket (Pocket AI) voice recordings into Obsidian as Markdown notes, with summaries, action items, transcripts, and a knowledge graph of the people you meet and the threads that run through your meetings.</strong></p>
+<p><strong>Sync HeyPocket (Pocket AI) voice recordings into Obsidian as Markdown notes, filed by date and organized by recurring meeting, project, and person, with decisions and action items up front and one list of everything still open.</strong></p>
 <p>HeyPocket Sync is a free, MIT-licensed Obsidian plugin for anyone who records meetings, calls, and ideas with a HeyPocket (Pocket AI) voice recorder and keeps their knowledge in Obsidian. Each recording becomes one Markdown note in your vault, and every later sync updates that same note. The plugin runs entirely inside Obsidian on your device, with no relay server, no subscription, and no automation service in between.</p>
-<p><a href="https://community.obsidian.md/plugins/heypocket-sync"><img alt="Install from Obsidian Community Plugins" src="https://img.shields.io/badge/Install-Obsidian%20Community%20Plugins-7c3aed" /></a>
-<a href="https://github.com/CornerstoneCode/heypocket-to-obsidian/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/CornerstoneCode/heypocket-to-obsidian/actions/workflows/ci.yml/badge.svg" /></a>
-<a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/CornerstoneCode/heypocket-to-obsidian" /></a>
+<p><a href="https://community.obsidian.md/plugins/heypocket-sync"><img alt="Install from Obsidian Community Plugins" src="https://img.shields.io/badge/Install-Obsidian%20Community%20Plugins-7c3aed" /></a><br>
+<a href="https://github.com/CornerstoneCode/heypocket-to-obsidian/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/CornerstoneCode/heypocket-to-obsidian/actions/workflows/ci.yml/badge.svg" /></a><br>
+<a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/CornerstoneCode/heypocket-to-obsidian" /></a><br>
 <a href="https://github.com/CornerstoneCode/heypocket-to-obsidian/releases"><img alt="GitHub release" src="https://img.shields.io/github/v/release/CornerstoneCode/heypocket-to-obsidian?display_name=tag" /></a></p>
 <h2>Install from Obsidian Community Plugins</h2>
 <ol>
@@ -32,53 +32,51 @@ a { color: #0969da; }
 <li>Choose the folder for your notes. The default is <code>HeyPocket</code>.</li>
 <li>Run <strong>Sync now</strong> from the command palette, the microphone ribbon icon, or the status bar.</li>
 </ol>
-<p>Every recording in your date range (the last 30 days by default) becomes a note, and a notice reports the result, for example <code>HeyPocket Sync: synced 12 recordings (12 new).</code> New installs also get people and thread notes, a Decisions note, an overview canvas, Graph View links, and Bases tables right away. Sync then runs on startup and every 30 minutes, and both can be changed.</p>
+<p>Every recording in your date range (the last 30 days by default) becomes a note, and a notice reports the result, for example <code>HeyPocket Sync: synced 12 recordings (12 new).</code> New installs use the structured layout: meeting notes filed by local date and time, a series note for each recurring meeting, project notes found in your meeting titles, people notes for the people you meet often, one action items note, and a Bases table. Sync then runs on startup and every 30 minutes, and both can be changed.</p>
 <h2>See it in Obsidian</h2>
 <p>The screenshots were taken in Obsidian 1.15.1. The vault is a sample with made-up people, products, and meetings.</p>
-<h3>Threads across your meetings</h3>
-<p><img alt="HeyPocket overview canvas in Obsidian with one column per thread, such as Orion Launch, Kestrel API, and Nimbus Pilot, each listing its most recent meetings with the date, the people, and the key decision or open question" src="https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/mind-map-canvas.png" /></p>
-<p>A thread is a name that keeps coming up across meetings: a product, a customer, a system, or a project. The overview canvas puts your top threads side by side, each with its latest meetings and the decision or open question that came out of each one. It stays small enough to read on a phone.</p>
-<h3>People and what you work on together</h3>
-<p><img alt="Obsidian person note for Maya Lin created by HeyPocket Sync, listing the threads she works on with meeting counts, her frequent collaborators, and the open action items assigned to her, beside a local graph of her threads and meetings" src="https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/person-hub.png" /></p>
-<p>Open anyone you meet regularly and see the threads you share, ranked by how often they come up, the people they meet with most, and the action items they own. Each thread note lists its people, a timeline of recent meetings, and the decisions made along the way.</p>
-<h3>Person focus map</h3>
-<p><img alt="HeyPocket focus map canvas for Maya Lin, with her name in the center, her threads on the left, and her open items, recent decisions, and latest meetings on the right" src="https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/focus-map.png" /></p>
-<p>Before a one on one, open a person note and run <strong>Open HeyPocket focus map for this person</strong>. You get a canvas with that person's threads, open items, recent decisions, and latest meetings.</p>
-<h3>Graph View</h3>
-<p><img alt="Obsidian Graph View of synced HeyPocket recordings with people, threads, and meetings as connected nodes, showing which people share which threads" src="https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/graph-view.png" /></p>
-<p>Graph View shows your whole vault at once. People who work on the same thread end up close together.</p>
-<h3>Obsidian Bases tables</h3>
-<p><img alt="HeyPocket Threads.base and HeyPocket People.base open in Obsidian Bases, listing threads with meeting counts, key people, and latest meeting, and people with meeting counts, top threads, open action items, and last meeting date" src="https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/bases-view.png" /></p>
-<p><code>HeyPocket Recordings.base</code> lists every synced recording with its date, duration, meeting type, tags, and last update. <code>HeyPocket People.base</code> and <code>HeyPocket Threads.base</code> do the same for people and threads, with meeting counts, top threads, key people, and open action items. Sort, filter, and group them like any Base.</p>
-<h3>Structured recording notes</h3>
-<p><img alt="Synced HeyPocket recording note in Obsidian with frontmatter properties including the meeting type, a summary, action items with owners and due dates, and a Connections section linking people and threads" src="https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/synced-note.png" /></p>
-<p>One note per recording, with properties, the summary, action items that carry owners and due dates, and links to the people and threads in it.</p>
+<h3>Meeting notes and the action items note</h3>
+<p><a target="_blank" href="https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/structured-meeting.png"><img alt="A HeyPocket meeting note in Obsidian with its date, duration, project, and people on one line, then decisions and action items, beside the HeyPocket Action Items note listing overdue items with owners, due dates, and links back to each meeting" src="https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/structured-meeting.png" /></a></p>
+<p>Each meeting note opens with when it happened, the series or project it belongs to, and who was there. Decisions and action items come first, then open questions and the summary. The action items note gathers every open item in one place: overdue first, then yours, then everyone else's.</p>
+<h3>Series and projects</h3>
+<p><a target="_blank" href="https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/structured-series-project.png"><img alt="A HeyPocket series note for Daily Standup listing each occurrence in date order with open follow-ups, beside a project note for Orion listing its meetings, open follow-ups, and recent decisions" src="https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/structured-series-project.png" /></a></p>
+<p>A meeting that repeats under the same title becomes a series, with every occurrence in order and the follow-ups still open. A name that keeps coming up in different meeting titles, such as a product or a customer, becomes a project with its meetings, open follow-ups, and recent decisions.</p>
+<h3>People</h3>
+<p><a target="_blank" href="https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/structured-person.png"><img alt="A HeyPocket people note for Alex Rivera listing the meetings Alex attended, newest first, beside the series note for a recurring one on one" src="https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/structured-person.png" /></a></p>
+<p>People you meet often get a note with every meeting you shared and the items they own.</p>
+<h3>Switching an existing vault</h3>
+<p><a target="_blank" href="https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/structured-switch.png"><img alt="The Switch to structured notes preview in Obsidian, showing how many meeting notes move, how many older generated notes are archived, and example moves from the old file names to the new dated paths" src="https://raw.githubusercontent.com/CornerstoneCode/heypocket-to-obsidian/main/docs/screenshots/structured-switch.png" /></a></p>
+<p>Vaults that already use the classic layout keep it until you choose to switch. The preview shows what moves before anything changes.</p>
 <h2>Features</h2>
 <h3>What gets synced</h3>
 <ul>
 <li><strong>Summary.</strong> The summary Pocket generated for the recording, as Markdown.</li>
 <li><strong>Action items.</strong> A checklist with completed items checked, plus the assignee and due date when Pocket provides them. Due dates can use the Obsidian Tasks format.</li>
-<li><strong>Transcript.</strong> Optional, with speaker names. Unnamed speakers appear as Speaker 1, Speaker 2, and so on.</li>
+<li><strong>Transcript.</strong> Optional, with speaker names. Unnamed speakers appear as Speaker 1, Speaker 2, and so on. In the structured layout each transcript has its own note.</li>
 <li><strong>Properties.</strong> Title, date, duration, tags, recording id, and last update time, written as frontmatter.</li>
 <li><strong>Filters and filing.</strong> Include and exclude tags choose which recordings sync. A date range imports all time, the last 7, 30, or 90 days, or everything since a date you pick. A minimum duration leaves out accidental pocket recordings. A path template with year, month, day, date, title, and id files each note into the folders you want.</li>
-<li><strong>Custom note templates.</strong> Lay out the note body your way with <code>{{title}}</code>, <code>{{date}}</code>, <code>{{duration}}</code>, <code>{{summary}}</code>, <code>{{action_items}}</code>, <code>{{people}}</code>, <code>{{threads}}</code>, <code>{{tags}}</code>, and <code>{{transcript}}</code>. Leave it empty to keep the built-in layout.</li>
+<li><strong>Custom note templates.</strong> In the classic layout, lay out the note body your way with <code>{{title}}</code>, <code>{{date}}</code>, <code>{{duration}}</code>, <code>{{summary}}</code>, <code>{{action_items}}</code>, <code>{{people}}</code>, <code>{{threads}}</code>, <code>{{tags}}</code>, and <code>{{transcript}}</code>. Leave it empty to keep the built-in layout.</li>
 </ul>
-<h3>People and threads knowledge graph</h3>
-<p>People and threads are on for new installs. The plugin reads the speakers and summaries already in your recordings and links them with wikilinks, so Graph View connects people to the threads they work on.</p>
+<h3>Series, projects, and people</h3>
+<p>The structured layout is on for new installs. It reads only meeting titles and the speakers Pocket names, so the links it draws are ones you can check at a glance.</p>
 <ul>
-<li><strong>Threads, not headings.</strong> Pocket summaries use template headings such as Project Updates or Agenda Overview in every meeting, so headings are not used. A thread is a name from the summary text, such as a product, system, customer, or CamelCase or acronym name, that at least three meetings mention. Names in most of your meetings are background and are left out, and you can list terms to ignore, such as your company name.</li>
-<li><strong>People who matter.</strong> A person gets a note once you meet them in two or more meetings, or they own an open item. Everyone else is listed as plain text. You never get a note for yourself, and a first name such as Maya joins the full name Maya Lin when there is only one Maya.</li>
-<li><strong>Decisions and open questions.</strong> Decisions from every meeting are collected in <code>HeyPocket Decisions.md</code>, newest first, and open questions appear in the action items rollup.</li>
-<li><strong>Meeting type.</strong> The Pocket summary template, such as Technical meeting or Sales discovery call, is saved as <code>meeting_type</code>.</li>
-<li><strong>Speaker aliases.</strong> <code>Speaker 1 = People/Maya Lin</code> makes your own <code>People/Maya Lin</code> note the person note, so there is never a second Maya Lin note.</li>
+<li><strong>Meetings by date.</strong> Each note is saved as <code>Meetings/YYYY/YYYY-MM/YYYY-MM-DD HHmm Title.md</code> in your local time zone. Titles become safe file names, so <code>1:1 Jordan / Alex</code> is saved as <code>1-1 Jordan and Alex</code>.</li>
+<li><strong>Series.</strong> A meeting held under the same title on two or more days, such as Daily Standup or a weekly one on one, gets a series note listing every occurrence in order and the follow-ups still open.</li>
+<li><strong>Projects.</strong> A name that recurs at the start of meeting titles, or an acronym or CamelCase name in them, on two or more days and across different meetings becomes a project note. Projects come from titles only, never from summary text. Nothing needs to be set up, and you can add aliases or names to ignore.</li>
+<li><strong>People.</strong> A named speaker you meet in three or more meetings gets a people note with your shared meetings and the items they own. Generic labels such as Speaker 1 never do, you never get a note for yourself, and you can hide anyone.</li>
+<li><strong>Action items.</strong> Owners come only from the assignee Pocket gives each item. Items assigned to you show as Me. Due dates use the Obsidian Tasks format.</li>
+<li><strong>One action items note.</strong> Overdue, Mine, and Others, as plain checkboxes. Check an item there and the next sync checks it in its meeting note too.</li>
+<li><strong>Clean summaries.</strong> Empty template sections, attendee lists, and None lines are left out, and recordings with no summary and no action items are skipped.</li>
+<li><strong>Transcripts on the side.</strong> When transcripts are on, each one is saved under <code>Transcripts</code> and linked from its meeting note.</li>
 </ul>
-<p>Generated sections live between HeyPocket markers, and anything you write around them stays yours.</p>
+<p>Generated content lives between HeyPocket markers, and anything you write around it stays yours. Every meeting note has a <strong>My notes</strong> heading for that.</p>
+<p>The <a href="#classic-layout">classic layout</a> is still available for vaults that use it.</p>
 <h3>Obsidian Bases and Daily Notes integration</h3>
 <ul>
-<li><strong>Bases.</strong> <code>HeyPocket Recordings.base</code> gives you a sortable table of every recording, on by default. With people and threads on, <code>HeyPocket People.base</code> and <code>HeyPocket Threads.base</code> sit next to it, so you can sort people by meetings or open action items and threads by their latest meeting.</li>
+<li><strong>Bases.</strong> <code>HeyPocket Meetings.base</code> gives you a sortable table of every meeting with its date, type, series, projects, and people, on by default. In the classic layout, <code>HeyPocket Recordings.base</code> does the same. With people and threads on, <code>HeyPocket People.base</code> and <code>HeyPocket Threads.base</code> sit next to it, so you can sort people by meetings or open action items and threads by their latest meeting.</li>
 <li><strong>Daily Notes.</strong> Link each day's recordings under a heading you choose. The link is added once and the rest of the daily note stays as you wrote it.</li>
-<li><strong>Action items rollup.</strong> One note gathers open tasks and open questions, grouped by recording, newest first, with a link back to each source note.</li>
-<li><strong>Canvas.</strong> The overview and each person focus map are native Obsidian canvas files.</li>
+<li><strong>Action items note.</strong> One note gathers every open item: overdue, yours, and everyone else's, each with a link back to its meeting.</li>
+<li><strong>Canvas.</strong> In the classic layout, the overview and each person focus map are native Obsidian canvas files.</li>
 </ul>
 <h3>Local-first privacy and idempotent sync</h3>
 <ul>
@@ -98,7 +96,7 @@ a { color: #0969da; }
 <h3>What data is imported from HeyPocket into Obsidian?</h3>
 <p>Each recording's title, date, duration, tags, summary, and action items are imported, along with the assignee and due date when Pocket provides them. The transcript, with speaker names, is included when you turn it on. Audio files are not downloaded.</p>
 <h3>Does it work with Obsidian Bases, Canvas, Graph View, and Daily Notes?</h3>
-<p>Yes. Bases tables, Graph View links, and the overview canvas are on for new installs, and Daily Notes links are one toggle away. The plugin can write <code>HeyPocket Recordings.base</code>, <code>HeyPocket People.base</code>, and <code>HeyPocket Threads.base</code> tables for Bases, an overview canvas and person focus maps for Canvas, wikilinks that connect people, threads, and recordings in Graph View, and links to each day's recordings in your daily note. Opening the canvas requires the core Canvas plugin to be enabled.</p>
+<p>Yes. New installs get <code>HeyPocket Meetings.base</code> for Bases and Graph View links between meetings, series, projects, and people, and Daily Notes links are one toggle away. In the classic layout, the plugin can write <code>HeyPocket Recordings.base</code>, <code>HeyPocket People.base</code>, and <code>HeyPocket Threads.base</code> tables for Bases, an overview canvas and person focus maps for Canvas, wikilinks that connect people, threads, and recordings in Graph View, and links to each day's recordings in your daily note. Opening the canvas requires the core Canvas plugin to be enabled.</p>
 <h3>Will syncing again overwrite my edits or create duplicate notes?</h3>
 <p>No duplicates: notes are matched by recording id, and the plugin remembers where each note lives, so renaming or moving a note, or changing the notes folder, does not break the match. It never scans your whole vault. A sync rewrites only the managed block between the plugin's markers, plus a few properties it owns. Text you write outside that block, and your other properties, are left alone. Tasks you check off inside the block stay checked, and a note whose content would not change is not written again.</p>
 <h3>Does HeyPocket Sync work on Obsidian Mobile?</h3>
@@ -116,10 +114,10 @@ a { color: #0969da; }
 <p>There is one field and no secret ID to choose. On Obsidian 1.11.4 and later, a pasted key is saved in Obsidian secret storage as <code>heypocket-api-key</code> and is never written to <code>data.json</code>. On older versions, which have no secret storage, it is saved in this plugin's <code>data.json</code> in plaintext. The field shows whether a key is saved without showing the key, and leaving it blank never clears a saved key. A key saved in plaintext by an older version moves into secret storage on the next start.</p>
 <p>If you already keep the key in an Obsidian secret, link it under <strong>Advanced</strong>, <strong>API key secret</strong>, <strong>Use an existing secret</strong>. A secret linked by 1.3.x keeps working with no change.</p>
 <h3>Settings</h3>
-<p>Settings open with <strong>Quick setup</strong> (API key, your name, notes folder, Sync now and Resync all), then <strong>Features</strong> and <strong>Schedule and date range</strong>. Options that depend on a toggle stay hidden until you turn it on, and only the date input your date range needs is shown. The custom note template, sync filters and tags, thread rules, an existing API key secret, speaker aliases, and file naming sit on a separate <strong>Advanced</strong> page. On Obsidian versions before 1.13, Advanced is a collapsible section that starts closed.</p>
+<p>Settings open with <strong>Quick setup</strong> (API key, your name, notes folder, Sync now and Resync all), then <strong>Note layout</strong>, <strong>Features</strong> and <strong>Schedule and date range</strong>. Options that depend on a toggle stay hidden until you turn it on, and only the date input your date range needs is shown. The custom note template, sync filters and tags, project and people rules, thread rules, an existing API key secret, speaker aliases, and file naming sit on a separate <strong>Advanced</strong> page. On Obsidian versions before 1.13, Advanced is a collapsible section that starts closed.</p>
 <details>
 <summary>All settings and defaults</summary>
-<table>
+<markdown-accessiblity-table><table role="table">
 <thead>
 <tr>
 <th>Setting</th>
@@ -136,7 +134,7 @@ a { color: #0969da; }
 <tr>
 <td>Your name</td>
 <td>empty</td>
-<td>Required before a sync. Your name as Pocket shows it when you speak. You get no person note, your meetings link to the people you met, and items assigned to "me" are assigned to you.</td>
+<td>Recommended, never required. Your name as Pocket shows it when you speak. You get no person note, your meetings link to the people you met, and items assigned to "me" are assigned to you.</td>
 </tr>
 <tr>
 <td>Notes folder</td>
@@ -144,34 +142,39 @@ a { color: #0969da; }
 <td>Folder for new notes. Renamed or moved notes stay where they are and are updated in place, including after you change this setting. The action items rollup and the mind map read only this folder, so keep recording notes inside it.</td>
 </tr>
 <tr>
+<td>Note layout</td>
+<td>Structured notes</td>
+<td>New installs use structured notes. A vault that saved settings before 1.5.0 keeps the classic layout until you select <strong>Preview switch</strong>.</td>
+</tr>
+<tr>
 <td>People and threads</td>
-<td>on</td>
-<td>Person and thread notes, the Decisions note, Graph View links, and an optional overview canvas. On for new installs. An install that saved settings before 1.3.0 keeps its saved choice.</td>
+<td>off</td>
+<td>Classic layout only. Person and thread notes, the Decisions note, Graph View links, and an optional overview canvas. An install that saved settings before 1.5.0 keeps its saved choice.</td>
 </tr>
 <tr>
 <td>Add Graph View links to notes</td>
 <td>on</td>
-<td>Adds a Connections section and writes person and thread notes.</td>
+<td>Classic layout only. Adds a Connections section and writes person and thread notes.</td>
 </tr>
 <tr>
 <td>Overview canvas</td>
 <td>on</td>
-<td>Writes the overview canvas after each sync. The file is written again only when the overview changes.</td>
+<td>Classic layout only. Writes the overview canvas after each sync. The file is written again only when the overview changes.</td>
 </tr>
 <tr>
 <td>Overview window in days</td>
 <td><code>90</code></td>
-<td>The canvas shows threads from meetings in this many days before your newest recording.</td>
+<td>Classic layout only. The canvas shows threads from meetings in this many days before your newest recording.</td>
 </tr>
 <tr>
 <td>Mind map folder</td>
 <td><code>HeyPocket/Mind Map</code></td>
-<td>Folder for person, thread, and tag notes, the Decisions note, and the canvas files.</td>
+<td>Classic layout only. Folder for person, thread, and tag notes, the Decisions note, and the canvas files.</td>
 </tr>
 <tr>
 <td>Generate Obsidian Bases views</td>
 <td>on</td>
-<td>Writes <code>HeyPocket Recordings.base</code> in the notes folder, plus <code>HeyPocket People.base</code> and <code>HeyPocket Threads.base</code> when people and threads are on. Turning it off leaves existing files alone. An install that saved settings before 1.3.0 keeps its saved choice.</td>
+<td>Writes <code>HeyPocket Meetings.base</code> in the structured layout. In the classic layout, writes <code>HeyPocket Recordings.base</code> in the notes folder, plus <code>HeyPocket People.base</code> and <code>HeyPocket Threads.base</code> when people and threads are on. Turning it off leaves existing files alone. An install that saved settings before 1.3.0 keeps its saved choice.</td>
 </tr>
 <tr>
 <td>Include action items</td>
@@ -181,12 +184,12 @@ a { color: #0969da; }
 <tr>
 <td>Include transcript</td>
 <td>off</td>
-<td>Adds a Transcript section. Run <strong>Resync all</strong> after changing this. People notes do not need it. With people and threads on, the sync asks Pocket for the speaker list even when this is off.</td>
+<td>Adds the transcript: its own note under <code>Transcripts</code> in the structured layout, a Transcript section in the classic layout. Run <strong>Resync all</strong> after changing this. People notes do not need it. With people and threads on, the sync asks Pocket for the speaker list even when this is off.</td>
 </tr>
 <tr>
 <td>Maintain action items rollup note</td>
-<td>off</td>
-<td>Rewrites the rollup with open tasks and open questions, grouped by recording, newest first.</td>
+<td>on for new installs</td>
+<td>Structured layout: every open item as Overdue, Mine, and Others, and items checked there are checked in their meeting notes on the next sync. Classic layout: open tasks and open questions grouped by recording, newest first. Off for vaults that saved settings before 1.5.0 until they switch.</td>
 </tr>
 <tr>
 <td>Action items rollup path</td>
@@ -196,7 +199,7 @@ a { color: #0969da; }
 <tr>
 <td>Link recordings in Daily Notes</td>
 <td>off</td>
-<td>Adds <code>- [[note\|title]]</code> under the heading in that day's daily note. Existing links stay put.</td>
+<td>Adds <code>- [[note|title]]</code> under the heading in that day's daily note. Existing links stay put.</td>
 </tr>
 <tr>
 <td>Daily Notes heading</td>
@@ -236,7 +239,7 @@ a { color: #0969da; }
 <tr>
 <td>Custom note template</td>
 <td>empty</td>
-<td>Markdown layout for the note body. Empty keeps the built-in layout. See <a href="#custom-note-templates">Custom note templates</a>.</td>
+<td>Classic layout only. Markdown layout for the note body. Empty keeps the built-in layout. See <a href="#custom-note-templates">Custom note templates</a>.</td>
 </tr>
 <tr>
 <td>Minimum duration (seconds)</td>
@@ -256,22 +259,22 @@ a { color: #0969da; }
 <tr>
 <td>Use Obsidian Tasks due-date format</td>
 <td>off</td>
-<td>Due dates use <code>📅 YYYY-MM-DD</code>.</td>
+<td>Classic layout only. Due dates use <code>📅 YYYY-MM-DD</code>. Structured notes always do.</td>
 </tr>
 <tr>
 <td>Meetings per thread</td>
 <td><code>3</code></td>
-<td>A name becomes a thread when at least this many meetings mention it.</td>
+<td>Classic layout only. A name becomes a thread when at least this many meetings mention it.</td>
 </tr>
 <tr>
 <td>Maximum threads</td>
 <td><code>15</code></td>
-<td>At most this many thread notes, ranked by how many meetings mention them.</td>
+<td>Classic layout only. At most this many thread notes, ranked by how many meetings mention them.</td>
 </tr>
 <tr>
 <td>Ignore terms</td>
 <td>empty</td>
-<td>Names that never become threads, one per line or comma-separated, such as your company name.</td>
+<td>Classic layout only. Names that never become threads, one per line or comma-separated, such as your company name.</td>
 </tr>
 <tr>
 <td>Use an existing secret</td>
@@ -286,13 +289,17 @@ a { color: #0969da; }
 <tr>
 <td>Note path template</td>
 <td><code>{{date}} {{title}}</code></td>
-<td>Tokens: <code>{{year}}</code>, <code>{{month}}</code>, <code>{{day}}</code>, <code>{{date}}</code>, <code>{{title}}</code>, <code>{{id}}</code>. Slashes add folders. A saved <code>YYYY-MM-DD Title</code> pattern is copied here on upgrade.</td>
+<td>Classic layout only. Tokens: <code>{{year}}</code>, <code>{{month}}</code>, <code>{{day}}</code>, <code>{{date}}</code>, <code>{{title}}</code>, <code>{{id}}</code>. Slashes add folders. A saved <code>YYYY-MM-DD Title</code> pattern is copied here on upgrade.</td>
 </tr>
 </tbody>
-</table>
+</table></markdown-accessiblity-table>
+<p>| Meetings before a people note | <code>3</code> | Structured layout. A named speaker gets a people note after this many meetings with you. |<br>
+| No people note for | empty | Structured layout. Names that never get a people note, one per line. They still show in meeting notes. |<br>
+| Project names | empty | Structured layout. Optional <code>Title text = project name</code> lines, such as <code>Harbor = Blue Harbor rebuild</code>. |<br>
+| Never a project | empty | Structured layout. Words or names in meeting titles that never become a project, one per line. |</p>
 </details>
-<p><strong>Test connection</strong> sits on the API key row. It calls the list endpoint with <code>limit=1</code> and reports the connection, <code>pagination.total</code>, and <code>x-ratelimit-remaining</code> / <code>x-ratelimit-limit</code> when Pocket sends them. It retries a temporary Pocket error the same way a sync does.</p>
-<p>When a manual sync, or a sync that changed something, finishes, a notice reports the result, for example <code>HeyPocket Sync: synced 12 recordings (12 new, 3 unchanged).</code> If the API key or your name is missing, a manual sync tells you which one to add instead.</p>
+<p><strong>Test connection</strong> sits on the API key row. It calls the list endpoint with <code>limit=1</code> and reports the connection, <code>pagination.total</code>, and <code>x-ratelimit-remaining</code> / <code>x-ratelimit-limit</code> when Pocket sends them. It waits out a short rate limit or a temporary Pocket error, up to 30 seconds, before it reports.</p>
+<p>When a manual sync, or a sync that changed something, finishes, a notice reports the result, for example <code>HeyPocket Sync: synced 12 recordings (12 new, 3 unchanged).</code> If the API key is missing, a manual sync tells you to add it instead. A missing name never stops a sync; the plugin only suggests adding it.</p>
 <p>Commands: <strong>Sync now</strong>, <strong>Resync all</strong>, <strong>Rebuild HeyPocket Bases view</strong>, <strong>Rebuild HeyPocket action items</strong>, <strong>Rebuild HeyPocket Mind Map</strong>, and <strong>Open HeyPocket focus map for this person</strong>. A microphone ribbon icon runs Sync now. The status bar shows <code>HeyPocket: syncing...</code>, <code>HeyPocket: synced 8:30 AM</code>, or <code>HeyPocket: sync failed</code>. Click it to sync. Obsidian hides that item on mobile.</p>
 <p>The Recordings base has three tables: All Recordings and Recordings with Tags, both sorted by date descending, and Longest First, sorted by the numeric duration. Columns are the file name, date, duration, tags, and the last update time, with display names Name, Date, Duration, Tags, and Updated, and All Recordings adds Meeting type. Duration reads as <code>46m</code> or <code>1h 12m</code>, and Updated reads as <code>2026-12-10 09:04</code> in your local time. The notes keep the raw <code>duration</code> seconds and <code>heypocket_updated</code> values in frontmatter. The Duration column shows text, so clicking its header sorts alphabetically. Use the Longest First table, or add the <code>duration</code> property as a column, for a numeric sort. The filter is <code>source == "heypocket"</code> plus a non-empty <code>heypocket_id</code>, so person and thread notes stay out of the table.</p>
 <p><code>HeyPocket People.base</code> matches <code>type == "heypocket-person"</code> or <code>heypocket_hub == "person"</code>, so generated person notes and your own alias notes each show up once. It has three tables: All People sorted by meeting count, People with Open Action Items, and Recently Active People. Columns are Person, Recordings, Top threads, Frequent collaborators, Open action items, and Last meeting. <code>HeyPocket Threads.base</code> matches thread notes and has All Threads and Recent Threads, with Thread, Meetings, Key people, and Latest meeting columns. Both read the properties the plugin writes on each note.</p>
@@ -307,7 +314,7 @@ a { color: #0969da; }
 <p><strong>Sync now</strong> skips notes whose <code>heypocket_updated</code> is unchanged. <strong>Resync all</strong> rewrites the managed block even when the timestamp matches, and still leaves a note untouched when its content would not change. If two notes share an id, both are left unchanged and the duplicate is reported.</p>
 <h2>Custom note templates</h2>
 <p>The <strong>Custom note template</strong> setting replaces the layout inside the managed block. Frontmatter is always written by the plugin, so properties, Bases, and idempotent sync keep working. A template that starts with its own frontmatter has that part ignored. Leave the setting empty to keep the built-in layout. <strong>Use starter template</strong> fills in a template that matches it, without the transcript, so choosing it never turns transcripts on. Add a <code>## Transcript</code> heading with <code>{{transcript}}</code> when you want one.</p>
-<table>
+<markdown-accessiblity-table><table role="table">
 <thead>
 <tr>
 <th>Placeholder</th>
@@ -356,7 +363,7 @@ a { color: #0969da; }
 <td>Transcript with speaker names. Using it fetches the transcript even when <strong>Include transcript</strong> is off.</td>
 </tr>
 </tbody>
-</table>
+</table></markdown-accessiblity-table>
 <pre><code class="language-markdown"># {{title}}
 
 Recorded {{date}} ({{duration}}) with {{people}}
@@ -367,8 +374,7 @@ Recorded {{date}} ({{duration}}) with {{people}}
 
 ## Action items
 
-{{action_items}}
-</code></pre>
+{{action_items}}</code>
 <p>Keep an <code>## Action items</code> heading above <code>{{action_items}}</code> so the action items rollup and person notes find open tasks. Settings show a warning under the template when either one is missing. Unknown placeholders are left as typed, and settings list them. Run <strong>Resync all</strong> after you change the template so existing notes pick it up.</p>
 <h2>Multi-device sync</h2>
 <p>HeyPocket Sync is safe to run on several devices that share one vault through Obsidian Sync, iCloud, or another file sync service.</p>
@@ -380,17 +386,57 @@ Recorded {{date}} ({{duration}}) with {{people}}
 <li><strong>One sync at a time.</strong> A sync that starts while another is running on the same device is skipped.</li>
 </ul>
 <p>To keep traffic low, you can turn on <strong>Sync on startup</strong> and auto-sync on one main device and run <strong>Sync now</strong> by hand on the others.</p>
+<h2>Structured layout</h2>
+<p>New installs use this layout. Everything lives in the notes folder:</p>
+<pre><code class="language-text">HeyPocket/
+  HeyPocket Action Items.md
+  HeyPocket Meetings.base
+  Meetings/2026/2026-12/2026-12-08 1000 Orion go or no go.md
+  Series/Daily Standup.md
+  Projects/Orion.md
+  People/Maya Lin.md
+  Transcripts/2026/2026-12/2026-12-08 1000 Orion go or no go transcript.md
+</code>
+<p>A meeting note keeps its frontmatter short: <code>title</code>, <code>date</code>, <code>duration_min</code>, <code>meeting_type</code>, <code>attendees</code>, <code>projects</code>, <code>series</code>, <code>tags</code>, <code>heypocket_id</code>, <code>heypocket_updated</code>, and <code>source</code>. The body reads:</p>
+<pre><code class="language-markdown">**Tue 2026-12-08, 10:00, 45 min.** Project: [[HeyPocket/Projects/Orion|Orion]].
+With [[HeyPocket/People/Maya Lin|Maya Lin]], [[HeyPocket/People/Alex Rivera|Alex Rivera]].
+
+## Decisions
+- Orion beta is a go for February 2.
+
+## Action items
+- [ ] Plan the Orion beta webinar (Alex Rivera) 📅 2026-12-15
+
+## Open questions
+- Do we announce Orion pricing before or after the beta?
+
+## Summary
+...
+
+## My notes</code>
+<p>Links use the full note path, so they read the same on every sync and never churn. Notes are matched by recording id, so renaming or moving a note is safe. Your own text, extra properties, and checked items are kept.</p>
+<p>Sync is incremental. After the first sync, each run asks Pocket for the last week of changes, fetches only new or changed recordings (at most 200 per run), and writes each note as soon as it arrives, so a large history fills in over a few runs without hitting rate limits.</p>
+<h3>Switching from the classic layout</h3>
+<p>Vaults that saved settings before 1.5.0 keep the classic layout. To switch, open <strong>Settings</strong>, <strong>HeyPocket Sync</strong>, <strong>Note layout</strong>, and select <strong>Preview switch</strong>, or run <strong>Switch to structured notes</strong> from the command palette. The preview shows how many notes move and a few example moves. Nothing changes until you select <strong>Switch now</strong>.</p>
+<ul>
+<li>Meeting notes are matched by recording id and moved into <code>Meetings/YYYY/YYYY-MM</code>. Links to them from your own notes are updated.</li>
+<li>Your text outside the HeyPocket markers, extra properties, and checked items are kept.</li>
+<li>The mind map folder, the classic Bases files, and the old rollup move to <code>HeyPocket/Archive/Classic layout YYYY-MM-DD</code>. Nothing is deleted.</li>
+<li>A full sync then rewrites each note in the new format and creates the series, project, and people notes.</li>
+</ul>
+<h3>Classic layout</h3>
+<p>The sections below describe the classic layout: notes named by a path template, with people and threads, a Decisions note, a canvas, and Connections sections. It stays exactly as it was for vaults that use it.</p>
 <h2>Recording note format</h2>
 <pre><code class="language-markdown">---
-title: &quot;Team Standup&quot;
-date: &quot;2026-02-17&quot;
+title: "Team Standup"
+date: "2026-02-17"
 duration: 1800
-meeting_type: &quot;Project team meeting&quot;
+meeting_type: "Project team meeting"
 tags:
-  - &quot;heypocket&quot;
-  - &quot;meeting&quot;
-heypocket_id: &quot;rec_abc123&quot;
-heypocket_updated: &quot;2026-02-18T12:00:05.000Z&quot;
+  - "heypocket"
+  - "meeting"
+heypocket_id: "rec_abc123"
+heypocket_updated: "2026-02-18T12:00:05.000Z"
 source: heypocket
 ---
 
@@ -409,8 +455,7 @@ Summary markdown from Pocket.
 **Alice:** Let's go over this week's priorities.
 &lt;!-- heypocket:end --&gt;
 
-Write anything you want here. The plugin will not change it.
-</code></pre>
+Write anything you want here. The plugin will not change it.</code>
 <ul>
 <li><code>date</code> is the UTC calendar date of <code>recording_at</code>, or <code>created_at</code> if the recording time is missing.</li>
 <li><code>duration</code> is the length value Pocket returns for the recording.</li>
@@ -438,8 +483,7 @@ Write anything you want here. The plugin will not change it.
 
 People: [[HeyPocket/Mind Map/People/Maya Lin|Maya Lin]], Ravi Shah
 Threads: [[HeyPocket/Mind Map/Threads/Orion Launch|Orion Launch]], [[HeyPocket/Mind Map/Threads/Kestrel API|Kestrel API]]
-Tags: [[HeyPocket/Mind Map/Tags/meeting|meeting]]
-</code></pre>
+Tags: [[HeyPocket/Mind Map/Tags/meeting|meeting]]</code>
 <p>A person gets a note under <code>HeyPocket/Mind Map/People</code> once you have met them in two or more meetings, once they own an open action item, or when a speaker alias names them. Everyone else stays plain text on the People line, like Ravi Shah above, so a one-time guest does not add a note. Threads get notes under <code>Threads</code>, and tags under <code>Tags</code>. The notes have a type of <code>heypocket-person</code>, <code>heypocket-thread</code>, or <code>heypocket-tag</code>, and person and thread notes also carry <code>heypocket_hub</code>.</p>
 <p>A person note has these sections:</p>
 <ul>
@@ -466,7 +510,7 @@ Tags: [[HeyPocket/Mind Map/Tags/meeting|meeting]]
 <li>The canvas is replaced with the overview canvas, and <code>HeyPocket Topics.base</code> moves to the trash unless you edited it. <code>HeyPocket Threads.base</code> takes its place.</li>
 <li>A person note for yourself, a note for a first name that belongs to a full name, and notes for people you met only once move to the trash when they hold only generated content.</li>
 </ul>
-<p>Set <strong>Your name</strong> before the first sync after upgrading, then run <strong>Resync all</strong> once so existing notes get <code>meeting_type</code> and action items assigned to your name instead of "me" or a speaker label. Checked items stay checked. Later syncs change nothing when nothing in Pocket changed.</p>
+<p>Updating keeps your saved API key and keeps syncing with no action needed. Optionally set <strong>Your name</strong> after upgrading, then run <strong>Resync all</strong> once so existing notes get <code>meeting_type</code> and action items assigned to your name instead of "me" or a speaker label. Checked items stay checked. Later syncs change nothing when nothing in Pocket changed.</p>
 <h2>Privacy and network</h2>
 <p><strong>Network use.</strong> The plugin makes network requests only to the Pocket API at <code>https://public.heypocketai.com</code>, using your own Pocket API key, to list and read your recordings. It needs a Pocket account and an API key you create in the Pocket app. It sends nothing to the maintainers or to any other service.</p>
 <p>The plugin runs entirely inside Obsidian. It has no servers and no backend, and it collects no telemetry or analytics. The maintainers never see or store your recordings, notes, or key. Details, with the code that implements each claim, are in <a href="PRIVACY.md">PRIVACY.md</a>.</p>
@@ -476,7 +520,7 @@ Tags: [[HeyPocket/Mind Map/Tags/meeting|meeting]]
 <li><code>GET /api/v1/public/recordings/{id}</code></li>
 </ul>
 <p>The header is <code>Authorization: Bearer</code> and your key. No other host. No telemetry.</p>
-<p>Requests run one at a time. A 429 waits for <code>Retry-After</code> when Pocket sends one. Otherwise it waits until <code>x-ratelimit-reset</code> (Unix seconds), and never longer than 60 seconds. If neither header is usable, it backs off and retries. A 502, 503, or 504 from Pocket is retried with growing waits, honoring <code>Retry-After</code>. If Pocket is still down after the last retry, the sync stops with <code>HeyPocket is temporarily unavailable. Try again in a few minutes.</code> When <code>x-ratelimit-remaining</code> drops to 2 or less, the plugin waits for the reset, at most 60 seconds, before the next request.</p>
+<p>Requests run one at a time. A 429 waits for the time Pocket names, from <code>Retry-After</code> (seconds or an HTTP date) or <code>x-ratelimit-reset</code>, then repeats the same request. Without either, the wait doubles from one second up to 60 seconds, with a little randomness. A 502, 503, or 504 is retried the same way, honoring <code>Retry-After</code>. A sync you start waits up to 10 minutes in total, and a startup or scheduled sync up to 30 minutes. If the limit lasts longer, the sync keeps every note it already fetched, and the next sync continues with the recordings that are left, because notes are matched by recording id. Waits of five seconds or more show a short notice, and turning the plugin off ends a wait at once. A 401 or 403 stops the sync with a clear message. When <code>x-ratelimit-remaining</code> drops to 2 or less, the plugin also waits for the reset, at most 60 seconds, before the next request.</p>
 <p>To report a vulnerability, use GitHub private security advisories. See <a href="SECURITY.md">SECURITY.md</a>. Do not include your API key.</p>
 <h2>Alternative installation methods</h2>
 <h3>Manual</h3>
@@ -487,10 +531,9 @@ Tags: [[HeyPocket/Mind Map/Tags/meeting|meeting]]
 <li>Reload Obsidian and enable HeyPocket Sync under <strong>Settings</strong>, <strong>Community plugins</strong>.</li>
 </ol>
 <p>PowerShell, after the three files are in the current directory:</p>
-<pre><code class="language-powershell">$pluginDir = &quot;C:\path\to\vault\.obsidian\plugins\heypocket-sync&quot;
+<pre><code class="language-powershell">$pluginDir = "C:\path\to\vault\.obsidian\plugins\heypocket-sync"
 New-Item -ItemType Directory -Force -Path $pluginDir
-Copy-Item main.js, manifest.json, styles.css -Destination $pluginDir
-</code></pre>
+Copy-Item main.js, manifest.json, styles.css -Destination $pluginDir</code>
 <p>A manual install does not update itself.</p>
 <h3>BRAT</h3>
 <ol>

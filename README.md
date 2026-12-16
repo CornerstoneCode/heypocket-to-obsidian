@@ -364,7 +364,7 @@ File names drop characters that are illegal on Windows. New notes use the note p
 
 ## HeyPocket Mind Map
 
-People and threads are on for new installs. An install that saved settings before 1.3.0 keeps its saved choice, so an upgrade never turns them on by itself. They use only Obsidian's graph and canvas. Writing a canvas file does not require the core Canvas plugin to be enabled, and sync still finishes if that plugin is off. You need the core Canvas plugin enabled to open a canvas.
+In the classic layout, people and threads can be turned on. An install that saved settings before 1.3.0 keeps its saved choice. They use only Obsidian's graph and canvas. Writing a canvas file does not require the core Canvas plugin to be enabled, and sync still finishes if that plugin is off. You need the core Canvas plugin enabled to open a canvas.
 
 Three kinds of links are taken from each recording:
 

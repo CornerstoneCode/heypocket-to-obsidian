@@ -644,7 +644,9 @@ describe("settings copy", () => {
 		expect(settingsPreview).toContain('aria-checked="true" aria-label="Sync on startup"');
 		expect(settingsPreview).toContain("Minutes between syncs. Defaults to 30. Use 0 to turn auto-sync off.");
 		expect(settingsPreview).toContain('value="30" aria-label="Auto-sync interval"');
-		expect(settingsPreview).toContain('aria-checked="true" aria-label="People and threads"');
+		expect(settingsPreview).toContain('<div class="name">Structured notes</div>');
+		expect(settingsPreview).toContain('aria-checked="true" aria-label="Maintain action items rollup note"');
+		expect(settingsPreview).not.toContain("People and threads");
 		expect(settingsPreview).toContain('aria-label="Your name"');
 	});
 });
