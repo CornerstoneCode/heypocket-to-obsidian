@@ -29,6 +29,15 @@ function vaultFile(path: string): TFile {
 	return file;
 }
 
+function linkRefs(content: string): { link: string; original: string; position: { start: { offset: number }; end: { offset: number } } }[] {
+	const refs: { link: string; original: string; position: { start: { offset: number }; end: { offset: number } } }[] = [];
+	for (const match of content.matchAll(/!?\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g)) {
+		const start = match.index ?? 0;
+		refs.push({ link: (match[1] ?? "").trim(), original: match[0], position: { start: { offset: start }, end: { offset: start + match[0].length } } });
+	}
+	return refs;
+}
+
 export function fakeVault(initial: Record<string, string> = {}): FakeVault {
 	const files = new Map(Object.entries(initial));
 	const writes: { op: string; path: string }[] = [];
@@ -59,8 +68,28 @@ export function fakeVault(initial: Record<string, string> = {}): FakeVault {
 			}
 			return folders;
 		};
+		const resolve = (linkpath: string): string | null => {
+			const clean = linkpath.split("#")[0]?.trim() ?? "";
+			if (!clean) return null;
+			const withExt = clean.endsWith(".md") ? clean : clean + ".md";
+			if (files.has(withExt)) return withExt;
+			const byName = [...files.keys()].filter((key) => key.endsWith("/" + withExt) || key === withExt).sort();
+			return byName[0] ?? null;
+		};
+		const rename = async (file: TFile | TFolder, to: string) => {
+			const from = file.path;
+			writes.push({ op: "rename", path: `${from} -> ${to}` });
+			for (const key of [...files.keys()]) {
+				if (key !== from && !key.startsWith(from + "/")) continue;
+				const content = files.get(key) ?? "";
+				files.delete(key);
+				objects.delete(key);
+				files.set(to + key.slice(from.length), content);
+			}
+		};
 		return {
 			vault: {
+				rename,
 				getRoot: () => buildFolders().get("") as TFolder,
 				getAbstractFileByPath: (path: string) => {
 					syncObjects();
@@ -88,17 +117,7 @@ export function fakeVault(initial: Record<string, string> = {}): FakeVault {
 				createFolder: async () => {},
 			},
 			fileManager: {
-				renameFile: async (file: TFile | TFolder, to: string) => {
-					const from = file.path;
-					writes.push({ op: "rename", path: `${from} -> ${to}` });
-					for (const key of [...files.keys()]) {
-						if (key !== from && !key.startsWith(from + "/")) continue;
-						const content = files.get(key) ?? "";
-						files.delete(key);
-						objects.delete(key);
-						files.set(to + key.slice(from.length), content);
-					}
-				},
+				renameFile: rename,
 				trashFile: async (file: TFile) => {
 					trashed.push(file.path);
 					files.delete(file.path);
@@ -110,7 +129,28 @@ export function fakeVault(initial: Record<string, string> = {}): FakeVault {
 					const content = files.get(file.path) ?? "";
 					const id = fileId(content);
 					const updated = fileId(content, "heypocket_updated");
-					return { frontmatter: id ? { heypocket_id: id, ...(updated ? { heypocket_updated: updated } : {}) } : {} };
+					return {
+						frontmatter: id ? { heypocket_id: id, ...(updated ? { heypocket_updated: updated } : {}) } : {},
+						links: linkRefs(content).filter((ref) => !ref.original.startsWith("!")),
+						embeds: linkRefs(content).filter((ref) => ref.original.startsWith("!")),
+					};
+				},
+				getFirstLinkpathDest: (linkpath: string) => {
+					const path = resolve(linkpath);
+					return path ? (syncObjects(), objects.get(path) ?? null) : null;
+				},
+				get resolvedLinks(): Record<string, Record<string, number>> {
+					const result: Record<string, Record<string, number>> = {};
+					for (const [path, content] of files) {
+						if (!path.endsWith(".md")) continue;
+						const targets: Record<string, number> = {};
+						for (const ref of linkRefs(content)) {
+							const target = resolve(ref.link);
+							if (target) targets[target] = (targets[target] ?? 0) + 1;
+						}
+						result[path] = targets;
+					}
+					return result;
 				},
 			},
 		} as unknown as App;

@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.5.0 - 2026-12-16
+
+### Structured notes
+
+- New installs get a structured layout built for busy calendars. Each meeting is saved as `Meetings/YYYY/YYYY-MM/YYYY-MM-DD HHmm Title.md`, named by the local date and time it happened.
+- Meeting notes open with when it happened, the series or project, and who was there, then decisions, action items, open questions, and the summary. A **My notes** heading below the managed block is yours.
+- A meeting held under the same title on two or more days gets a series note with every occurrence in order and the follow-ups still open.
+- Projects are found in meeting titles only, never in summary text. A name needs to recur on two or more days across different meetings. Optional project names and a never-a-project list are in Advanced settings, and nothing needs to be set up.
+- People you meet in three or more meetings get a people note with your shared meetings and the items they own. Generic labels such as Speaker 1 never do, and a hide list is in Advanced settings.
+- One action items note lists Overdue, Mine, and Others as plain checkboxes with Obsidian Tasks dates. Check an item there and the next sync checks it in its meeting note. Owners come only from the assignee Pocket gives each item.
+- Transcripts, when turned on, get their own note under `Transcripts`, linked from the meeting note.
+- `HeyPocket Meetings.base` lists every meeting with its type, series, projects, and people.
+- Empty template sections, attendee lists, and None lines are left out of summaries. Recordings with no summary and no action items are skipped.
+- Titles become safe file names, so `1:1 Jordan / Alex` is saved as `1-1 Jordan and Alex`.
+
+### Sync at scale
+
+- After the first sync, each run asks Pocket only for the last week of changes and fetches only new or changed recordings, at most 200 per run.
+- Each note is written as soon as it is fetched, so a long history fills in over a few runs and an interrupted sync keeps what it wrote.
+- Links use full note paths, so a sync with nothing new in Pocket changes nothing in the vault.
+
+### Fixes
+
+- Note dates and file names now use your local time zone. A meeting late in the evening was filed under the next day, the UTC date. This applies to both layouts.
+
+### Switching from the classic layout
+
+- Vaults that saved settings before 1.5.0 keep the classic layout. Nothing changes until you choose to switch.
+- **Preview switch** under **Note layout**, or the **Switch to structured notes** command, shows how many notes move and example moves before anything changes.
+- Notes are matched by recording id and moved, and links to them from your own notes are updated. Your text, extra properties, and checked items are kept.
+- The mind map folder, the classic Bases files, and the old rollup move to `HeyPocket/Archive/Classic layout YYYY-MM-DD`. Nothing is deleted.
+- Saved connections and keys are untouched. Updating from 1.4.3, 1.4.2, 1.4.1, 1.3.x, or 1.2.x needs no action.
+
 ## 1.4.3 - 2026-12-14
 
 ### Rate limits and outages

@@ -36,6 +36,10 @@ vi.mock("obsidian", () => {
 		TFile: File,
 		TFolder: Folder,
 		requireApiVersion: () => true,
+		parseLinktext: (text: string) => {
+			const hash = text.indexOf("#");
+			return hash === -1 ? { path: text, subpath: "" } : { path: text.slice(0, hash), subpath: text.slice(hash) };
+		},
 		normalizePath: (path: string) => path.replace(/\\/g, "/").replace(/\/+/g, "/").replace(/^\/+|\/+$/g, ""),
 		requestUrl: async (request: { url: string }) => {
 			requests.push(request.url);
@@ -260,6 +264,9 @@ describe("switching a classic vault", () => {
 		const standup = classicNotes.find((path) => (vault.files.get(path) ?? "").includes("Fix the build")) ?? "";
 		vault.files.set(standup, (vault.files.get(standup) ?? "").replace("- [ ] Fix the build", "- [x] Fix the build"));
 
+		const orionClassic = classicNotes.find((path) => path.includes("Orion go or no go")) ?? "";
+		const orionName = orionClassic.split("/").pop()?.replace(/\.md$/, "") ?? "";
+		vault.files.set("Notes/Plan.md", `See [[${orionName}]] and [[${orionClassic.replace(/\.md$/, "")}#Summary|the summary]].\n`);
 		const noteIndex = new NoteIndex();
 		const plan = await planStructuredMigration(vault.app(), base(), data, noteIndex, NOW, CHICAGO);
 		expect(plan.moves).toHaveLength(10);
@@ -285,6 +292,10 @@ describe("switching a classic vault", () => {
 		expect(files.some((path) => path.startsWith("HeyPocket/Mind Map/"))).toBe(false);
 		expect(files.some((path) => path.startsWith("HeyPocket/Archive/Classic layout 2026-12-10/Mind Map/"))).toBe(true);
 		expect(vault.trashed).toEqual([]);
+		const plan2 = vault.files.get("Notes/Plan.md") ?? "";
+		const target = orion.replace(/\.md$/, "");
+		expect(plan2).toBe(`See [[${target}|${orionName}]] and [[${target}#Summary|the summary]].\n`);
+		expect(vault.writes.some((write) => write.op === "rename" && write.path.startsWith("HeyPocket/Mind Map ->"))).toBe(true);
 		// The empty recording already had a classic note. It is kept and rewritten, never dropped.
 		expect(notes.some((path) => path.includes("New recording"))).toBe(true);
 	});

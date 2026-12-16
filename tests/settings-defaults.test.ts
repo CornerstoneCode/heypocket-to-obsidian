@@ -624,10 +624,11 @@ describe("settings copy", () => {
 		const readme = readFileSync("README.md", "utf8");
 		expect(readme).toContain("| Sync on startup | on | Sync once after the workspace is ready. |");
 		expect(readme).toContain("| Auto-sync interval (minutes) | `30` | `0` turns the timer off. |");
-		expect(readme).toContain("| People and threads | on |");
+		expect(readme).toContain("| People and threads | off | Classic layout only.");
+		expect(readme).toContain("| Note layout | Structured notes |");
 		expect(readme).toContain("| Your name | empty | Recommended, never required.");
 		expect(readme).toContain("| Generate Obsidian Bases views | on |");
-		expect(readme).toContain("People and threads are on for new installs.");
+		expect(readme).toContain("The structured layout is on for new installs.");
 		expect(readme).toContain("<details>\n<summary>All settings and defaults</summary>");
 
 		const preview = readFileSync("docs/preview/readme.html", "utf8");

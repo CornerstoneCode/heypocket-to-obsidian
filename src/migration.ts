@@ -1,4 +1,4 @@
-import { Modal, Notice, Setting, TFile, TFolder, normalizePath, type App } from "obsidian";
+import { Modal, Notice, Setting, TFile, TFolder, normalizePath, parseLinktext, type App } from "obsidian";
 import {
 	BASES_FILE_NAME,
 	NoteIndex,
@@ -9,6 +9,8 @@ import {
 	ARCHIVE_FOLDER,
 	MEETINGS_FOLDER,
 	allocateRenderedPath,
+	applyLinkFixes,
+	type LinkFix,
 	localDate,
 	parseLocalParts,
 	recordingLocalParts,
@@ -126,17 +128,39 @@ export async function planStructuredMigration(
 	return { moves, leftInPlace, meetingNotes: notes.length, archive, archiveRoot };
 }
 
-/** Run a plan. A move that fails is reported and skipped. Nothing is ever deleted. */
+/**
+ * Run a plan. Files move with a plain rename, so Obsidian never asks about each one, and every
+ * link to a moved file is then rewritten to its new place. A move that fails is reported and
+ * skipped. Nothing is ever deleted.
+ */
 export async function applyStructuredMigration(app: App, plan: MigrationPlan): Promise<MigrationResult> {
 	const errors: string[] = [];
 	let archived = 0;
 	let moved = 0;
+	const destinations = new Map<string, string>();
+	for (const item of plan.archive) {
+		const node = app.vault.getAbstractFileByPath(item.from);
+		if (node instanceof TFolder) {
+			for (const file of filesInFolder(app, node.path)) destinations.set(file.path, item.to + file.path.slice(node.path.length));
+		} else if (node instanceof TFile) {
+			destinations.set(node.path, item.to);
+		}
+	}
+	for (const move of plan.moves) destinations.set(move.from, move.to);
+	const fixes = collectLinkFixes(app, destinations);
+	const done = new Map<string, string>();
+
 	for (const item of plan.archive) {
 		try {
-			const file = app.vault.getAbstractFileByPath(item.from);
-			if (!file || app.vault.getAbstractFileByPath(item.to)) continue;
+			const node = app.vault.getAbstractFileByPath(item.from);
+			if (!node || app.vault.getAbstractFileByPath(item.to)) continue;
 			await ensureFolder(app, parentFolder(item.to));
-			await app.fileManager.renameFile(file, item.to);
+			await app.vault.rename(node, item.to);
+			if (node instanceof TFolder) {
+				for (const [from, to] of destinations) if (from.startsWith(item.from + "/")) done.set(from, to);
+			} else {
+				done.set(item.from, item.to);
+			}
 			archived += 1;
 		} catch (error) {
 			errors.push(`${item.from}: ${errorMessage(error)}`);
@@ -147,13 +171,68 @@ export async function applyStructuredMigration(app: App, plan: MigrationPlan): P
 			const file = app.vault.getAbstractFileByPath(move.from);
 			if (!(file instanceof TFile) || app.vault.getAbstractFileByPath(move.to)) continue;
 			await ensureFolder(app, parentFolder(move.to));
-			await app.fileManager.renameFile(file, move.to);
+			await app.vault.rename(file, move.to);
+			done.set(move.from, move.to);
 			moved += 1;
 		} catch (error) {
 			errors.push(`${move.from}: ${errorMessage(error)}`);
 		}
 	}
+
+	// Point every link at the new place. Only links to files that really moved are touched.
+	const bySource = new Map<string, LinkFix[]>();
+	for (const item of fixes) {
+		const to = done.get(item.target);
+		if (!to) continue;
+		const source = done.get(item.source) ?? item.source;
+		const list = bySource.get(source) ?? [];
+		list.push({ start: item.start, end: item.end, original: item.original, newPath: to, subpath: item.subpath });
+		bySource.set(source, list);
+	}
+	for (const [source, list] of bySource) {
+		try {
+			const file = app.vault.getAbstractFileByPath(source);
+			if (!(file instanceof TFile)) continue;
+			await app.vault.process(file, (data) => applyLinkFixes(data, list));
+		} catch (error) {
+			errors.push(`${source}: ${errorMessage(error)}`);
+		}
+	}
 	return { moved, archived, errors };
+}
+
+interface PendingFix {
+	source: string;
+	target: string;
+	start: number;
+	end: number;
+	original: string;
+	subpath: string;
+}
+
+/** Links in Markdown notes that point at a file about to move, found through Obsidian's link index. */
+function collectLinkFixes(app: App, destinations: ReadonlyMap<string, string>): PendingFix[] {
+	const fixes: PendingFix[] = [];
+	for (const [source, targets] of Object.entries(app.metadataCache.resolvedLinks)) {
+		if (!Object.keys(targets).some((target) => destinations.has(target))) continue;
+		const file = app.vault.getAbstractFileByPath(source);
+		if (!(file instanceof TFile) || file.extension !== "md") continue;
+		const cache = app.metadataCache.getFileCache(file);
+		for (const ref of [...(cache?.links ?? []), ...(cache?.embeds ?? [])]) {
+			const { path, subpath } = parseLinktext(ref.link);
+			const dest = app.metadataCache.getFirstLinkpathDest(path, source);
+			if (!dest || !destinations.has(dest.path)) continue;
+			fixes.push({
+				source,
+				target: dest.path,
+				start: ref.position.start.offset,
+				end: ref.position.end.offset,
+				original: ref.original,
+				subpath,
+			});
+		}
+	}
+	return fixes;
 }
 
 /** Every recording in HeyPocket, for matching notes by id. */
@@ -223,7 +302,9 @@ export class StructuredMigrationModal extends Modal {
 					.setCta()
 					.onClick(() => {
 						button.setDisabled(true);
-						void this.confirm(plan).finally(() => this.close());
+						this.close();
+						new Notice("Switching to structured notes. This can take a minute for a large vault.");
+						void this.confirm(plan);
 					}),
 			)
 			.addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()));

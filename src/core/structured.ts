@@ -162,11 +162,11 @@ export function structuredNotePath(root: string, title: string, parts: LocalPart
 	return joinPath(root, MEETINGS_FOLDER, parts.yyyy, month, `${month}-${parts.dd} ${parts.hh}${parts.min} ${name}.md`);
 }
 
-/** The transcript file sits beside the meetings tree with the same name. */
+/** The transcript file mirrors the meetings tree, named after the meeting with a transcript suffix so the two never share a name. */
 export function transcriptPathFor(root: string, notePath: string): string {
 	const meetingsRoot = joinPath(root, MEETINGS_FOLDER) + "/";
 	const relative = notePath.startsWith(meetingsRoot) ? notePath.slice(meetingsRoot.length) : notePath.split("/").pop() ?? notePath;
-	return joinPath(root, TRANSCRIPTS_FOLDER, relative);
+	return joinPath(root, TRANSCRIPTS_FOLDER, relative.replace(/\.md$/i, "") + " transcript.md");
 }
 
 export function hubPath(root: string, kind: "series" | "project" | "person", name: string): string {
@@ -268,7 +268,7 @@ const GENERIC_WORDS = new Set(
 		"jan january feb february mar march apr april may jun june jul july aug august sep sept september oct october nov november dec december " +
 		"monday tuesday wednesday thursday friday saturday sunday mon tue wed thu fri sat sun " +
 		"go-live golive live test testing bug bugs issue issues incident incidents fix fixes question questions " +
-		"recording untitled voice memo conversation personal family doctor"
+		"recording untitled voice memo conversation personal family doctor learn learning lunch"
 	)
 		.split(/\s+/)
 		.filter((word) => word.length > 0),
@@ -288,12 +288,14 @@ function isCapitalized(word: string): boolean {
 	return /^\p{Lu}[\p{Ll}'.-]{2,}$/u.test(word);
 }
 
-/** True when most longer words start with a capital, as in "Weekly Budget Review". */
+/**
+ * True when every longer word starts with a capital, as in "Weekly Budget Review". Capitals there
+ * say nothing about names, so only acronyms and CamelCase names count in such a title.
+ */
 function isTitleCase(words: readonly string[]): boolean {
 	const long = words.filter((word) => word.length >= 4 && /^\p{L}/u.test(word));
 	if (long.length < 2) return false;
-	const caps = long.filter((word) => /^\p{Lu}/u.test(word)).length;
-	return caps / long.length >= 0.6;
+	return long.every((word) => /^\p{Lu}/u.test(word));
 }
 
 function isGenericWord(word: string): boolean {

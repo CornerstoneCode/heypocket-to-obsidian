@@ -199,6 +199,10 @@ export function readMeetingRecord(path: string, content: string): MeetingRecord 
 // ---------------------------------------------------------------------------------------------
 // Hubs
 
+function occurrenceLine(meeting: MeetingRecord): string {
+	return `- ${wikiLink(meeting.path, meeting.when || meeting.date || meeting.title)}`;
+}
+
 export type HubKind = "series" | "project" | "person";
 
 function meetingLine(meeting: MeetingRecord): string {
@@ -225,7 +229,7 @@ export function renderStructuredHubBlock(kind: HubKind, name: string, meetings: 
 	const ordered = [...meetings].sort((a, b) => a.when.localeCompare(b.when) || a.path.localeCompare(b.path));
 	const lines: string[] = [MANAGED_BLOCK_START];
 	if (kind === "series") {
-		lines.push(`## Occurrences (${ordered.length})`, "", ...ordered.map(meetingLine));
+		lines.push(`## Occurrences (${ordered.length})`, "", ...ordered.map(occurrenceLine));
 		const open = openFollowUps(ordered);
 		lines.push("", "## Open follow-ups", "", ...(open.length > 0 ? open : ["None."]));
 	} else if (kind === "project") {
@@ -311,7 +315,8 @@ export function renderStructuredRollupBlock(meetings: readonly MeetingRecord[], 
 	for (const { task, meeting } of rows) {
 		const ownerText = task.owner ? ` (${task.owner})` : "";
 		const due = task.due ? ` \u{1F4C5} ${task.due}` : "";
-		const line = `- [ ] ${task.label}${ownerText} ${wikiLink(meeting.path, meeting.title)}${due}`;
+		const label = meeting.date ? `${meeting.title} ${meeting.date}` : meeting.title;
+		const line = `- [ ] ${task.label}${ownerText} ${wikiLink(meeting.path, label)}${due}`;
 		if (task.due && task.due < options.today) overdue.push(line);
 		else if (mine(task)) own.push(line);
 		else others.push(line);
@@ -328,7 +333,7 @@ export function renderStructuredRollupBlock(meetings: readonly MeetingRecord[], 
 }
 
 export function renderRollupNote(block: string): string {
-	return ["---", "heypocket_hub: action-items", "source: heypocket", "---", "# Action items", "", block, "", ""].join("\n");
+	return ["---", "heypocket_hub: action-items", "source: heypocket", "---", block, "", ""].join("\n");
 }
 
 /** Items checked in the rollup, by meeting note path, as task title keys. */

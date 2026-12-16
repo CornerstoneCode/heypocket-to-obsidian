@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	transcriptPathFor,
 	checkTasksInNote,
 	cleanSummaryMarkdown,
 	collectRollupChecks,
@@ -22,6 +23,8 @@ import {
 	meetingTypeLabel,
 	STRUCTURED_OWNED_KEYS,
 	relinkNote,
+	rewriteLink,
+	applyLinkFixes,
 	type CatalogEntry,
 	type MeetingLinks,
 	type Recording,
@@ -165,12 +168,15 @@ describe("projects", () => {
 		entry("g", "ACME renewal", "2026-12-06"),
 		entry("h", "ACME pricing call", "2026-12-08"),
 		entry("i", "Lunch", "2026-12-08"),
+		entry("k", "Vantage Health intro call", "2026-12-03"),
+		entry("l", "Vantage Health demo", "2026-12-10"),
+		entry("m", "Lunch and learn: GraphQL", "2026-12-03"),
 	];
 
 	it("finds names that recur in titles on two or more dates and nothing else", () => {
 		const found = detectStructure(meetings, rules());
 		const names = new Set([...found.projectsById.values()].flat());
-		expect([...names].sort()).toEqual(["ACME", "Orion"]);
+		expect([...names].sort()).toEqual(["ACME", "Orion", "Vantage Health"]);
 		expect(found.projectsById.get("a")).toEqual(["Orion"]);
 		expect(found.projectsById.has("c")).toBe(false);
 		expect(found.projectsById.has("e")).toBe(false);
@@ -335,9 +341,9 @@ describe("rollup and hubs", () => {
 			note("HeyPocket/Meetings/b.md", "Standup", "2026-12-08", ["- [ ] My thing (Maya Lin) \u{1F4C5} 2026-12-20", "- [ ] Their thing (Ana Ruiz)"]),
 		];
 		const block = renderStructuredRollupBlock(meetings, { ownerName: "Maya Lin", today: "2026-12-10" });
-		expect(block).toContain("## Overdue (1)\n\n- [ ] Old thing (Jordan Park) [[HeyPocket/Meetings/a|Standup]] \u{1F4C5} 2026-12-02");
-		expect(block).toContain("## Mine (1)\n\n- [ ] My thing (Maya Lin) [[HeyPocket/Meetings/b|Standup]] \u{1F4C5} 2026-12-20");
-		expect(block).toContain("## Others (1)\n\n- [ ] Their thing (Ana Ruiz) [[HeyPocket/Meetings/b|Standup]]");
+		expect(block).toContain("## Overdue (1)\n\n- [ ] Old thing (Jordan Park) [[HeyPocket/Meetings/a|Standup 2026-12-01]] \u{1F4C5} 2026-12-02");
+		expect(block).toContain("## Mine (1)\n\n- [ ] My thing (Maya Lin) [[HeyPocket/Meetings/b|Standup 2026-12-08]] \u{1F4C5} 2026-12-20");
+		expect(block).toContain("## Others (1)\n\n- [ ] Their thing (Ana Ruiz) [[HeyPocket/Meetings/b|Standup 2026-12-08]]");
 		expect(block).not.toContain("Done thing");
 
 		const checked = block.replace("- [ ] Their thing", "- [x] Their thing");
@@ -355,5 +361,31 @@ describe("rollup and hubs", () => {
 		const block = renderStructuredHubBlock("series", "Standup", meetings);
 		expect(block.indexOf("2026-12-01 09:00")).toBeLessThan(block.indexOf("2026-12-08 09:00"));
 		expect(block).toContain("## Open follow-ups\n\n- Their thing, Ana Ruiz. From [[HeyPocket/Meetings/b|2026-12-08]]");
+	});
+});
+
+describe("link rewriting after a move", () => {
+	it("keeps the text you see and the heading you linked", () => {
+		expect(rewriteLink("[[2026-12-08 Orion]]", "HeyPocket/Meetings/2026/2026-12/2026-12-08 1000 Orion.md", "")).toBe(
+			"[[HeyPocket/Meetings/2026/2026-12/2026-12-08 1000 Orion|2026-12-08 Orion]]",
+		);
+		expect(rewriteLink("[[HeyPocket/a|Alias]]", "X/b.md", "#Summary")).toBe("[[X/b#Summary|Alias]]");
+		expect(rewriteLink("![[HeyPocket/a]]", "X/b.md", "")).toBe("![[X/b]]");
+		expect(rewriteLink("[text](HeyPocket/a.md)", "X/b c.md", "")).toBe("[text](X/b%20c.md)");
+		expect(rewriteLink("plain", "X/b.md", "")).toBeNull();
+	});
+
+	it("skips a link that changed since it was indexed", () => {
+		const text = "A [[old]] and [[other]].";
+		expect(applyLinkFixes(text, [{ start: 2, end: 9, original: "[[old]]", newPath: "New/old.md", subpath: "" }])).toBe("A [[New/old|old]] and [[other]].");
+		expect(applyLinkFixes(text, [{ start: 0, end: 7, original: "[[old]]", newPath: "New/old.md", subpath: "" }])).toBe(text);
+	});
+});
+
+describe("transcript file name", () => {
+	it("mirrors the meetings tree with a transcript suffix", () => {
+		expect(transcriptPathFor("HeyPocket", "HeyPocket/Meetings/2026/2026-12/2026-12-08 1000 Orion review.md")).toBe(
+			"HeyPocket/Transcripts/2026/2026-12/2026-12-08 1000 Orion review transcript.md",
+		);
 	});
 });

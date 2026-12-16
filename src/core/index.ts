@@ -318,3 +318,5 @@ export { mergeOwned } from "./merge";
 export { headingKey, isDecisionHeading, isQuestionHeading } from "./sections";
 export * from "./structured";
 export * from "./structured-hubs";
+export { applyLinkFixes, rewriteLink } from "./link-fix";
+export type { LinkFix } from "./link-fix";
