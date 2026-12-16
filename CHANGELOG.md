@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.2 - 2026-12-14
+
+### Upgrade fix
+
+- Updating from 1.3.x or 1.2.x to 1.4.0 or 1.4.1 stopped syncing. Your API key was kept, but those versions would not sync until **Your name** was filled in, so startup and scheduled syncs stopped without a message and **Sync now** asked for a name. 1.4.2 removes that requirement. Sync runs again on the next start with the key you already saved, with nothing to change in settings.
+- **Your name** is now optional. Without it, notes sync as they did in 1.3.x, and the plugin shows one short tip at startup suggesting you add it.
+- The API key is looked up in every place an earlier version could have saved it: the linked secret, the key in plugin data, and the `heypocket-api-key` secret. A key linked on another device, or a link cleared with **None** in 1.4.1, no longer leaves the plugin without a key when `heypocket-api-key` still holds one.
+- Moving an old plaintext key into secret storage never overwrites a different key already saved there, and the plaintext copy is removed only after the secret reads back with the same key.
+
+### Testing
+
+- New upgrade tests load the plugin data and secret storage that 1.2.2 and 1.3.2 leave behind, and the state a vault stuck on 1.4.1 is in, and check that the startup sync runs with the same key and no user action.
+
 ## 1.4.1 - 2026-12-14
 
 ### Directory review fixes

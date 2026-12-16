@@ -24,14 +24,31 @@ export interface ApiKeySettings {
 
 export type ApiKeyState = "missing" | "saved" | "linked" | "plaintext";
 
-/** The key to send to HeyPocket. A linked secret wins over the plaintext fallback. */
+/**
+ * The key to send to HeyPocket. A linked secret wins, then the plaintext key in data.json, then
+ * the secret every version since 1.3.0 saves a pasted key under. Each place a past version could
+ * have kept the key is tried, so an update never loses a working connection.
+ */
 export function resolveApiKey(settings: ApiKeySettings, store: SecretStore | null): string {
 	const name = settings.apiKeySecretName.trim();
-	if (name && store) {
-		const secret = store.getSecret(name);
-		if (typeof secret === "string" && secret.trim()) return secret.trim();
+	if (name) {
+		const linked = readStoredSecret(store, name);
+		if (linked) return linked;
 	}
-	return settings.apiKey.trim();
+	const plaintext = settings.apiKey.trim();
+	if (plaintext) return plaintext;
+	if (name !== API_KEY_SECRET_ID) return readStoredSecret(store, API_KEY_SECRET_ID);
+	return "";
+}
+
+function readStoredSecret(store: SecretStore | null, id: string): string {
+	if (!store) return "";
+	try {
+		const secret = store.getSecret(id);
+		return typeof secret === "string" ? secret.trim() : "";
+	} catch {
+		return "";
+	}
 }
 
 /**
@@ -57,26 +74,28 @@ export function linkExistingSecret(id: string | null, settings: ApiKeySettings):
 }
 
 /**
- * Move a plaintext key from an older version into secret storage. A secret already linked keeps
- * its value. Returns null when nothing needs to change.
+ * Move a plaintext key from an older version into secret storage. The plaintext copy is removed
+ * only after the secret reads back with the same key. A secret that already holds a different key
+ * is never overwritten, and then the plaintext key stays where it is, so no stored key is ever
+ * lost. Returns null when nothing needs to change.
  */
 export function migrateApiKey(settings: ApiKeySettings, store: SecretStore | null): ApiKeySettings | null {
 	const legacy = settings.apiKey.trim();
 	if (!legacy || !store) return null;
 	const name = settings.apiKeySecretName.trim() || API_KEY_SECRET_ID;
-	const current = store.getSecret(name);
-	if (!(typeof current === "string" && current.trim())) store.setSecret(name, legacy);
+	const current = readStoredSecret(store, name);
+	if (current && current !== legacy) return null;
+	if (!current) store.setSecret(name, legacy);
+	if (readStoredSecret(store, name) !== legacy) return null;
 	return { apiKeySecretName: name, apiKey: "" };
 }
 
 /** What the API key field should tell you. */
 export function apiKeyState(settings: ApiKeySettings, store: SecretStore | null): ApiKeyState {
 	const name = settings.apiKeySecretName.trim();
-	if (name && store) {
-		const secret = store.getSecret(name);
-		if (typeof secret === "string" && secret.trim()) return name === API_KEY_SECRET_ID ? "saved" : "linked";
-	}
+	if (name && readStoredSecret(store, name)) return name === API_KEY_SECRET_ID ? "saved" : "linked";
 	if (settings.apiKey.trim()) return "plaintext";
+	if (readStoredSecret(store, API_KEY_SECRET_ID)) return "saved";
 	return "missing";
 }
 
@@ -89,15 +108,14 @@ export function apiKeyPlaceholder(state: ApiKeyState, secretName: string): strin
 }
 
 /**
- * Why a sync cannot start yet, or null when it can. Your name is required so the plugin can tell
- * your own meetings and action items apart from everyone else's.
+ * Why a sync cannot start, or null when it can. Only a missing API key stops a sync. A missing
+ * name never does: sync runs, and the plugin only suggests adding it (see MISSING_OWNER_MESSAGE).
  */
-export function syncBlocker(input: { apiKey: string; ownerName: string }): string | null {
+export function syncBlocker(input: { apiKey: string }): string | null {
 	if (!input.apiKey.trim()) return MISSING_API_KEY_MESSAGE;
-	if (!input.ownerName.trim()) return MISSING_OWNER_MESSAGE;
 	return null;
 }
 
 export const MISSING_API_KEY_MESSAGE = "Add your HeyPocket API key in HeyPocket Sync settings, under Quick setup.";
 export const MISSING_OWNER_MESSAGE =
-	"Add your name in HeyPocket Sync settings, under Quick setup, before syncing. It tells the plugin which speaker is you.";
+	"HeyPocket Sync is syncing as usual. Tip: add your name under Quick setup so items Pocket assigns to \"me\" show your name.";

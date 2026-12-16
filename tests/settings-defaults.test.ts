@@ -543,7 +543,8 @@ describe("settings copy", () => {
 		]);
 		expect(description(items, "mind-map-folder")).toContain("Folder for people, thread, and tag notes, the Decisions note, and the canvas files.");
 		expect(description(items, "mind-map-recent-days")).toContain("Defaults to 90.");
-		expect(description(items, "owner-name")).toContain("Required.");
+		expect(description(items, "owner-name")).toContain("Sync works without it.");
+		expect(description(items, "owner-name")).not.toContain("Required.");
 	});
 
 	it("hides dependent options while their parent is off and shows one date input at a time", () => {
@@ -619,7 +620,7 @@ describe("settings copy", () => {
 		expect(readme).toContain("| Sync on startup | on | Sync once after the workspace is ready. |");
 		expect(readme).toContain("| Auto-sync interval (minutes) | `30` | `0` turns the timer off. |");
 		expect(readme).toContain("| People and threads | on |");
-		expect(readme).toContain("| Your name | empty | Required before a sync.");
+		expect(readme).toContain("| Your name | empty | Recommended, never required.");
 		expect(readme).toContain("| Generate Obsidian Bases views | on |");
 		expect(readme).toContain("People and threads are on for new installs.");
 		expect(readme).toContain("<details>\n<summary>All settings and defaults</summary>");

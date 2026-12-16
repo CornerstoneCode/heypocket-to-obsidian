@@ -21,7 +21,7 @@ Requires Obsidian 1.5.0 or later on desktop or mobile.
 
 1. In the Pocket app, open **Settings**, **Developer**, **API keys**, and create a key. It starts with `pk_`.
 2. In Obsidian, open **Settings**, **HeyPocket Sync**, and paste the key into **API key**. Select **Test connection** to check it.
-3. Enter **Your name** as Pocket shows it when you speak, for example `Maya Lin`. Sync waits until it is set, so your own meetings link to the people you met and items Pocket assigns to "me" are assigned to you.
+3. Enter **Your name** as Pocket shows it when you speak, for example `Maya Lin`. This is optional and sync works without it, but with it your own meetings link to the people you met and items Pocket assigns to "me" are assigned to you.
 4. Choose the folder for your notes. The default is `HeyPocket`.
 5. Run **Sync now** from the command palette, the microphone ribbon icon, or the status bar.
 
@@ -164,7 +164,7 @@ Settings open with **Quick setup** (API key, your name, notes folder, Sync now a
 | Setting | Default | What it does |
 | --- | --- | --- |
 | API key | empty | Bearer token for the Pocket public API. Saved in Obsidian secret storage when available. |
-| Your name | empty | Required before a sync. Your name as Pocket shows it when you speak. You get no person note, your meetings link to the people you met, and items assigned to "me" are assigned to you. |
+| Your name | empty | Recommended, never required. Your name as Pocket shows it when you speak. You get no person note, your meetings link to the people you met, and items assigned to "me" are assigned to you. |
 | Notes folder | `HeyPocket` | Folder for new notes. Renamed or moved notes stay where they are and are updated in place, including after you change this setting. The action items rollup and the mind map read only this folder, so keep recording notes inside it. |
 | People and threads | on | Person and thread notes, the Decisions note, Graph View links, and an optional overview canvas. On for new installs. An install that saved settings before 1.3.0 keeps its saved choice. |
 | Add Graph View links to notes | on | Adds a Connections section and writes person and thread notes. |
@@ -200,7 +200,7 @@ Settings open with **Quick setup** (API key, your name, notes folder, Sync now a
 
 **Test connection** sits on the API key row. It calls the list endpoint with `limit=1` and reports the connection, `pagination.total`, and `x-ratelimit-remaining` / `x-ratelimit-limit` when Pocket sends them. It retries a temporary Pocket error the same way a sync does.
 
-When a manual sync, or a sync that changed something, finishes, a notice reports the result, for example `HeyPocket Sync: synced 12 recordings (12 new, 3 unchanged).` If the API key or your name is missing, a manual sync tells you which one to add instead.
+When a manual sync, or a sync that changed something, finishes, a notice reports the result, for example `HeyPocket Sync: synced 12 recordings (12 new, 3 unchanged).` If the API key is missing, a manual sync tells you to add it instead. A missing name never stops a sync; the plugin only suggests adding it.
 
 Commands: **Sync now**, **Resync all**, **Rebuild HeyPocket Bases view**, **Rebuild HeyPocket action items**, **Rebuild HeyPocket Mind Map**, and **Open HeyPocket focus map for this person**. A microphone ribbon icon runs Sync now. The status bar shows `HeyPocket: syncing...`, `HeyPocket: synced 8:30 AM`, or `HeyPocket: sync failed`. Click it to sync. Obsidian hides that item on mobile.
 
@@ -372,7 +372,7 @@ The first sync or rebuild after the upgrade moves your vault from topics to thre
 - The canvas is replaced with the overview canvas, and `HeyPocket Topics.base` moves to the trash unless you edited it. `HeyPocket Threads.base` takes its place.
 - A person note for yourself, a note for a first name that belongs to a full name, and notes for people you met only once move to the trash when they hold only generated content.
 
-Set **Your name** before the first sync after upgrading, then run **Resync all** once so existing notes get `meeting_type` and action items assigned to your name instead of "me" or a speaker label. Checked items stay checked. Later syncs change nothing when nothing in Pocket changed.
+Updating keeps your saved API key and keeps syncing with no action needed. Optionally set **Your name** after upgrading, then run **Resync all** once so existing notes get `meeting_type` and action items assigned to your name instead of "me" or a speaker label. Checked items stay checked. Later syncs change nothing when nothing in Pocket changed.
 
 ## Privacy and network
 
