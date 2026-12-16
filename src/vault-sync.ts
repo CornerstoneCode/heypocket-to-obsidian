@@ -151,13 +151,13 @@ export async function probePocketConnection(apiKey: string, signal?: AbortSignal
 
 const TEST_CONNECTION_WAIT_BUDGET_MS = 30_000;
 /** A background sync may wait out a long rate limit, since nobody is watching it. A sync you started waits less. */
-const BACKGROUND_WAIT_BUDGET_MS = 30 * 60_000;
+export const BACKGROUND_WAIT_BUDGET_MS = 30 * 60_000;
 
 /**
  * Tells the user about a pause, calmly. A sync you started shows every pause of five seconds or
  * more. A background sync shows only its first rate limit pause, and never the pacing pauses.
  */
-function waitNotifier(reason: VaultSyncOptions["reason"]): (event: WaitEvent) => void {
+export function waitNotifier(reason: VaultSyncOptions["reason"]): (event: WaitEvent) => void {
 	let shown = false;
 	return (event) => {
 		if (reason !== "manual" && (shown || event.kind === "pacing")) return;
@@ -695,7 +695,7 @@ async function readMindMapEntries(app: App, notesFolder: string, aliases: readon
 	return entries;
 }
 
-async function obsidianRequest(request: HttpRequest): Promise<HttpResponse> {
+export async function obsidianRequest(request: HttpRequest): Promise<HttpResponse> {
 	const response = await requestUrl({
 		url: request.url,
 		method: request.method,
@@ -714,7 +714,7 @@ async function obsidianRequest(request: HttpRequest): Promise<HttpResponse> {
  * path. An entry is trusted only when the file is still there and its own heypocket_id matches.
  * A missing file or a different id means the entry is stale, so it is dropped.
  */
-async function notesFromIndex(
+export async function notesFromIndex(
 	app: App,
 	noteIndex: NoteIndex,
 	wantedIds: readonly string[],
@@ -750,7 +750,7 @@ async function notesFromIndex(
  * other's tracking. A file that Obsidian has not indexed yet, such as a note a
  * peer device just delivered, is read directly so it is not created twice.
  */
-async function indexNotes(files: TFile[], app: App): Promise<ExistingNote[]> {
+export async function indexNotes(files: TFile[], app: App): Promise<ExistingNote[]> {
 	const notes: ExistingNote[] = [];
 	for (const file of files) {
 		const cache = app.metadataCache.getFileCache(file);
@@ -787,7 +787,7 @@ function frontmatterString(value: unknown): string | null {
 	return null;
 }
 
-async function ensureFolder(app: App, folder: string): Promise<void> {
+export async function ensureFolder(app: App, folder: string): Promise<void> {
 	const normalized = normalizePath(folder);
 	if (!normalized) return;
 	const parts = normalized.split("/");
@@ -803,7 +803,7 @@ async function ensureFolder(app: App, folder: string): Promise<void> {
 	}
 }
 
-function parentFolder(path: string): string {
+export function parentFolder(path: string): string {
 	const index = path.lastIndexOf("/");
 	return index === -1 ? "" : path.slice(0, index);
 }
@@ -816,18 +816,18 @@ function normalizeHeaders(headers: Record<string, string>): Record<string, strin
 	return result;
 }
 
-function errorMessage(error: unknown): string {
+export function errorMessage(error: unknown): string {
 	if (error instanceof PocketApiError) return error.message;
 	if (error instanceof Error && error.message.trim()) return error.message;
 	return "Unknown error";
 }
 
-function redact(message: string, apiKey: string): string {
+export function redact(message: string, apiKey: string): string {
 	if (!apiKey) return message;
 	return message.split(apiKey).join("pk_redacted");
 }
 
-function uniqueDuplicates(items: { id: string; paths: string[] }[]): { id: string; paths: string[] }[] {
+export function uniqueDuplicates(items: { id: string; paths: string[] }[]): { id: string; paths: string[] }[] {
 	const byId = new Map<string, { id: string; paths: string[] }>();
 	for (const item of items) {
 		if (!byId.has(item.id)) byId.set(item.id, { id: item.id, paths: [...item.paths].sort() });
@@ -835,7 +835,7 @@ function uniqueDuplicates(items: { id: string; paths: string[] }[]): { id: strin
 	return [...byId.values()];
 }
 
-function reportSync(
+export function reportSync(
 	result: {
 		created: number;
 		updated: number;

@@ -1,6 +1,6 @@
 # HeyPocket to Obsidian, synced automatically.
 
-HeyPocket Sync is a free, local-first Obsidian plugin. It turns every HeyPocket (Pocket AI) voice recording into a Markdown note with the summary, action items, and optional transcript, then links the people you meet and the threads that run through your meetings.
+HeyPocket Sync is a free, local-first Obsidian plugin. It turns every HeyPocket (Pocket AI) voice recording into a Markdown note with the summary, action items, and optional transcript, filed by local date, with decisions and action items first. Recurring meetings, projects found in your meeting titles, and the people you meet often each get their own note.
 
 It is free and open source under the MIT license. It is not affiliated with or endorsed by HeyPocket or Obsidian.
 
@@ -10,9 +10,9 @@ Install it from the community directory: https://community.obsidian.md/plugins/h
 
 1. Install the plugin. In Obsidian, open Settings, Community plugins, Browse, and search for HeyPocket Sync.
 2. Add your key and name. Create an API key in the Pocket app under Settings, Developer, API keys, paste it into the plugin settings, and enter your name. The key stays on your device.
-3. Run Sync now. Each recording becomes one note, and the next sync updates that same note. Completed action items stay checked, and unnamed speakers are labeled Speaker 1, Speaker 2, and so on.
+3. Run Sync now. Each recording becomes one note, filed by local date and time, and the next sync updates that same note. Completed action items stay checked, and unnamed speakers are labeled Speaker 1, Speaker 2, and so on.
 
-People and threads are ready from the first sync. The products, customers, and projects that recur across your meetings become thread notes with timelines and decisions, people you meet often get notes with the action items they own, and an overview canvas shows your top threads at a glance, with Bases tables of recordings, people, and threads. You can also link the day in your daily note or gather open tasks on one page.
+Series, projects, and people notes are ready from the first sync. A meeting held under the same title on two or more days gets a series note with every occurrence and its open follow-ups. Projects are found in meeting titles, and people you meet often get notes with the meetings you shared and the items they own. One action items note lists what is overdue, what is yours, and what is with others, and HeyPocket Meetings.base gives you a table of every meeting. Vaults that already use HeyPocket Sync keep their current layout until they preview and choose to switch.
 
 ## Privacy
 
@@ -36,9 +36,9 @@ No. The plugin runs inside Obsidian, and your device talks directly to Pocket's 
 
 Each recording's title, date, duration, tags, summary, and action items are imported, along with the assignee and due date when Pocket provides them. The transcript, with speaker names, is included when you turn it on. Audio files are not downloaded.
 
-### Does it work with Obsidian Bases, Canvas, Graph View, and Daily Notes?
+### Does it work with Obsidian Bases, Graph View, and Daily Notes?
 
-Yes. Bases tables, Graph View links, and the overview canvas are on for new installs, and Daily Notes links are one toggle away. The plugin can write HeyPocket Recordings.base, HeyPocket People.base, and HeyPocket Threads.base tables for Bases, an overview canvas and person focus maps for Canvas, wikilinks that connect people, threads, and recordings in Graph View, and links to each day's recordings in your daily note. Opening the canvas requires the core Canvas plugin to be enabled.
+Yes. New installs get HeyPocket Meetings.base, a sortable table of every meeting with its date, type, series, projects, and people, and Graph View shows the links between meetings, series, projects, and people. Daily Notes links are one toggle away and add each day's meetings under a heading in that day's note.
 
 ### Will syncing again overwrite my edits or create duplicate notes?
 

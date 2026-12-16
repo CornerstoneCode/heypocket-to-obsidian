@@ -41,6 +41,9 @@ export function meetingTypeLabel(themeId: string | null | undefined): string {
 	const raw = (themeId ?? "").trim().toLowerCase();
 	if (!raw || raw === "auto_detect" || raw === "auto" || raw === "default") return "";
 	const known: Record<string, string> = {
+		one_on_one: "One on one",
+		"1_on_1": "One on one",
+		"1on1": "One on one",
 		it_technical_meeting: "Technical meeting",
 		it_project_team_meeting: "Project team meeting",
 		sales_discovery_call: "Sales discovery call",
@@ -48,15 +51,46 @@ export function meetingTypeLabel(themeId: string | null | undefined): string {
 	};
 	if (known[raw]) return known[raw] ?? "";
 	const words = raw.split(/[_\s-]+/).filter((word) => word.length > 0);
-	// Pocket theme ids start with a category, such as it_ or interview_. Drop it when a
-	// later word repeats it or when the rest still reads as a meeting type.
-	const trimmed = words.length > 2 ? words.slice(1) : words;
+	// Pocket theme ids can start with a category, such as it_ or interview_. Drop only a known
+	// category, so one_on_one stays One on one instead of losing its first word.
+	const trimmed = words.length > 1 && THEME_CATEGORIES.has(words[0] ?? "") ? words.slice(1) : words;
 	const unique = trimmed.filter((word, index) => trimmed.indexOf(word) === index);
 	const text = unique.join(" ");
 	return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
 }
 
-function headingKey(text: string): string {
+const THEME_CATEGORIES = new Set([
+	"it",
+	"sales",
+	"interview",
+	"hr",
+	"marketing",
+	"product",
+	"education",
+	"healthcare",
+	"medical",
+	"legal",
+	"finance",
+	"consulting",
+	"personal",
+	"general",
+	"business",
+	"engineering",
+]);
+
+/** True for a summary heading that starts a decisions section, such as Decision Log. */
+export function isDecisionHeading(text: string): boolean {
+	const key = headingKey(text);
+	return DECISION_HEADINGS.some((pattern) => pattern.test(key));
+}
+
+/** True for a summary heading that starts an open questions section. */
+export function isQuestionHeading(text: string): boolean {
+	const key = headingKey(text);
+	return QUESTION_HEADINGS.some((pattern) => pattern.test(key));
+}
+
+export function headingKey(text: string): string {
 	return text
 		.toLowerCase()
 		.replace(/&/g, " and ")

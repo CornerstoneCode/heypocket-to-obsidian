@@ -6,7 +6,7 @@ import {
 	type Recording,
 	type SummarizationPackage,
 } from "./types";
-import { parseUtcParts } from "./filename";
+import { parseLocalParts } from "./filename";
 import { extractDecisions, extractOpenQuestions, meetingTypeLabel } from "./sections";
 import { extractThreadCandidates } from "./threads";
 import {
@@ -160,14 +160,14 @@ export function recordingTitle(recording: Recording): string {
 	return fromSummary || "Untitled";
 }
 
+/** The recording's date in your local time zone, as YYYY-MM-DD. */
 export function recordingDate(recording: Recording): string | undefined {
-	return parseUtcParts(recordingTimestamp(recording))?.yyyy
-		? formatUtcDate(recordingTimestamp(recording))
-		: undefined;
+	return formatUtcDate(recordingTimestamp(recording));
 }
 
+/** YYYY-MM-DD in your local time zone. The name is kept for older callers. */
 export function formatUtcDate(iso: string | undefined): string | undefined {
-	const parts = parseUtcParts(iso);
+	const parts = parseLocalParts(iso);
 	if (!parts) return undefined;
 	return `${parts.yyyy}-${parts.mm}-${parts.dd}`;
 }

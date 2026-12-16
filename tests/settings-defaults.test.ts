@@ -204,6 +204,9 @@ vi.mock("obsidian", () => {
 		Notice,
 		Plugin,
 		PluginSettingTab,
+		Modal: class {
+			constructor(public app: unknown) {}
+		},
 		SecretComponent,
 		Setting,
 		TFile,
@@ -523,14 +526,15 @@ describe("settings copy", () => {
 
 	it("leads with quick setup and features, and keeps power-user options on a closed Advanced page", () => {
 		const { plugin } = createPlugin(null);
+		plugin.settings.layout = "classic";
 		const tab = new HeyPocketSettingTab(plugin.app, plugin);
 		const items = tab.getSettingDefinitions();
 		const headings = items.map((item) => ("heading" in item ? item.heading : "name" in item ? item.name : ""));
-		expect(headings).toEqual(["Quick setup", "Features", "Schedule and date range", "Advanced"]);
+		expect(headings).toEqual(["Quick setup", "Note layout", "Features", "Schedule and date range", "Advanced"]);
 		const ids = (item: SettingDefinitionItem | undefined) =>
 			item && "items" in item && Array.isArray(item.items) ? item.items.map((child) => ("id" in child ? child.id : "")) : [];
 		expect(ids(items[0])).toEqual(["api-key", "owner-name", "folder", "sync-now"]);
-		const advanced = items[3];
+		const advanced = items[4];
 		expect(advanced && "type" in advanced ? advanced.type : "").toBe("page");
 		const advancedGroups = advanced && "items" in advanced && Array.isArray(advanced.items) ? advanced.items : [];
 		expect(advancedGroups.map((item) => ("heading" in item ? item.heading : ""))).toEqual([
@@ -549,7 +553,7 @@ describe("settings copy", () => {
 
 	it("hides dependent options while their parent is off and shows one date input at a time", () => {
 		const { plugin } = createPlugin(null);
-		plugin.settings = { ...DEFAULT_SETTINGS };
+		plugin.settings = { ...DEFAULT_SETTINGS, layout: "classic" };
 		const tab = new HeyPocketSettingTab(plugin.app, plugin);
 		const all = flatten(tab.getSettingDefinitions());
 		const visible = (id: string): boolean => {
@@ -590,12 +594,13 @@ describe("settings copy", () => {
 
 	it("renders the pre-1.13 fallback with headings, hidden dependents, and a closed Advanced section", () => {
 		const { plugin } = createPlugin(null);
-		plugin.settings = { ...DEFAULT_SETTINGS };
+		plugin.settings = { ...DEFAULT_SETTINGS, layout: "classic" };
 		const tab = new HeyPocketSettingTab(plugin.app, plugin);
 		tab.display();
 		const headings = createdSettings.filter((setting) => setting.heading).map((setting) => setting.name);
 		expect(headings).toEqual([
 			"Quick setup",
+			"Note layout",
 			"Features",
 			"Schedule and date range",
 			"Custom note template",
@@ -619,10 +624,11 @@ describe("settings copy", () => {
 		const readme = readFileSync("README.md", "utf8");
 		expect(readme).toContain("| Sync on startup | on | Sync once after the workspace is ready. |");
 		expect(readme).toContain("| Auto-sync interval (minutes) | `30` | `0` turns the timer off. |");
-		expect(readme).toContain("| People and threads | on |");
+		expect(readme).toContain("| People and threads | off | Classic layout only.");
+		expect(readme).toContain("| Note layout | Structured notes |");
 		expect(readme).toContain("| Your name | empty | Recommended, never required.");
 		expect(readme).toContain("| Generate Obsidian Bases views | on |");
-		expect(readme).toContain("People and threads are on for new installs.");
+		expect(readme).toContain("The structured layout is on for new installs.");
 		expect(readme).toContain("<details>\n<summary>All settings and defaults</summary>");
 
 		const preview = readFileSync("docs/preview/readme.html", "utf8");
@@ -638,7 +644,9 @@ describe("settings copy", () => {
 		expect(settingsPreview).toContain('aria-checked="true" aria-label="Sync on startup"');
 		expect(settingsPreview).toContain("Minutes between syncs. Defaults to 30. Use 0 to turn auto-sync off.");
 		expect(settingsPreview).toContain('value="30" aria-label="Auto-sync interval"');
-		expect(settingsPreview).toContain('aria-checked="true" aria-label="People and threads"');
+		expect(settingsPreview).toContain('<div class="name">Structured notes</div>');
+		expect(settingsPreview).toContain('aria-checked="true" aria-label="Maintain action items rollup note"');
+		expect(settingsPreview).not.toContain("People and threads");
 		expect(settingsPreview).toContain('aria-label="Your name"');
 	});
 });
@@ -697,6 +705,7 @@ describe("1.4.0 power-user settings", () => {
 
 	it("explains every template placeholder and the new filters in settings", () => {
 		const { plugin } = createPlugin(null);
+		plugin.settings.layout = "classic";
 		const tab = new HeyPocketSettingTab(plugin.app, plugin);
 		const items = tab.getSettingDefinitions();
 		const help = description(items, "note-template");
@@ -757,5 +766,78 @@ describe("remembered note paths", () => {
 			await plugin.saveSettings();
 			expect((savedData.at(-1) as { noteIndex: Record<string, string> }).noteIndex).toEqual({});
 		}
+	});
+});
+
+describe("1.5.0 note layout", () => {
+	it("starts a new install on structured notes with one action items note and no mind map", async () => {
+		const { plugin } = createPlugin(null);
+		await plugin.loadSettings();
+		expect(plugin.settings.layout).toBe("structured");
+		expect(plugin.settings.enableActionItemsRollup).toBe(true);
+		expect(plugin.settings.enableMindMap).toBe(false);
+		expect(plugin.settings.peopleMinMeetings).toBe(3);
+	});
+
+	it("keeps every vault that already has settings on the classic layout with what it chose", async () => {
+		for (const data of [
+			{ folder: "Archive" },
+			{ enableMindMap: true, mindMapGraphLinks: true, enableActionItemsRollup: false, apiKeySecretName: "heypocket-api-key" },
+			{ apiKey: "pk_saved_plaintext", lookbackDays: 30 },
+		]) {
+			const { plugin } = createPlugin(data);
+			await plugin.loadSettings();
+			expect(plugin.settings.layout).toBe("classic");
+			expect(plugin.settings.enableActionItemsRollup).toBe(false);
+		}
+		const { plugin } = createPlugin({ enableMindMap: true });
+		await plugin.loadSettings();
+		expect(plugin.settings.enableMindMap).toBe(true);
+	});
+
+	it("keeps a saved layout and saves the structured sync state apart from the settings", async () => {
+		const { plugin } = createPlugin({
+			layout: "structured",
+			peopleHide: "Front desk",
+			peopleMinMeetings: 0,
+			structuredState: { lastSyncAt: "2026-12-10T18:00:00.000Z", emptyIds: { rec_empty: "2026-12-05T12:00:00Z", bad: 3 }, migrationPending: true },
+		});
+		await plugin.loadSettings();
+		expect(plugin.settings.layout).toBe("structured");
+		expect(plugin.settings.peopleHide).toBe("Front desk");
+		expect(plugin.settings.peopleMinMeetings).toBe(3);
+		expect((plugin.settings as unknown as Record<string, unknown>)["structuredState"]).toBeUndefined();
+		savedData.length = 0;
+		await plugin.saveSettings();
+		const saved = savedData.at(-1) as { structuredState: Record<string, unknown>; layout: string };
+		expect(saved.layout).toBe("structured");
+		expect(saved.structuredState).toEqual({
+			lastSyncAt: "2026-12-10T18:00:00.000Z",
+			emptyIds: { rec_empty: "2026-12-05T12:00:00Z" },
+			migrationPending: true,
+		});
+	});
+
+	it("shows the structured options and hides the classic ones on the structured layout", () => {
+		const { plugin } = createPlugin(null);
+		plugin.settings = { ...DEFAULT_SETTINGS, layout: "structured" };
+		const tab = new HeyPocketSettingTab(plugin.app, plugin);
+		const ids = flatten(tab.getSettingDefinitions()).map((item) => ("id" in item ? item.id : ""));
+		for (const id of ["layout-structured", "people-min-meetings", "people-hide", "project-aliases", "project-ignore", "action-items-rollup"]) {
+			expect(ids, id).toContain(id);
+		}
+		for (const id of ["layout-classic", "enable-mind-map", "mind-map-canvas", "thread-min-recordings", "note-template", "note-path-template"]) {
+			expect(ids, id).not.toContain(id);
+		}
+		plugin.settings = { ...DEFAULT_SETTINGS, layout: "classic" };
+		const classic = flatten(new HeyPocketSettingTab(plugin.app, plugin).getSettingDefinitions()).map((item) => ("id" in item ? item.id : ""));
+		expect(classic).toContain("layout-classic");
+		expect(classic).not.toContain("people-hide");
+	});
+
+	it("registers the switch command only for classic vaults", async () => {
+		const { plugin } = createPlugin({ folder: "HeyPocket" });
+		await plugin.onload();
+		expect(commands.map((command) => command.id)).toContain("switch-to-structured");
 	});
 });

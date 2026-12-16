@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HeyPocket to Obsidian: Free HeyPocket Sync Plugin for Pocket AI Recordings</title>
-  <meta name="description" content="Free Obsidian plugin that syncs HeyPocket (Pocket AI) voice recordings into Markdown notes with summaries, action items, transcripts, and a graph of the people you meet and the threads across your meetings.">
+  <meta name="description" content="Free Obsidian plugin that syncs HeyPocket (Pocket AI) voice recordings into Markdown notes filed by date, with decisions and action items first, organized by recurring series, projects found in meeting titles, and people.">
   <meta name="author" content="Mike Gotfryd">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="theme-color" content="#0e1014">
@@ -12,20 +12,20 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <meta property="og:site_name" content="HeyPocket Sync for Obsidian">
   <meta property="og:title" content="HeyPocket to Obsidian: Free HeyPocket Sync Plugin for Pocket AI Recordings">
-  <meta property="og:description" content="Sync HeyPocket (Pocket AI) voice recordings into Obsidian as Markdown notes with summaries, action items, transcripts, and a graph of the people you meet and the threads across your meetings. Free, local-first, MIT license.">
+  <meta property="og:description" content="Sync HeyPocket (Pocket AI) voice recordings into Obsidian as Markdown notes filed by date, with decisions and action items first, organized by recurring series, projects, and people, plus one action items note. Free, local-first, MIT license.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://cornerstonecode.github.io/heypocket-to-obsidian/">
   <meta property="og:image" content="https://cornerstonecode.github.io/heypocket-to-obsidian/social-preview.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
-  <meta property="og:image:alt" content="HeyPocket Sync for Obsidian. Free, local, zero dependencies, MIT. Mind Map, Obsidian Bases, Daily Notes, and Action Items.">
+  <meta property="og:image:alt" content="HeyPocket Sync for Obsidian. Free, local, zero dependencies, MIT. Series, projects, people, and action items.">
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="HeyPocket to Obsidian: Free HeyPocket Sync Plugin for Pocket AI Recordings">
-  <meta name="twitter:description" content="Sync HeyPocket (Pocket AI) voice recordings into Obsidian as Markdown notes with summaries, action items, transcripts, and a graph of the people you meet and the threads across your meetings. Free, local-first, MIT license.">
+  <meta name="twitter:description" content="Sync HeyPocket (Pocket AI) voice recordings into Obsidian as Markdown notes filed by date, with decisions and action items first, organized by recurring series, projects, and people, plus one action items note. Free, local-first, MIT license.">
   <meta name="twitter:image" content="https://cornerstonecode.github.io/heypocket-to-obsidian/social-preview.png">
-  <meta name="twitter:image:alt" content="HeyPocket Sync for Obsidian. Free, local, zero dependencies, MIT. Mind Map, Obsidian Bases, Daily Notes, and Action Items.">
+  <meta name="twitter:image:alt" content="HeyPocket Sync for Obsidian. Free, local, zero dependencies, MIT. Series, projects, people, and action items.">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -48,26 +48,26 @@
           "https://github.com/CornerstoneCode/heypocket-to-obsidian",
           "https://community.obsidian.md/plugins/heypocket-sync"
         ],
-        "softwareVersion": "1.4.3",
+        "softwareVersion": "1.5.0",
         "softwareRequirements": "Obsidian 1.5.0 or later and a HeyPocket (Pocket AI) account with an API key",
-        "description": "HeyPocket Sync is a free, MIT-licensed Obsidian plugin that syncs HeyPocket (Pocket AI) voice recordings into Markdown notes with summaries, action items, optional transcripts, and a knowledge graph of the people you meet and the threads across your meetings. It runs locally inside Obsidian on desktop and mobile.",
+        "description": "HeyPocket Sync is a free, MIT-licensed Obsidian plugin that syncs HeyPocket (Pocket AI) voice recordings into Markdown notes filed by local date, with decisions and action items first, and organizes them by recurring series, projects found in meeting titles, and people. It runs locally inside Obsidian on desktop and mobile.",
         "image": "https://cornerstonecode.github.io/heypocket-to-obsidian/social-preview.png",
         "screenshot": [
-          "https://cornerstonecode.github.io/heypocket-to-obsidian/screenshots/person-hub.png",
-          "https://cornerstonecode.github.io/heypocket-to-obsidian/screenshots/mind-map-canvas.png",
-          "https://cornerstonecode.github.io/heypocket-to-obsidian/screenshots/focus-map.png",
-          "https://cornerstonecode.github.io/heypocket-to-obsidian/screenshots/graph-view.png",
-          "https://cornerstonecode.github.io/heypocket-to-obsidian/screenshots/bases-view.png",
-          "https://cornerstonecode.github.io/heypocket-to-obsidian/screenshots/synced-note.png"
+          "https://cornerstonecode.github.io/heypocket-to-obsidian/screenshots/structured-meeting.png",
+          "https://cornerstonecode.github.io/heypocket-to-obsidian/screenshots/structured-series-project.png",
+          "https://cornerstonecode.github.io/heypocket-to-obsidian/screenshots/structured-person.png",
+          "https://cornerstonecode.github.io/heypocket-to-obsidian/screenshots/structured-switch.png"
         ],
         "featureList": [
-          "One Markdown note per HeyPocket recording with summary, action items, and optional transcript",
-          "People and threads knowledge graph with an overview canvas, person focus maps, and Graph View links",
-          "Obsidian Bases table of recordings (HeyPocket Recordings.base)",
+          "One Markdown note per HeyPocket recording, filed by local date and time, with decisions and action items first",
+          "Series notes for recurring meetings, with every occurrence in order and open follow-ups",
+          "Project notes found in meeting titles, with no setup required",
+          "People notes for named speakers you meet in three or more meetings",
+          "One action items note with overdue items, your items, and items with others",
+          "Separate transcript notes",
+          "Obsidian Bases table of meetings (HeyPocket Meetings.base)",
           "Daily Note linking",
-          "Action items rollup with Obsidian Tasks due dates",
-          "Speaker alias mapping",
-          "Custom path templates and include or exclude tag filters",
+          "Opt-in switch with a preview for vaults that use the earlier layout",
           "Auto-sync on startup and every 30 minutes by default",
           "Local-first with no servers and no telemetry",
           "Idempotent sync that never creates duplicate notes",
@@ -141,10 +141,10 @@
           },
           {
             "@type": "Question",
-            "name": "Does it work with Obsidian Bases, Canvas, Graph View, and Daily Notes?",
+            "name": "Does it work with Obsidian Bases, Graph View, and Daily Notes?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Bases tables, Graph View links, and the overview canvas are on for new installs, and Daily Notes links are one toggle away. The plugin can write HeyPocket Recordings.base, HeyPocket People.base, and HeyPocket Threads.base tables for Bases, an overview canvas and person focus maps for Canvas, wikilinks that connect people, threads, and recordings in Graph View, and links to each day's recordings in your daily note. Opening the canvas requires the core Canvas plugin to be enabled."
+              "text": "Yes. New installs get HeyPocket Meetings.base, a sortable table of every meeting with its date, type, series, projects, and people, and Graph View shows the links between meetings, series, projects, and people. Daily Notes links are one toggle away and add each day's meetings under a heading in that day's note."
             }
           },
           {
@@ -322,9 +322,14 @@
     .note h2 { font-size: 1.25rem; margin: 0 0 0.8rem; letter-spacing: -0.02em; }
     .note h3 { font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--purple); margin: 0.9rem 0 0.35rem; font-weight: 650; }
     .note p { margin: 0; color: var(--muted); }
+    .note p.ctx { font-size: 0.9rem; line-height: 1.5; }
+    .note p.ctx strong { color: var(--text); font-weight: 600; }
+    .note .wl { color: #c4b5fd; }
+    .decisions { margin: 0; padding-left: 1.1rem; color: var(--text); }
     .tasks { list-style: none; padding: 0; margin: 0; }
     .tasks li { display: flex; gap: 0.55rem; align-items: flex-start; margin: 0.35rem 0; color: var(--text); }
-    .due { color: var(--faint); }
+    .due { color: var(--faint); white-space: nowrap; margin-left: auto; font-size: 0.86rem; padding-top: 0.1rem; }
+    .note .owner { color: var(--faint); }
     .box {
       width: 14px; height: 14px; margin-top: 0.2rem; flex: none;
       border: 1.5px solid #7dcec2; border-radius: 3px;
@@ -497,7 +502,7 @@
         <div>
           <p class="eyebrow">Free Obsidian plugin · MIT license</p>
           <h1 id="hero-title">HeyPocket to Obsidian, synced automatically.</h1>
-          <p class="lede">HeyPocket Sync is a free, local-first Obsidian plugin. It turns every HeyPocket (Pocket AI) voice recording into a Markdown note with the summary, action items, and optional transcript, then links the people you meet and the threads that run through your meetings.</p>
+          <p class="lede">HeyPocket Sync is a free, local-first Obsidian plugin. It turns every HeyPocket (Pocket AI) voice recording into a Markdown note with the summary, action items, and optional transcript, filed by local date, with decisions and action items first. Recurring meetings, projects found in your meeting titles, and the people you meet often each get their own note.</p>
           <div class="actions">
             <a class="btn primary" href="https://community.obsidian.md/plugins/heypocket-sync">Install from Community Plugins</a>
             <a class="btn ghost" href="https://github.com/CornerstoneCode/heypocket-to-obsidian">View on GitHub</a>
@@ -510,7 +515,7 @@
             <div class="rec-card">
               <span class="wave"><i></i><i></i><i></i><i></i></span>
               <strong>Pocket</strong>
-              <span>Team standup</span>
+              <span>Orion go or no go</span>
             </div>
             <svg class="connector" viewBox="0 0 90 180">
               <defs>
@@ -523,119 +528,105 @@
             </svg>
           </div>
           <article class="note">
-            <div class="note-top"><span class="dots"><span></span><span></span><span></span></span> 2026-02-17 Team Standup</div>
-            <h2>Team Standup</h2>
-            <h3>Summary</h3>
-            <p>Ship Friday's build. Review the open questions first.</p>
+            <div class="note-top"><span class="dots"><span></span><span></span><span></span></span> 2026-12-08 1000 Orion go or no go</div>
+            <h2>Orion go or no go</h2>
+            <p class="ctx"><strong>Tue 2026-12-08, 10:00, 45 min.</strong> Project: <span class="wl">Orion</span>.<br>With <span class="wl">Maya Lin</span>, <span class="wl">Alex Rivera</span>, <span class="wl">Samira Patel</span>.</p>
+            <h3>Decisions</h3>
+            <ul class="decisions">
+              <li>Orion beta is a go for February 2.</li>
+            </ul>
             <h3>Action items</h3>
             <ul class="tasks">
-              <li><span class="box"></span> Ship v2 by Friday <span class="due">📅 2026-02-20</span></li>
-              <li><span class="box done"></span> Send the recap</li>
+              <li><span class="box"></span> <span>Plan the Orion beta webinar <span class="owner">(Alex Rivera)</span></span> <span class="due">📅 2026-12-15</span></li>
+              <li><span class="box"></span> <span>Write the Orion beta announcement <span class="owner">(Lena Fischer)</span></span> <span class="due">📅 2026-12-11</span></li>
             </ul>
-            <h3>Connections</h3>
-            <p>Alice, Key Decisions, meeting</p>
+            <h3>Summary</h3>
+            <p>Orion is a go for the February beta. The Kestrel API and onboarding are ready.</p>
           </article>
         </div>
       </section>
 
       <section id="features" aria-labelledby="features-title">
         <h2 class="sec" id="features-title">What lands in your vault</h2>
-        <p class="sec-lede">Each recording is one Markdown note. People and thread notes, a Decisions note, Graph View links, and Obsidian Bases tables are ready from the first sync, and daily note links and a rollup of open tasks are one toggle away. The plugin has no runtime dependencies, and the mind map needs no third-party plugin.</p>
+        <p class="sec-lede">Each recording is one Markdown note, filed by local date and time. Series, project, and people notes, one action items note, and an Obsidian Bases table are ready from the first sync, with no setup. The plugin has no runtime dependencies and needs no third-party plugin.</p>
         <div class="vault">
           <article class="feature">
-            <div class="kicker">Canvas and graph</div>
-            <h3>Threads and people</h3>
-            <p>The products, customers, and projects that recur across meetings become thread notes with a timeline and the decisions made. People you meet often get notes with shared threads and the action items they own. An overview canvas shows it all at a glance. Extraction runs on your device.</p>
+            <div class="kicker">Meeting notes</div>
+            <h3>Decisions and action items first</h3>
+            <p>Each note opens with when the meeting happened, its series or project, and who was there. Decisions and action items come next, then open questions and the summary. Notes are filed by year and month and named with the local date and time.</p>
           </article>
           <article class="feature">
-            <div class="kicker">Table view</div>
-            <h3>Obsidian Bases</h3>
-            <p>HeyPocket Recordings.base lists each recording with its date, duration, meeting type, tags, and last update. People and Threads bases sort by meetings, open action items, or latest meeting.</p>
+            <div class="kicker">Recurring meetings</div>
+            <h3>Series</h3>
+            <p>A meeting held under the same title on two or more days, such as a daily standup or a weekly one on one, gets a series note. It lists every occurrence in order and the follow-ups still open.</p>
           </article>
           <article class="feature">
-            <div class="kicker">Daily notes</div>
-            <h3>Daily Note linking</h3>
-            <p>Recordings from that day can appear under a heading you choose. The link is added once. The rest of the daily note stays as you wrote it.</p>
+            <div class="kicker">From meeting titles</div>
+            <h3>Projects</h3>
+            <p>A product, customer, or project name that recurs in different meeting titles on two or more days becomes a project note with its meetings, open follow-ups, and recent decisions. Projects come from titles only, never from summary text.</p>
           </article>
           <article class="feature">
-            <div class="kicker">Tasks</div>
-            <h3>Action Items rollup</h3>
-            <p>Open tasks and open questions gather on one page, grouped by recording, newest first, with a link back to each note. Due dates can use the Obsidian Tasks calendar format.</p>
+            <div class="kicker">People</div>
+            <h3>People you meet often</h3>
+            <p>A named speaker you meet in three or more meetings gets a people note with your shared meetings and the items they own. Unnamed speakers such as Speaker 1 never get one, and you can hide anyone.</p>
           </article>
         </div>
         <div class="vault three">
           <article class="feature">
-            <div class="kicker">People</div>
-            <h3>Speaker alias mapping</h3>
-            <p>Map a Pocket speaker to a note you already have, such as People/Maya Lin. The generated section lives between markers inside that note, the rest stays yours, and no second people note is created.</p>
+            <div class="kicker">Tasks</div>
+            <h3>One action items note</h3>
+            <p>Every open item in one place: overdue first, then yours, then everyone else\'s, with owners and Obsidian Tasks due dates. Check an item there and the next sync checks it in its meeting note.</p>
           </article>
           <article class="feature">
-            <div class="kicker">Filing</div>
-            <h3>Custom paths and tag filters</h3>
-            <p>New notes follow a path template with year, month, day, date, title, and id. Include and exclude tags decide which recordings sync.</p>
+            <div class="kicker">Table view</div>
+            <h3>Obsidian Bases</h3>
+            <p>HeyPocket Meetings.base lists each meeting with its date, type, series, projects, and people. Sort, filter, and group it like any Base.</p>
           </article>
           <article class="feature">
-            <div class="kicker">Schedule</div>
-            <h3>Auto-sync</h3>
-            <p>Sync runs when Obsidian opens, then every 30 minutes. Set the interval to 0 to turn the timer off. The status bar shows syncing, the local time, or a failure.</p>
+            <div class="kicker">Existing vaults</div>
+            <h3>Switch when you choose</h3>
+            <p>Vaults that already use HeyPocket Sync keep their current layout. A preview shows what would move before anything changes. Notes move by recording id, older generated notes go to an archive folder, and nothing is deleted.</p>
           </article>
         </div>
       </section>
-
       <section id="screenshots" aria-labelledby="screenshots-title">
-        <h2 class="sec" id="screenshots-title">See what runs through your meetings</h2>
-        <p class="sec-lede">Every recording links the people in it to the threads it touches. Over a few weeks of meetings, that becomes a map of what is moving, who owns it, and what was decided.</p>
+        <h2 class="sec" id="screenshots-title">See your meetings, organized</h2>
+        <p class="sec-lede">Every meeting links only to its series, its projects, and the people who were there. Over a few weeks of meetings, that shows what is moving, who owns it, and what was decided.</p>
         <div class="shots">
           <figure class="shot lead">
-            <a href="screenshots/mind-map-canvas.png"><img src="screenshots/mind-map-canvas.png" width="1440" height="900" loading="lazy" decoding="async" alt="HeyPocket overview canvas in Obsidian with one column per thread, such as Orion Launch, Kestrel API, and Nimbus Pilot, each listing its most recent meetings with the date, the people, and the key decision or open question"></a>
+            <a href="screenshots/structured-meeting.png"><img src="screenshots/structured-meeting.png" width="1600" height="900" loading="lazy" decoding="async" alt="A HeyPocket meeting note in Obsidian with its date, duration, project, and people on one line, then decisions and action items, beside the HeyPocket Action Items note listing overdue items with owners, due dates, and links back to each meeting"></a>
             <figcaption>
-              <div class="kicker">Overview canvas</div>
-              <h3>Your top threads, side by side</h3>
-              <p>Each column is a thread with its latest meetings and the decision or open question from each one. Small enough to read on a phone.</p>
+              <div class="kicker">Meeting note and action items</div>
+              <h3>What was decided, and what is still open</h3>
+              <p>Decisions and action items come before the summary. The action items note lists overdue items with owners, due dates, and a link back to each meeting.</p>
             </figcaption>
           </figure>
           <figure class="shot">
-            <a href="screenshots/person-hub.png"><img src="screenshots/person-hub.png" width="1440" height="900" loading="lazy" decoding="async" alt="Obsidian person note for Maya Lin created by HeyPocket Sync, listing the threads she works on with meeting counts, her frequent collaborators, and the open action items assigned to her, beside a local graph of her threads and meetings"></a>
+            <a href="screenshots/structured-series-project.png"><img src="screenshots/structured-series-project.png" width="1600" height="900" loading="lazy" decoding="async" alt="A HeyPocket series note for Daily Standup listing each occurrence in date order with open follow-ups, beside a project note for Orion listing its meetings, open follow-ups, and recent decisions"></a>
             <figcaption>
-              <div class="kicker">Person note and local graph</div>
-              <h3>Who you work with, on what</h3>
-              <p>Shared threads with meeting counts, frequent collaborators, and the action items each person owns.</p>
+              <div class="kicker">Series and projects</div>
+              <h3>Recurring meetings and projects, in order</h3>
+              <p>A series lists every occurrence in date order with open follow-ups. A project gathers the meetings whose titles name it, with follow-ups and recent decisions.</p>
             </figcaption>
           </figure>
           <figure class="shot">
-            <a href="screenshots/focus-map.png"><img src="screenshots/focus-map.png" width="1440" height="900" loading="lazy" decoding="async" alt="HeyPocket focus map canvas for Maya Lin, with her name in the center, her threads on the left, and her open items, recent decisions, and latest meetings on the right"></a>
+            <a href="screenshots/structured-person.png"><img src="screenshots/structured-person.png" width="1600" height="900" loading="lazy" decoding="async" alt="A HeyPocket people note for Alex Rivera listing the meetings Alex attended, newest first, beside the series note for a recurring one on one"></a>
             <figcaption>
-              <div class="kicker">Person focus map</div>
-              <h3>Ready for your next one on one</h3>
-              <p>One command builds a canvas with a person's threads, open items, recent decisions, and latest meetings.</p>
+              <div class="kicker">People</div>
+              <h3>Every meeting you shared</h3>
+              <p>Each person you meet often has a note with your shared meetings, newest first, next to the series for your recurring one on one.</p>
             </figcaption>
           </figure>
           <figure class="shot">
-            <a href="screenshots/graph-view.png"><img src="screenshots/graph-view.png" width="1440" height="900" loading="lazy" decoding="async" alt="Obsidian Graph View of synced HeyPocket recordings with people, threads, and meetings as connected nodes, showing which people share which threads"></a>
+            <a href="screenshots/structured-switch.png"><img src="screenshots/structured-switch.png" width="1600" height="900" loading="lazy" decoding="async" alt="The Switch to structured notes preview in Obsidian, showing how many meeting notes move, how many older generated notes are archived, and example moves from the old file names to the new dated paths"></a>
             <figcaption>
-              <div class="kicker">Graph View</div>
-              <h3>The whole vault at once</h3>
-              <p>People who work on the same thread sit close together.</p>
-            </figcaption>
-          </figure>
-          <figure class="shot">
-            <a href="screenshots/bases-view.png"><img src="screenshots/bases-view.png" width="1440" height="900" loading="lazy" decoding="async" alt="HeyPocket Threads.base and HeyPocket People.base open in Obsidian Bases, listing threads with meeting counts, key people, and latest meeting, and people with meeting counts, top threads, open action items, and last meeting date"></a>
-            <figcaption>
-              <div class="kicker">Obsidian Bases</div>
-              <h3>Threads and people in one view</h3>
-              <p>Meeting counts, key people, and latest meeting for each thread, plus top threads and open action items for each person.</p>
-            </figcaption>
-          </figure>
-          <figure class="shot">
-            <a href="screenshots/synced-note.png"><img src="screenshots/synced-note.png" width="1440" height="900" loading="lazy" decoding="async" alt="Synced HeyPocket recording note in Obsidian with frontmatter properties including the meeting type, a summary, action items with owners and due dates, and a Connections section linking people and threads"></a>
-            <figcaption>
-              <div class="kicker">Synced note</div>
-              <h3>One structured note per recording</h3>
-              <p>Properties including the meeting type, the summary, action items with owners and due dates, and links to the people and threads in it.</p>
+              <div class="kicker">Switching an existing vault</div>
+              <h3>Preview before anything moves</h3>
+              <p>The preview counts the notes that move and shows example paths. Your own text, extra properties, and checked items stay as they are.</p>
             </figcaption>
           </figure>
         </div>
-        <p class="shots-note">Captured in Obsidian 1.15.1. The vault is a sample with made-up people, products, and meetings.</p>
+        <p class="shots-note">The vault is a sample with made-up people, products, and meetings.</p>
       </section>
 
       <section id="how" aria-labelledby="how-title">
@@ -654,7 +645,7 @@
           <li>
             <div class="num">03</div>
             <h3>Run Sync now</h3>
-            <p>Each recording becomes one note in the folder you choose, and the next sync updates that same note. Completed action items stay checked, and unnamed speakers are labeled Speaker 1, Speaker 2, and so on.</p>
+            <p>Each recording becomes one note, filed by local date and time, and the next sync updates that same note. Completed action items stay checked, and unnamed speakers are labeled Speaker 1, Speaker 2, and so on.</p>
           </li>
         </ol>
       </section>
@@ -679,8 +670,8 @@
             <p>No subscription, no paid tier, and no automation service in between. Read the code, or just install it and use it.</p>
           </article>
           <article class="benefit">
-            <h3>A map of what you talk about</h3>
-            <p>Threads, people, and decisions are linked in your vault. It is built on your device and ready from the first sync.</p>
+            <h3>Organized by series, project, and person</h3>
+            <p>Recurring meetings, projects, and people are linked in your vault. It is built on your device and ready from the first sync.</p>
           </article>
         </div>
       </section>
@@ -711,8 +702,8 @@
           <p>Each recording's title, date, duration, tags, summary, and action items are imported, along with the assignee and due date when Pocket provides them. The transcript, with speaker names, is included when you turn it on. Audio files are not downloaded.</p>
         </details>
         <details>
-          <summary>Does it work with Obsidian Bases, Canvas, Graph View, and Daily Notes?</summary>
-          <p>Yes. Bases tables, Graph View links, and the overview canvas are on for new installs, and Daily Notes links are one toggle away. The plugin can write HeyPocket Recordings.base, HeyPocket People.base, and HeyPocket Threads.base tables for Bases, an overview canvas and person focus maps for Canvas, wikilinks that connect people, threads, and recordings in Graph View, and links to each day's recordings in your daily note. Opening the canvas requires the core Canvas plugin to be enabled.</p>
+          <summary>Does it work with Obsidian Bases, Graph View, and Daily Notes?</summary>
+          <p>Yes. New installs get HeyPocket Meetings.base, a sortable table of every meeting with its date, type, series, projects, and people, and Graph View shows the links between meetings, series, projects, and people. Daily Notes links are one toggle away and add each day's meetings under a heading in that day's note.</p>
         </details>
         <details>
           <summary>Will syncing again overwrite my edits or create duplicate notes?</summary>

@@ -113,94 +113,79 @@
       display: block;
     }
     .dots i:first-child { background: #7dcec2; }
-    .map {
-      position: relative;
-      height: 268px;
+    .note {
+      padding: 18px 22px 16px;
       background-color: #141820;
-      background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
       background-size: 16px 16px;
     }
-    .map svg {
-      position: absolute;
-      inset: 0;
-      width: 560px;
-      height: 268px;
-    }
-    .node {
-      position: absolute;
-      z-index: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 3px;
-      padding: 0 12px;
-      box-sizing: border-box;
-      border-radius: 10px;
-      background: #1c2030;
-      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.32);
-    }
-    .node .kind {
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      line-height: 1;
-    }
-    .node strong {
-      font-size: 16px;
+    .note h2 {
+      margin: 0 0 8px;
+      font-size: 21px;
       font-weight: 600;
       letter-spacing: -0.02em;
-      line-height: 1.1;
-      color: #f4f1ea;
     }
-    .topic { left: 196px; top: 52px; width: 168px; height: 58px; border: 2px solid #A88BFA; }
-    .topic .kind { color: #c4b5fd; }
-    .recording { left: 192px; top: 146px; width: 176px; height: 70px; border: 2px solid #1a9a86; }
-    .recording .kind { color: #7dcec2; }
-    .tag { left: 20px; top: 153px; width: 132px; height: 56px; border: 2px solid #6FBFB4; }
-    .tag .kind { color: #b7ebe4; }
-    .people { left: 408px; top: 153px; width: 132px; height: 56px; border: 2px solid #9eb4c2; }
-    .people .kind { color: #d5dee4; }
-    .snippet {
+    .ctx {
+      margin: 0 0 4px;
+      color: #b7b3ae;
+      font-size: 14.5px;
+      line-height: 1.45;
+    }
+    .link { color: #c4b5fd; }
+    .h {
+      margin: 14px 0 5px;
+      font-size: 15px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+    .li {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 4px 0;
+      color: #e4e0d8;
+      font-size: 14.5px;
+      line-height: 1.4;
+    }
+    .bullet { width: 5px; height: 5px; border-radius: 50%; background: #8e8a86; flex: none; }
+    .box {
+      width: 13px;
+      height: 13px;
+      border-radius: 3px;
+      border: 1.5px solid #6f7484;
+      flex: none;
+      box-sizing: border-box;
+    }
+    .owner { color: #9a968f; }
+    .due { margin-left: auto; color: #7dcec2; font-variant-numeric: tabular-nums; font-size: 13.5px; }
+    .groups {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1.25fr 1fr 1fr;
       background: #12151c;
       border-top: 1px solid rgba(255, 255, 255, 0.06);
     }
-    .col { padding: 14px 16px 16px; }
+    .col { padding: 13px 16px 15px; }
     .col + .col { border-left: 1px solid rgba(255, 255, 255, 0.06); }
     .k {
-      margin: 0 0 6px;
-      color: #A88BFA;
+      margin: 0 0 7px;
       font-size: 11px;
       font-weight: 600;
       letter-spacing: 0.12em;
       text-transform: uppercase;
     }
-    .file {
-      margin: 0 0 8px;
-      font-size: 14px;
-      font-weight: 600;
-      letter-spacing: -0.015em;
-      color: #f4f1ea;
-    }
+    .series .k { color: #7dcec2; }
+    .project .k { color: #c4b5fd; }
+    .people .k { color: #9eb4c2; }
     .tr {
       display: flex;
       justify-content: space-between;
-      gap: 12px;
-      font-size: 14px;
-      line-height: 1.45;
-      color: #e4e0d8;
-    }
-    .md {
-      font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 13px;
+      gap: 10px;
+      font-size: 13.5px;
       line-height: 1.55;
       color: #e4e0d8;
       white-space: nowrap;
     }
-    .hash { color: #A88BFA; font-weight: 600; }
-    .wikilink { color: #c4b5fd; }
+    .tr span + span { color: #9a968f; font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
@@ -213,61 +198,47 @@
     <p class="value">Free, local, zero dependencies. MIT.</p>
     <div class="pills">
       <div class="pill-row">
-        <span class="pill">Mind Map (Canvas + Graph)</span>
-        <span class="pill">Obsidian Bases</span>
+        <span class="pill">Series</span>
+        <span class="pill">Projects</span>
+        <span class="pill">People</span>
       </div>
       <div class="pill-row">
-        <span class="pill">Daily Notes</span>
-        <span class="pill">Action Items</span>
+        <span class="pill">Action items</span>
+        <span class="pill">Obsidian Bases</span>
       </div>
     </div>
   </div>
   <article class="frame">
     <div class="chrome">
       <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-      <svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true">
-        <rect x="1.2" y="1.2" width="12.6" height="12.6" rx="2.2" fill="none" stroke="#8e8a86" stroke-width="1.2"/>
-        <circle cx="4.4" cy="10" r="1.15" fill="#6FBFB4"/>
-        <circle cx="10.6" cy="5" r="1.15" fill="#A88BFA"/>
-        <path d="M5.3 9.2 L9.6 5.7" stroke="#8e8a86" stroke-width="1.1" stroke-linecap="round"/>
-      </svg>
-      <span>HeyPocket Mind Map.canvas</span>
+      <span>Meetings / 2026 / 2026-12 / 2026-12-08 1000 Orion go or no go</span>
     </div>
-    <div class="map">
-      <svg viewBox="0 0 560 268" aria-hidden="true">
-        <path d="M280 110 L280 146" stroke="#A88BFA" stroke-width="2.25" stroke-linecap="round" fill="none"/>
-        <path d="M152 181 L192 181" stroke="#6FBFB4" stroke-width="2.25" stroke-linecap="round" fill="none"/>
-        <path d="M368 181 L408 181" stroke="#9eb4c2" stroke-width="2.25" stroke-linecap="round" fill="none"/>
-      </svg>
-      <div class="node topic">
-        <span class="kind">Thread</span>
-        <strong>Orion</strong>
-      </div>
-      <div class="node recording">
-        <span class="kind">Recording</span>
-        <strong>Orion go or no go</strong>
-      </div>
-      <div class="node tag">
-        <span class="kind">Tag</span>
-        <strong>launch</strong>
-      </div>
-      <div class="node people">
-        <span class="kind">People</span>
-        <strong>Maya Lin</strong>
-      </div>
+    <div class="note">
+      <h2>2026-12-08 1000 Orion go or no go</h2>
+      <p class="ctx"><strong>Tue 2026-12-08, 10:00, 45 min.</strong> Project: <span class="link">Orion</span>.</p>
+      <p class="ctx">With <span class="link">Maya Lin</span>, <span class="link">Alex Rivera</span>, <span class="link">Samira Patel</span>.</p>
+      <div class="h">Decisions</div>
+      <div class="li"><span class="bullet"></span>Orion beta is a go for February 2.</div>
+      <div class="li"><span class="bullet"></span>HelioSync export stays limited to Nimbus during the beta.</div>
+      <div class="h">Action items</div>
+      <div class="li"><span class="box"></span>Plan the Orion beta webinar <span class="owner">(Alex Rivera)</span><span class="due">2026-12-15</span></div>
+      <div class="li"><span class="box"></span>Write the Orion beta announcement <span class="owner">(Lena Fischer)</span><span class="due">2026-12-11</span></div>
     </div>
-    <div class="snippet">
-      <div class="col">
-        <p class="k">Obsidian Bases</p>
-        <p class="file">HeyPocket Recordings.base</p>
-        <div class="tr"><span>Orion go or no go</span><span>2026-12-08</span></div>
+    <div class="groups">
+      <div class="col series">
+        <p class="k">Series</p>
+        <div class="tr"><span>Daily Standup</span><span>10</span></div>
+        <div class="tr"><span>Weekly team sync</span><span>2</span></div>
       </div>
-      <div class="col">
-        <p class="k">Synced note</p>
-        <div class="md"><span class="hash">##</span> Connections</div>
-        <div class="md">People: <span class="wikilink">[[Maya Lin]]</span></div>
-        <div class="md">Threads: <span class="wikilink">[[Orion]]</span></div>
-        <div class="md">Tags: <span class="wikilink">[[launch]]</span></div>
+      <div class="col project">
+        <p class="k">Projects</p>
+        <div class="tr"><span>Orion</span><span>3</span></div>
+        <div class="tr"><span>Kestrel</span><span>2</span></div>
+      </div>
+      <div class="col people">
+        <p class="k">People</p>
+        <div class="tr"><span>Alex Rivera</span><span>21</span></div>
+        <div class="tr"><span>Maya Lin</span><span>17</span></div>
       </div>
     </div>
   </article>
