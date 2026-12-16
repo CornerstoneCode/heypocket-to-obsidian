@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.3 - 2026-12-14
+
+### Rate limits and outages
+
+- When HeyPocket answers 429 (too many requests), the sync now waits the time HeyPocket names, from `Retry-After` (seconds or a date) or `x-ratelimit-reset`, and then carries on with the same recording. Before, a 429 was retried only a few times, never waited longer than 60 seconds, and then the recording was skipped.
+- Without a named time, the wait doubles from one second up to 60 seconds, with a little randomness so devices do not retry in step.
+- A 502, 503, or 504 is handled the same way, honoring `Retry-After` when HeyPocket sends it.
+- A sync you start waits up to 10 minutes in total. Startup and scheduled syncs wait up to 30 minutes. If the limit lasts longer, the sync keeps every note it already fetched, says how many recordings are waiting, and the next sync continues from there. Notes are matched by recording id, so nothing is duplicated.
+- Waits of five seconds or more show a short notice, for example "HeyPocket asked us to slow down, resuming in 45s." Scheduled syncs show it once.
+- Turning the plugin off, or closing Obsidian, ends a wait immediately.
+- A 401 or 403 stops the sync at once with a clear message. Before, a rejected key was tried again for every recording.
+- Test connection also waits out a short 429 (up to 30 seconds) before reporting.
+- A `x-ratelimit-reset` that is a small number is read as seconds from now. Before, it was read as a Unix time long past, which meant no wait at all.
+- Saved connections and keys are untouched. Updating from 1.4.2, 1.4.1, 1.3.x, or 1.2.x needs no action.
+
 ## 1.4.2 - 2026-12-14
 
 ### Upgrade fix

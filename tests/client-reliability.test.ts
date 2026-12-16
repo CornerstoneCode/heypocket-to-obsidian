@@ -14,6 +14,7 @@ function client(responses: HttpResponse[], now = () => 1_000_000) {
 	const instance = new PocketClient({
 		apiKey: "pk_test",
 		now,
+		random: () => 1,
 		request: (req) => {
 			calls.push(req);
 			const next = responses.shift();
@@ -65,9 +66,9 @@ describe("retries for 502, 503, and 504", () => {
 		const ok = client([json(504, {}), json(200, { success: true, data: [], pagination: { total: 4 } })]);
 		await expect(ok.instance.probeConnection()).resolves.toMatchObject({ total: 4 });
 		expect(ok.calls).toHaveLength(2);
-		const down = client([json(503, {}), json(503, {}), json(503, {})]);
+		const down = client([json(503, {}), json(503, {}), json(503, {}), json(503, {}), json(503, {})]);
 		await expect(down.instance.probeConnection()).rejects.toThrow(UNAVAILABLE_MESSAGE);
-		expect(down.calls).toHaveLength(3);
+		expect(down.calls).toHaveLength(5);
 	});
 });
 

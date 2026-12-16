@@ -20,8 +20,25 @@ export type {
 	Translation,
 } from "./types";
 
-export { PocketApiError, PocketClient, RATE_LIMIT_LOW_WATER, UNAVAILABLE_MESSAGE, defaultSleep, headerValue, pacingDelayMs, retryDelayMs } from "./client";
-export type { GetRecordingOptions, HttpRequest, HttpRequester, HttpResponse, ListRecordingsQuery, PocketClientOptions } from "./client";
+export {
+	DEFAULT_WAIT_BUDGET_MS,
+	NOTICE_MIN_WAIT_MS,
+	PocketApiError,
+	PocketClient,
+	RATE_LIMITED_MESSAGE,
+	RATE_LIMIT_LOW_WATER,
+	SyncCancelledError,
+	UNAVAILABLE_MESSAGE,
+	backoffDelayMs,
+	defaultSleep,
+	headerValue,
+	isAuthError,
+	isDeferrable,
+	pacingDelayMs,
+	serverWaitMs,
+	waitNoticeText,
+} from "./client";
+export type { GetRecordingOptions, HttpRequest, HttpRequester, HttpResponse, ListRecordingsQuery, PocketClientOptions, WaitEvent, WaitKind } from "./client";
 
 export {
 	allocatePath,
