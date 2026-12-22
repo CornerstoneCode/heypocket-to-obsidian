@@ -13,6 +13,11 @@
 - Separated high-signal views from raw synced data: `HeyPocket Threads.base`, `HeyPocket Action Items.md`, `HeyPocket Relationship Map.canvas`, and `HeyPocket Overview Tree.canvas` sit at the top of the sync folder while meeting notes, transcripts, hubs, and raw Recordings and People tables live inside `All data/`.
 - Existing classic vaults (1.2.2 through 1.5.0) and 1.5.0 structured vaults automatically restructure once on upgrade into the `All data/` visual workspace layout, keeping saved API keys, user edits, checked action items, and wikilinks intact while archiving previous hub files under `All data/Archive/`.
 
+### Fixed
+- Links in your own notes are rewritten after the upgrade even when Obsidian has not finished building its link index at startup, which could leave a link in a note inside the sync folder pointing at the old place. Links inside archived canvases are updated too.
+- Relationship Map arrows from Key People down to Recurring Series no longer cross, and their labels no longer overlap each other or the group titles.
+- When the notes folder is not HeyPocket, the default action items note now lives inside that folder instead of a separate HeyPocket folder.
+
 ## 1.5.0 - 2026-12-16
 
 ### Structured notes

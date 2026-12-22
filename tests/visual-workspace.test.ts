@@ -345,3 +345,90 @@ describe("1.5.0 structured -> 1.6.0 visual workspace upgrade", () => {
 		expect(index.get("m3")).toBe("HeyPocket/All data/Meetings/2026/2026-12/2026-12-03 1000 Orion kickoff.md");
 	});
 });
+
+describe("QA fixes: links rewritten from file contents, not only the link index", () => {
+	const meeting = "HeyPocket/Meetings/2026/2026-12/2026-12-03 1000 Orion kickoff.md";
+	const moved = "HeyPocket/All data/Meetings/2026/2026-12/2026-12-03 1000 Orion kickoff";
+	function structuredVault() {
+		return fakeVault({
+			[meeting]: "---\nheypocket_id: m3\n---\nKickoff.\n",
+			"HeyPocket/Projects/Orion.md": "---\nheypocket_hub: project\n---\n[[HeyPocket/Meetings/2026/2026-12/2026-12-03 1000 Orion kickoff|Orion kickoff]]\n",
+			"HeyPocket/My Scratchpad.md": "# Scratchpad\n\nMy own note. Link: [[HeyPocket/Meetings/2026/2026-12/2026-12-03 1000 Orion kickoff]]\n",
+			"HeyPocket/Meetings/My Manual Note.md": "# Manual\n\nHand written. See [[HeyPocket/Projects/Orion|Orion]].\n",
+			"External Link Check.md": "Reference to [[HeyPocket/Meetings/2026/2026-12/2026-12-03 1000 Orion kickoff|Saved Meeting]].\n",
+			"Notes/Short.md": "Short link [[2026-12-03 1000 Orion kickoff]] and markdown [kickoff](HeyPocket/Meetings/2026/2026-12/2026-12-03%201000%20Orion%20kickoff.md).\n",
+			"Board.canvas": JSON.stringify({ nodes: [{ id: "a", type: "file", file: meeting, x: 0, y: 0, width: 10, height: 10 }, { id: "b", type: "text", text: "[[HeyPocket/Projects/Orion|Orion]]", x: 0, y: 0, width: 10, height: 10 }], edges: [] }),
+			"Unrelated.md": "Nothing to do with [[Some Other Note]].\n",
+		});
+	}
+
+	it("rewrites a user note inside the sync folder even when the link index is still empty at startup", async () => {
+		const vault = structuredVault();
+		const app = vault.app();
+		// Simulate Obsidian right after launch: the link index has not been built yet.
+		Object.defineProperty(app.metadataCache, "resolvedLinks", { get: () => ({}) });
+		const plan = planVisualWorkspaceUpgrade(app, { folder: "HeyPocket" }, new Date("2026-12-22T12:00:00Z"), "America/Chicago");
+		const result = await applyStructuredMigration(app, plan);
+		expect(result.errors).toEqual([]);
+		expect(vault.files.get("HeyPocket/My Scratchpad.md")).toContain("[[" + moved + "|2026-12-03 1000 Orion kickoff]]");
+		expect(vault.files.get("External Link Check.md")).toContain("[[" + moved + "|Saved Meeting]]");
+		expect(vault.files.get("HeyPocket/All data/Projects/Orion.md")).toContain("[[" + moved + "|Orion kickoff]]");
+		// The user's manual note moved with its folder, kept its content, and its link follows the hub.
+		expect(vault.files.get("HeyPocket/All data/Meetings/My Manual Note.md")).toContain("Hand written. See [[HeyPocket/All data/Projects/Orion|Orion]].");
+		expect(vault.files.has("HeyPocket/Meetings/My Manual Note.md")).toBe(false);
+		const short = vault.files.get("Notes/Short.md") ?? "";
+		expect(short).toContain("[[" + moved + "|2026-12-03 1000 Orion kickoff]]");
+		expect(short).toContain("[kickoff](" + encodeURI(moved + ".md") + ")");
+		const board = JSON.parse(vault.files.get("Board.canvas") ?? "{}") as { nodes: { file?: string; text?: string }[] };
+		expect(board.nodes[0]?.file).toBe(moved + ".md");
+		expect(board.nodes[1]?.text).toBe("[[HeyPocket/All data/Projects/Orion|Orion]]");
+		expect(vault.files.get("Unrelated.md")).toBe("Nothing to do with [[Some Other Note]].\n");
+		expect(vault.trashed).toEqual([]);
+	});
+
+	it("rewrites links for a custom root folder", async () => {
+		const vault = fakeVault({
+			"Work/HeyPocket/Meetings/2026/2026-12/2026-12-03 1000 Orion kickoff.md": "---\nheypocket_id: m3\n---\nKickoff.\n",
+			"Work/HeyPocket/My Scratchpad.md": "Link: [[Work/HeyPocket/Meetings/2026/2026-12/2026-12-03 1000 Orion kickoff]]\n",
+		});
+		const app = vault.app();
+		const plan = planVisualWorkspaceUpgrade(app, { folder: "Work/HeyPocket" }, new Date("2026-12-22T12:00:00Z"), "America/Chicago");
+		await applyStructuredMigration(app, plan);
+		expect(vault.files.get("Work/HeyPocket/My Scratchpad.md")).toContain("[[Work/HeyPocket/All data/Meetings/2026/2026-12/2026-12-03 1000 Orion kickoff|");
+	});
+
+	it("leaves an ambiguous short link alone", async () => {
+		const vault = fakeVault({
+			[meeting]: "---\nheypocket_id: m3\n---\nKickoff.\n",
+			"Other/2026-12-03 1000 Orion kickoff.md": "Another note with the same name.\n",
+			"Notes/Ambiguous.md": "[[2026-12-03 1000 Orion kickoff]]\n",
+		});
+		const app = vault.app();
+		app.metadataCache.getFirstLinkpathDest = () => null;
+		const plan = planVisualWorkspaceUpgrade(app, { folder: "HeyPocket" }, new Date("2026-12-22T12:00:00Z"), "America/Chicago");
+		await applyStructuredMigration(app, plan);
+		expect(vault.files.get("Notes/Ambiguous.md")).toBe("[[2026-12-03 1000 Orion kickoff]]\n");
+	});
+});
+
+describe("QA fixes: Relationship Map series order", () => {
+	it("places each series under the key person it connects to so downward arrows do not cross", () => {
+		const { meetings, detection } = sampleMeetings();
+		const doc = buildRelationshipMapCanvas({ root: "HeyPocket", meetings, detection, aliases: [], ownerName: "Maya Lin" });
+		const center = (id: string) => {
+			const node = doc.nodes.find((n) => n.id === id);
+			return node ? node.x + node.width / 2 : Number.NaN;
+		};
+		const down = doc.edges.filter((e) => e.id.startsWith("es-"));
+		expect(down.length).toBeGreaterThan(0);
+		const spans = down.map((e) => [center(e.fromNode), center(e.toNode)] as const);
+		for (let i = 0; i < spans.length; i++) {
+			for (let j = i + 1; j < spans.length; j++) {
+				const a = spans[i]!;
+				const b = spans[j]!;
+				const crosses = (a[0] - b[0]) * (a[1] - b[1]) < 0;
+				expect(crosses).toBe(false);
+			}
+		}
+	});
+});

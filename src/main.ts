@@ -1,4 +1,4 @@
-import { Notice, Plugin, TFile, debounce, normalizePath } from "obsidian";
+import { Notice, Plugin, TFile, TFolder, debounce, normalizePath } from "obsidian";
 import {
 	DEFAULT_MAX_THREADS,
 	DEFAULT_MIND_MAP_FOLDER,
@@ -37,7 +37,7 @@ import {
 	type MigrationPlan,
 } from "./migration";
 import { HeyPocketSettingTab, secretStore } from "./settings";
-import { applyMindMap, openPersonFocusMap, probePocketConnection, runVaultSync, type VaultSyncOptions } from "./vault-sync";
+import { applyMindMap, ensureFolder, openPersonFocusMap, probePocketConnection, runVaultSync, type VaultSyncOptions } from "./vault-sync";
 import { writeActionItemsRollup, writeBasesView } from "./vault-features";
 
 export interface HeyPocketSettings {
@@ -414,6 +414,7 @@ export default class HeyPocketSyncPlugin extends Plugin {
 		this.syncing = true;
 		this.renderStatus("syncing");
 		try {
+			await this.relocateDefaultRollup();
 			if (this.workspaceVersion < CURRENT_WORKSPACE_VERSION) {
 				await this.upgradeToVisualWorkspace(apiKey, false);
 			}
@@ -589,6 +590,36 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			);
 		} catch (error) {
 			new Notice(`Could not update Graph colors: ${error instanceof Error ? error.message : "unknown error"}`);
+		}
+	}
+
+	/**
+	 * The default action items path is HeyPocket/HeyPocket Action Items.md. When the notes folder is
+	 * somewhere else, that default would write the rollup outside it, so the rollup follows the notes
+	 * folder instead, and an existing rollup at the old default place moves with it. A path you set
+	 * yourself is never changed.
+	 */
+	private async relocateDefaultRollup(): Promise<void> {
+		const root = normalizePath(this.settings.folder.trim() || DEFAULT_SETTINGS.folder);
+		const current = normalizePath(this.settings.actionItemsRollupPath.trim() || DEFAULT_SETTINGS.actionItemsRollupPath);
+		if (current !== DEFAULT_SETTINGS.actionItemsRollupPath || root === DEFAULT_SETTINGS.folder) return;
+		const target = normalizePath(root + "/HeyPocket Action Items.md");
+		try {
+			const old = this.app.vault.getAbstractFileByPath(current);
+			if (old instanceof TFile && !this.app.vault.getAbstractFileByPath(target)) {
+				const parent = target.includes("/") ? target.slice(0, target.lastIndexOf("/")) : "";
+				if (parent) await ensureFolder(this.app, parent);
+				await this.app.vault.rename(old, target);
+				const oldParent = this.app.vault.getAbstractFileByPath(DEFAULT_SETTINGS.folder);
+				if (oldParent instanceof TFolder && oldParent.children.length === 0) {
+					// Only the now-empty default folder is removed. A folder that still holds anything stays.
+					await this.app.vault.adapter.rmdir(oldParent.path, false);
+				}
+			}
+			this.settings.actionItemsRollupPath = target;
+			await this.saveSettings();
+		} catch {
+			// Leave the rollup where it is and try again on the next sync.
 		}
 	}
 

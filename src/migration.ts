@@ -225,7 +225,7 @@ export async function applyStructuredMigration(
 		}
 	}
 	for (const move of plan.moves) destinations.set(move.from, move.to);
-	const fixes = collectLinkFixes(app, destinations);
+	const fixes = await collectLinkFixes(app, destinations);
 	const done = new Map<string, string>();
 
 	for (const item of plan.archive) {
@@ -271,19 +271,32 @@ export async function applyStructuredMigration(
 		if (!to) continue;
 		const source = done.get(item.source) ?? item.source;
 		const list = bySource.get(source) ?? [];
-		list.push({ start: item.start, end: item.end, original: item.original, newPath: to, subpath: item.subpath });
+		list.push({ start: item.start, end: item.end, original: item.original, newPath: to, subpath: item.subpath, ...(item.canvasFile ? { canvasFile: true } : {}) });
 		bySource.set(source, list);
 	}
 	for (const [source, list] of bySource) {
 		try {
 			const file = app.vault.getAbstractFileByPath(source);
 			if (!(file instanceof TFile)) continue;
-			await app.vault.process(file, (data) => applyLinkFixes(data, list));
+			await app.vault.process(file, (data) => applyMovedLinkFixes(data, list));
 		} catch (error) {
 			errors.push(`${source}: ${errorMessage(error)}`);
 		}
 	}
 	return { moved, archived, errors };
+}
+
+/** Rewrite moved links, and bare paths stored in canvas file nodes. */
+function applyMovedLinkFixes(text: string, fixes: readonly (LinkFix & { canvasFile?: boolean })[]): string {
+	let result = applyLinkFixes(
+		text,
+		fixes.filter((fix) => !fix.canvasFile),
+	);
+	for (const fix of [...fixes].filter((fix) => fix.canvasFile).sort((a, b) => b.start - a.start)) {
+		if (result.slice(fix.start, fix.end) !== fix.original) continue;
+		result = result.slice(0, fix.start) + fix.newPath + result.slice(fix.end);
+	}
+	return result;
 }
 
 interface PendingFix {
@@ -293,32 +306,97 @@ interface PendingFix {
 	end: number;
 	original: string;
 	subpath: string;
+	/** A canvas file node stores the bare path, so it is replaced directly. */
+	canvasFile?: boolean;
 }
 
-/** Links in Markdown notes that point at a file about to move, found through Obsidian's link index. */
-function collectLinkFixes(app: App, destinations: ReadonlyMap<string, string>): PendingFix[] {
+/**
+ * Links that point at a file about to move. Found by reading the notes and canvases themselves,
+ * not only Obsidian's link index: right after Obsidian starts, that index can still be incomplete,
+ * and a link it has not resolved yet would be left pointing at the old place.
+ */
+async function collectLinkFixes(app: App, destinations: ReadonlyMap<string, string>): Promise<PendingFix[]> {
 	const fixes: PendingFix[] = [];
-	for (const [source, targets] of Object.entries(app.metadataCache.resolvedLinks)) {
-		if (!Object.keys(targets).some((target) => destinations.has(target))) continue;
-		const file = app.vault.getAbstractFileByPath(source);
-		if (!(file instanceof TFile) || file.extension !== "md") continue;
-		const cache = app.metadataCache.getFileCache(file);
-		for (const ref of [...(cache?.links ?? []), ...(cache?.embeds ?? [])]) {
-			const { path, subpath } = parseLinktext(ref.link);
-			const dest = app.metadataCache.getFirstLinkpathDest(path, source);
-			if (!dest || !destinations.has(dest.path)) continue;
-			fixes.push({
-				source,
-				target: dest.path,
-				start: ref.position.start.offset,
-				end: ref.position.end.offset,
-				original: ref.original,
-				subpath,
-			});
+	if (destinations.size === 0) return fixes;
+	const allFiles = filesInFolder(app, "");
+	const known = new Set(allFiles.map((file) => file.path));
+	const byName = new Map<string, string[]>();
+	for (const path of known) {
+		const name = (path.split("/").pop() ?? path).toLowerCase();
+		byName.set(name, [...(byName.get(name) ?? []), path]);
+	}
+	const existing = (path: string): string | null => {
+		if (known.has(path)) return path;
+		if (known.has(path + ".md")) return path + ".md";
+		if (known.has(path + ".canvas")) return path + ".canvas";
+		return null;
+	};
+	const resolve = (linkpath: string, source: string): string | null => {
+		let clean = linkpath.trim();
+		try {
+			clean = decodeURI(clean);
+		} catch {
+			// Keep the link as written when it is not valid percent-encoding.
+		}
+		clean = clean.replace(/^\/+/, "");
+		if (!clean) return null;
+		const direct = existing(normalizePath(clean));
+		if (direct) return direct;
+		const folder = parentFolder(source);
+		if (folder) {
+			const relative = existing(normalizePath(folder + "/" + clean));
+			if (relative) return relative;
+		}
+		if (!clean.includes("/")) {
+			const lower = clean.toLowerCase();
+			for (const name of [lower, lower + ".md", lower + ".canvas"]) {
+				const matches = byName.get(name);
+				if (matches && matches.length === 1) return matches[0] ?? null;
+			}
+		}
+		const cached = app.metadataCache.getFirstLinkpathDest(linkpath, source);
+		return cached ? cached.path : null;
+	};
+
+	for (const file of allFiles) {
+		const lowerPath = file.path.toLowerCase();
+		const isMarkdown = lowerPath.endsWith(".md");
+		const isCanvas = lowerPath.endsWith(".canvas");
+		if (!isMarkdown && !isCanvas) continue;
+		let text: string;
+		try {
+			text = await app.vault.read(file);
+		} catch {
+			continue;
+		}
+		for (const match of text.matchAll(LINK_PATTERN)) {
+			const original = match[0];
+			const linktext = match[1] !== undefined ? match[1] : (match[2] ?? "");
+			const trimmed = linktext.trim();
+			if (!trimmed || /^[a-z][a-z0-9+.-]*:/i.test(trimmed)) continue;
+			const { path, subpath } = parseLinktext(trimmed);
+			const dest = resolve(path, file.path);
+			if (!dest || !destinations.has(dest)) continue;
+			const start = match.index ?? 0;
+			fixes.push({ source: file.path, target: dest, start, end: start + original.length, original, subpath });
+		}
+		if (isCanvas) {
+			for (const match of text.matchAll(CANVAS_FILE_PATTERN)) {
+				const raw = match[2] ?? "";
+				const dest = existing(normalizePath(raw)) ?? raw;
+				if (!destinations.has(dest)) continue;
+				const start = (match.index ?? 0) + (match[1] ?? "").length;
+				fixes.push({ source: file.path, target: dest, start, end: start + raw.length, original: raw, subpath: "", canvasFile: true });
+			}
 		}
 	}
 	return fixes;
 }
+
+/** Wikilinks (with optional alias or embed) and Markdown links. */
+const LINK_PATTERN = /!?\[\[([^\]|\n]*?)(?:\|[^\]\n]*)?\]\]|!?\[[^\]\n]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+/** File nodes in a canvas, which store the vault path directly. */
+const CANVAS_FILE_PATTERN = /("file"\s*:\s*")([^"]+)(")/g;
 
 /** Every recording in HeyPocket, for matching notes by id. */
 export async function listAllRecordings(apiKey: string, signal?: AbortSignal): Promise<Recording[]> {

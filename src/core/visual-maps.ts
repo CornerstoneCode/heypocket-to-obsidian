@@ -374,7 +374,7 @@ export function buildRelationshipMapCanvas(input: VisualMapInput): CanvasDocumen
 	const nodes: CanvasNode[] = [];
 	const edges: CanvasEdge[] = [];
 	let currentY = 40;
-	const BAND_GAP = 190;
+	const BAND_GAP = 270;
 
 	// Track node IDs and x-centers for ordering people and drawing edges cleanly.
 	const projectNodes = new Map<string, { id: string; centerX: number; thread: ThreadSummary }>();
@@ -484,8 +484,52 @@ export function buildRelationshipMapCanvas(input: VisualMapInput): CanvasDocumen
 		});
 	}
 
-	// 3. Recurring Series band
-	if (series.length > 0) {
+	// 3. Recurring Series band. Each series is tied to the key person it shares the most meetings
+	// with, and sits under that person, so the arrows down from Key People run straight and their
+	// labels do not cross. Ties go to the person with fewer series already, which spreads them out.
+	const seriesPerson = new Map<string, string>();
+	{
+		const load = new Map<string, number>();
+		const byCount = [...series].sort((x, y) => y.count - x.count || x.name.localeCompare(y.name));
+		for (const s of byCount) {
+			const linked = s.topPeople.filter((p) => personNodes.has(p));
+			if (linked.length === 0) continue;
+			const best = [...linked].sort(
+				(x, y) =>
+					(s.peopleCounts.get(y) ?? 0) - (s.peopleCounts.get(x) ?? 0) ||
+					(load.get(x) ?? 0) - (load.get(y) ?? 0) ||
+					x.localeCompare(y),
+			)[0]!;
+			seriesPerson.set(s.name, best);
+			load.set(best, (load.get(best) ?? 0) + 1);
+		}
+	}
+	const anchorOf = (s: ThreadSummary): number => {
+		const person = seriesPerson.get(s.name);
+		return person ? personNodes.get(person)!.centerX : boardWidth / 2;
+	};
+	const orderedSeries =
+		personNodes.size > 0
+			? [...series].sort((x, y) => anchorOf(x) - anchorOf(y) || y.count - x.count || x.name.localeCompare(y.name))
+			: series;
+	// Start each card centered on its person, then separate cards left to right and right to left
+	// so neighbours keep at least SER_GAP between them and everything stays inside the board.
+	const orderedSeriesXs = (() => {
+		if (orderedSeries.length === 0) return [] as number[];
+		if (personNodes.size === 0) return distributePositions(orderedSeries.length, SER_W, boardWidth, PAD_X);
+		const gap = SER_GAP / 2;
+		const xs = orderedSeries.map((s) => anchorOf(s) - SER_W / 2);
+		for (let i = 1; i < xs.length; i++) xs[i] = Math.max(xs[i]!, xs[i - 1]! + SER_W + gap);
+		const rightLimit = boardWidth - PAD_X - SER_W;
+		if (xs[xs.length - 1]! > rightLimit) xs[xs.length - 1] = rightLimit;
+		for (let i = xs.length - 2; i >= 0; i--) xs[i] = Math.min(xs[i]!, xs[i + 1]! - SER_W - gap);
+		if (xs[0]! < PAD_X) {
+			const shift = PAD_X - xs[0]!;
+			for (let i = 0; i < xs.length; i++) xs[i] = xs[i]! + shift;
+		}
+		return xs.map((x) => Math.round(x));
+	})();
+	if (orderedSeries.length > 0) {
 		nodes.push({
 			id: "g-ser",
 			type: "group",
@@ -496,9 +540,9 @@ export function buildRelationshipMapCanvas(input: VisualMapInput): CanvasDocumen
 			height: 310,
 			color: "3",
 		});
-		series.forEach((s, idx) => {
+		orderedSeries.forEach((s, idx) => {
 			const id = safeId("ser", s.name);
-			const x = seriesXs[idx]!;
+			const x = orderedSeriesXs[idx]!;
 			nodes.push({
 				id,
 				type: "text",
@@ -550,13 +594,10 @@ export function buildRelationshipMapCanvas(input: VisualMapInput): CanvasDocumen
 			});
 		}
 
-		const usedDown = new Set<string>();
 		for (const s of series) {
 			const node = seriesNodes.get(s.name)!;
-			const candidates = s.topPeople.filter((p) => personNodes.has(p));
-			const chosen = pickBestPerson(candidates, node.centerX, usedDown);
+			const chosen = seriesPerson.get(s.name);
 			if (!chosen) continue;
-			usedDown.add(chosen);
 			const count = s.peopleCounts.get(chosen) ?? 1;
 			edges.push({
 				id: `es-${edgeIdx++}`,
