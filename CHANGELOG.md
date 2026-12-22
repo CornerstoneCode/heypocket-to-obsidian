@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.6.0 - 2026-12-22
+
+### Added
+- Native Obsidian JSON Canvas visual maps built automatically on sync (and on demand via the "Rebuild HeyPocket visual maps" command), with zero third-party plugins required:
+  - `HeyPocket Relationship Map.canvas`: colored group containers for Projects and Customers (green), Key People (purple), and Recurring Series (yellow), with clickable note links, horizontal shared-people bridge labels, and directional meeting count arrows.
+  - `HeyPocket Overview Tree.canvas`: a top-down curved-edge tree branching from the workspace into Projects and Customers, Key People, and Recurring Series with transcript counts, open action items, and latest meeting links.
+- Top-level `HeyPocket Threads.base` combining **All Threads**, **Recent Threads**, and **Key People** views with `Transcripts` counts, latest meeting dates, key people, and open action items.
+- Opt-in **Apply HeyPocket graph colors** setting and command that merges Projects, Series, People, Meetings, and Action Items color groups into Obsidian Graph View without overwriting existing user color groups.
+
+### Changed
+- Separated high-signal views from raw synced data: `HeyPocket Threads.base`, `HeyPocket Action Items.md`, `HeyPocket Relationship Map.canvas`, and `HeyPocket Overview Tree.canvas` sit at the top of the sync folder while meeting notes, transcripts, hubs, and raw Recordings and People tables live inside `All data/`.
+- Existing classic vaults (1.2.2 through 1.5.0) and 1.5.0 structured vaults automatically restructure once on upgrade into the `All data/` visual workspace layout, keeping saved API keys, user edits, checked action items, and wikilinks intact while archiving previous hub files under `All data/Archive/`.
+
+### Fixed
+- Links in your own notes are rewritten after the upgrade even when Obsidian has not finished building its link index at startup, which could leave a link in a note inside the sync folder pointing at the old place. Links inside archived canvases are updated too.
+- Relationship Map arrows from Key People down to Recurring Series no longer cross, and their labels no longer overlap each other or the group titles.
+- When the notes folder is not HeyPocket, the default action items note now lives inside that folder instead of a separate HeyPocket folder.
+
 ## 1.5.0 - 2026-12-16
 
 ### Structured notes
