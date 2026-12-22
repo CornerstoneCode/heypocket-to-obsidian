@@ -1,14 +1,22 @@
 import { Notice, TFile, normalizePath, requireApiVersion, type App } from "obsidian";
 import {
+	ARCHIVE_FOLDER,
+	BASES_FILE_NAME,
 	DEFAULT_WAIT_BUDGET_MS,
 	NoteIndex,
+	OVERVIEW_TREE_FILE_NAME,
+	PEOPLE_BASE_FILE_NAME,
 	PocketClient,
+	RELATIONSHIP_MAP_FILE_NAME,
 	STRUCTURED_OWNED_KEYS,
 	SyncCancelledError,
+	THREADS_BASE_FILE_NAME,
 	allocateRenderedPath,
 	catalogEntryFromRecording,
 	checkTasksInNote,
 	collectRollupChecks,
+	computeStructuredHubMeta,
+	dataRoot,
 	detectStructure,
 	filterRecordings,
 	hubPath,
@@ -30,8 +38,12 @@ import {
 	recordingLocalParts,
 	recordingMatchesTagFilter,
 	recordingTitle,
+	renderOverviewTreeCanvas,
+	renderRelationshipMapCanvas,
 	renderStructuredHubBlock,
 	renderStructuredHubNote,
+	renderStructuredPeopleBase,
+	renderStructuredThreadsBase,
 	renderMeetingsBase,
 	renderRollupNote,
 	renderStructuredBlock,
@@ -47,7 +59,7 @@ import {
 	structuredFrontmatterValues,
 	structuredNotePath,
 	transcriptPathFor,
-	MEETINGS_BASE_FILE_NAME,
+	updateStructuredHubNote,
 	PEOPLE_FOLDER,
 	PROJECTS_FOLDER,
 	SERIES_FOLDER,
@@ -191,9 +203,14 @@ export async function runStructuredSync(
 	const rules = structuredRules(settings);
 	const errors: string[] = [];
 
-	// Every meeting note the plugin manages: the notes folder, plus notes you moved elsewhere.
+	// Every meeting note the plugin manages: the notes folder (excluding Archive), plus notes you moved elsewhere.
 	const noteIndex = options.noteIndex ?? new NoteIndex();
-	const scopedNotes = await indexNotes(markdownFilesInFolder(app, root), app);
+	const archivePrefix = `${dataRoot(root)}/${ARCHIVE_FOLDER}/`;
+	const legacyArchivePrefix = `${root}/${ARCHIVE_FOLDER}/`;
+	const activeFiles = markdownFilesInFolder(app, root).filter(
+		(file) => !file.path.startsWith(archivePrefix) && !file.path.startsWith(legacyArchivePrefix),
+	);
+	const scopedNotes = await indexNotes(activeFiles, app);
 	for (const note of scopedNotes) noteIndex.set(note.heypocketId, note.path);
 	const movedNotes = await notesFromIndex(app, noteIndex, listed.map((item) => item.id), scopedNotes);
 	const existing: ExistingNote[] = [...scopedNotes, ...movedNotes];
@@ -349,18 +366,15 @@ export async function runStructuredSync(
 	}
 
 	const meetings = [...slots.values()].filter((slot) => isStructuredNote(slot.content)).map((slot) => slot.record);
-	errors.push(...(await writeHubs(app, root, meetings, detection, aliases)));
+	errors.push(...(await writeHubs(app, root, meetings, detection, aliases, settings.ownerName)));
 	if (settings.enableActionItemsRollup) {
 		const today = localDate(parseLocalParts(now.toISOString(), timeZone));
 		errors.push(...(await writeRollup(app, rollupPath, meetings, settings.ownerName, today)));
 	}
 	if (settings.enableBasesView) {
-		try {
-			await writeIfChanged(app, normalizePath(`${root}/${MEETINGS_BASE_FILE_NAME}`), renderMeetingsBase(root));
-		} catch (error) {
-			errors.push(`Bases: ${errorMessage(error)}`);
-		}
+		errors.push(...(await writeStructuredBasesViews(app, root)));
 	}
+	errors.push(...(await writeVisualMaps(app, root, meetings, detection, aliases, settings.ownerName)));
 	errors.push(
 		...(await linkRecordingsIntoDailyNotes(
 			app,
@@ -548,6 +562,7 @@ async function writeHubs(
 	meetings: readonly MeetingRecord[],
 	detection: Detection,
 	aliases: readonly SpeakerAlias[],
+	ownerName: string,
 ): Promise<string[]> {
 	const errors: string[] = [];
 	const groups = new Map<string, { kind: HubKind; name: string; meetings: MeetingRecord[] }>();
@@ -568,22 +583,24 @@ async function writeHubs(
 	for (const [path, group] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
 		try {
 			const block = renderStructuredHubBlock(group.kind, group.name, group.meetings);
+			const meta = computeStructuredHubMeta(group.kind, group.name, group.meetings, ownerName);
 			const file = app.vault.getAbstractFileByPath(path);
 			if (file instanceof TFile) {
 				const current = await app.vault.read(file);
-				if (replaceOrAppendBlock(current, block) !== current) {
-					await app.vault.process(file, (data) => replaceOrAppendBlock(data, block));
+				if (updateStructuredHubNote(current, block, meta) !== current) {
+					await app.vault.process(file, (data) => updateStructuredHubNote(data, block, meta));
 				}
 			} else {
-				await writeIfChanged(app, path, renderStructuredHubNote(group.kind, block));
+				await writeIfChanged(app, path, renderStructuredHubNote(group.kind, block, meta));
 			}
 		} catch (error) {
 			errors.push(`${path}: ${errorMessage(error)}`);
 		}
 	}
-	// Retire hubs that no longer apply, only inside the plugin's own hub folders.
+	// Retire hubs that no longer apply, only inside the plugin's own hub folders under All data.
+	const base = dataRoot(root);
 	for (const folder of [SERIES_FOLDER, PROJECTS_FOLDER, PEOPLE_FOLDER]) {
-		for (const file of filesInFolder(app, `${root}/${folder}`)) {
+		for (const file of filesInFolder(app, `${base}/${folder}`)) {
 			if (file.extension !== "md" || groups.has(file.path)) continue;
 			try {
 				const content = await app.vault.read(file);
@@ -601,3 +618,82 @@ async function writeHubs(
 }
 
 
+
+/** Write top-level HeyPocket Threads.base and raw All data Bases tables. */
+export async function writeStructuredBasesViews(app: App, root: string): Promise<string[]> {
+	const errors: string[] = [];
+	const base = dataRoot(root);
+	const targets: [string, string][] = [
+		[normalizePath(`${root}/${THREADS_BASE_FILE_NAME}`), renderStructuredThreadsBase(root)],
+		[normalizePath(`${base}/${BASES_FILE_NAME}`), renderMeetingsBase(root)],
+		[normalizePath(`${base}/${PEOPLE_BASE_FILE_NAME}`), renderStructuredPeopleBase(root)],
+	];
+	for (const [path, content] of targets) {
+		try {
+			await writeIfChanged(app, path, content);
+		} catch (error) {
+			errors.push(`Bases (${path}): ${errorMessage(error)}`);
+		}
+	}
+	return errors;
+}
+
+/** Write both top-level native Obsidian JSON Canvases: Relationship Map and Overview Tree. */
+export async function writeVisualMaps(
+	app: App,
+	root: string,
+	meetings: readonly MeetingRecord[],
+	detection: Detection,
+	aliases: readonly SpeakerAlias[],
+	ownerName: string,
+): Promise<string[]> {
+	const errors: string[] = [];
+	const input = { root, meetings, detection, aliases, ownerName };
+	const targets: [string, string][] = [
+		[normalizePath(`${root}/${RELATIONSHIP_MAP_FILE_NAME}`), renderRelationshipMapCanvas(input)],
+		[normalizePath(`${root}/${OVERVIEW_TREE_FILE_NAME}`), renderOverviewTreeCanvas(input)],
+	];
+	for (const [path, content] of targets) {
+		try {
+			await writeIfChanged(app, path, content);
+		} catch (error) {
+			errors.push(`Canvas (${path}): ${errorMessage(error)}`);
+		}
+	}
+	return errors;
+}
+
+/** Rebuild both visual Canvases directly from existing structured meeting notes in the vault. */
+export async function rebuildVisualMapsFromVault(
+	app: App,
+	settings: Pick<
+		StructuredSyncSettings,
+		"folder" | "ownerName" | "speakerAliases" | "projectAliases" | "projectIgnore" | "peopleHide" | "peopleMinMeetings"
+	>,
+): Promise<string[]> {
+	const root = normalizePath(settings.folder.trim() || DEFAULT_ROOT) || DEFAULT_ROOT;
+	const archivePrefix = `${dataRoot(root)}/${ARCHIVE_FOLDER}/`;
+	const legacyArchivePrefix = `${root}/${ARCHIVE_FOLDER}/`;
+	const files = markdownFilesInFolder(app, root).filter(
+		(file) => !file.path.startsWith(archivePrefix) && !file.path.startsWith(legacyArchivePrefix),
+	);
+	const meetings: MeetingRecord[] = [];
+	const catalog: CatalogEntry[] = [];
+	for (const file of files) {
+		const content = await app.vault.cachedRead(file);
+		if (!isStructuredNote(content)) continue;
+		const record = readMeetingRecord(file.path, content);
+		if (!record) continue;
+		meetings.push(record);
+		catalog.push({
+			id: record.id,
+			title: record.title,
+			date: record.date,
+			when: record.when,
+			speakers: record.attendees,
+		});
+	}
+	const aliases = parseSpeakerAliases(settings.speakerAliases);
+	const detection = detectStructure(catalog, structuredRules(settings as StructuredSyncSettings));
+	return writeVisualMaps(app, root, meetings, detection, aliases, settings.ownerName);
+}

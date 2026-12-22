@@ -320,3 +320,19 @@ export * from "./structured";
 export * from "./structured-hubs";
 export { applyLinkFixes, rewriteLink } from "./link-fix";
 export type { LinkFix } from "./link-fix";
+
+export {
+	MAX_MAP_PEOPLE,
+	MAX_MAP_PROJECTS,
+	MAX_MAP_SERIES,
+	OVERVIEW_TREE_FILE_NAME,
+	RELATIONSHIP_MAP_FILE_NAME,
+	buildOverviewTreeCanvas,
+	buildRelationshipMapCanvas,
+	renderOverviewTreeCanvas,
+	renderRelationshipMapCanvas,
+} from "./visual-maps";
+export type { VisualMapInput } from "./visual-maps";
+
+export { buildHeyPocketGraphColorGroups, mergeGraphColorGroups } from "./graph-colors";
+export type { GraphColor, GraphColorGroup, GraphColorMergeResult } from "./graph-colors";

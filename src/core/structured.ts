@@ -24,6 +24,7 @@ import { resolveSpeaker, type SpeakerAlias } from "./speakers";
  * in several meetings. Nothing is guessed from summary text.
  */
 
+export const ALL_DATA_FOLDER = "All data";
 export const MEETINGS_FOLDER = "Meetings";
 export const SERIES_FOLDER = "Series";
 export const PROJECTS_FOLDER = "Projects";
@@ -32,6 +33,11 @@ export const TRANSCRIPTS_FOLDER = "Transcripts";
 export const ARCHIVE_FOLDER = "Archive";
 export const DEFAULT_PEOPLE_MIN_MEETINGS = 3;
 export const MEETINGS_BASE_FILE_NAME = "HeyPocket Meetings.base";
+
+/** Folder that holds raw synced notes, hubs, transcripts, and archives under the sync root. */
+export function dataRoot(root: string): string {
+	return joinPath(root, ALL_DATA_FOLDER);
+}
 
 /** Frontmatter keys the structured layout writes. Older keys are listed so a switched note drops them. */
 export const STRUCTURED_OWNED_KEYS = [
@@ -154,24 +160,31 @@ function joinPath(...segments: string[]): string {
 		.join("/");
 }
 
-/** Meetings/YYYY/YYYY-MM/YYYY-MM-DD HHmm Title.md in local time. */
+/** All data/Meetings/YYYY/YYYY-MM/YYYY-MM-DD HHmm Title.md in local time. */
 export function structuredNotePath(root: string, title: string, parts: LocalParts | undefined): string {
 	const name = structuredFileTitle(title);
-	if (!parts) return joinPath(root, MEETINGS_FOLDER, "Undated", `${name}.md`);
+	const base = dataRoot(root);
+	if (!parts) return joinPath(base, MEETINGS_FOLDER, "Undated", `${name}.md`);
 	const month = `${parts.yyyy}-${parts.mm}`;
-	return joinPath(root, MEETINGS_FOLDER, parts.yyyy, month, `${month}-${parts.dd} ${parts.hh}${parts.min} ${name}.md`);
+	return joinPath(base, MEETINGS_FOLDER, parts.yyyy, month, `${month}-${parts.dd} ${parts.hh}${parts.min} ${name}.md`);
 }
 
-/** The transcript file mirrors the meetings tree, named after the meeting with a transcript suffix so the two never share a name. */
+/** The transcript file mirrors the meetings tree under All data/Transcripts, named after the meeting with a transcript suffix. */
 export function transcriptPathFor(root: string, notePath: string): string {
-	const meetingsRoot = joinPath(root, MEETINGS_FOLDER) + "/";
-	const relative = notePath.startsWith(meetingsRoot) ? notePath.slice(meetingsRoot.length) : notePath.split("/").pop() ?? notePath;
-	return joinPath(root, TRANSCRIPTS_FOLDER, relative.replace(/\.md$/i, "") + " transcript.md");
+	const base = dataRoot(root);
+	const meetingsRoot = joinPath(base, MEETINGS_FOLDER) + "/";
+	const legacyMeetingsRoot = joinPath(root, MEETINGS_FOLDER) + "/";
+	const relative = notePath.startsWith(meetingsRoot)
+		? notePath.slice(meetingsRoot.length)
+		: notePath.startsWith(legacyMeetingsRoot)
+			? notePath.slice(legacyMeetingsRoot.length)
+			: notePath.split("/").pop() ?? notePath;
+	return joinPath(base, TRANSCRIPTS_FOLDER, relative.replace(/\.md$/i, "") + " transcript.md");
 }
 
 export function hubPath(root: string, kind: "series" | "project" | "person", name: string): string {
 	const folder = kind === "series" ? SERIES_FOLDER : kind === "project" ? PROJECTS_FOLDER : PEOPLE_FOLDER;
-	return joinPath(root, folder, `${structuredFileTitle(name)}.md`);
+	return joinPath(dataRoot(root), folder, `${structuredFileTitle(name)}.md`);
 }
 
 /** [[path|Label]] with the .md left off. The full path keeps the link the same on every sync. */

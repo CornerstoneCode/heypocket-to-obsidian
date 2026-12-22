@@ -1,15 +1,21 @@
-import { Modal, Notice, Setting, TFile, TFolder, normalizePath, parseLinktext, type App } from "obsidian";
+import { Modal, Notice, Setting, TFile, TFolder, normalizePath, parseLinktext, requireApiVersion, type App } from "obsidian";
 import {
+	ARCHIVE_FOLDER,
 	BASES_FILE_NAME,
+	MEETINGS_BASE_FILE_NAME,
+	MEETINGS_FOLDER,
 	NoteIndex,
 	PEOPLE_BASE_FILE_NAME,
+	PEOPLE_FOLDER,
+	PROJECTS_FOLDER,
 	PocketClient,
+	SERIES_FOLDER,
 	THREADS_BASE_FILE_NAME,
 	TOPICS_BASE_FILE_NAME,
-	ARCHIVE_FOLDER,
-	MEETINGS_FOLDER,
+	TRANSCRIPTS_FOLDER,
 	allocateRenderedPath,
 	applyLinkFixes,
+	dataRoot,
 	type LinkFix,
 	localDate,
 	parseLocalParts,
@@ -23,9 +29,10 @@ import { ensureFolder, errorMessage, indexNotes, notesFromIndex, obsidianRequest
 import { filesInFolder, markdownFilesInFolder } from "./vault-scope";
 
 /**
- * Switching an existing vault to the structured layout. Nothing is deleted: meeting notes move to
- * Meetings/YYYY/YYYY-MM by recording id with Obsidian's own rename, so every link to them keeps
- * working, and the older generated notes move into an archive folder.
+ * Upgrading an existing vault to the 1.6.0 visual workspace (All data/ + top-level signal views).
+ * Nothing is deleted: meeting notes and raw folders move with Obsidian's own rename, every link
+ * across the vault is rewritten to the new path, and older generated hubs/bases move into
+ * All data/Archive.
  */
 
 export interface MigrationMove {
@@ -36,7 +43,7 @@ export interface MigrationMove {
 
 export interface MigrationPlan {
 	moves: MigrationMove[];
-	/** Notes that stay where they are: already in place, moved by you outside the notes folder, or gone from HeyPocket. */
+	/** Notes that stay where they are: already in place, moved by you outside the notes folder, or duplicates. */
 	leftInPlace: number;
 	/** Meeting notes found. */
 	meetingNotes: number;
@@ -69,9 +76,22 @@ function containsMeetingNote(app: App, folder: TFolder): boolean {
 	return false;
 }
 
+function fallbackTitleAndParts(app: App, notePath: string, timeZone?: string): { title: string; parts: ReturnType<typeof parseLocalParts> } {
+	const file = app.vault.getAbstractFileByPath(notePath);
+	const fm = file instanceof TFile ? app.metadataCache.getFileCache(file)?.frontmatter : undefined;
+	const rawDate = typeof fm?.["date"] === "string" ? fm["date"].trim() : "";
+	const rawTitle = typeof fm?.["title"] === "string" ? fm["title"].trim() : "";
+	const baseName = file instanceof TFile ? file.basename : notePath.split("/").pop()?.replace(/\.md$/i, "") ?? "Untitled";
+	const dateMatch = /^(\d{4}-\d{2}-\d{2})\s+(.+)$/.exec(baseName);
+	const title = rawTitle || dateMatch?.[2]?.trim() || baseName;
+	const dateStr = rawDate || dateMatch?.[1] || "";
+	return { title, parts: dateStr ? parseLocalParts(dateStr, timeZone) : undefined };
+}
+
 /**
- * Work out every move before anything changes. One list request per 100 recordings gives each
- * note its local date and time. Notes are matched by recording id, never by title.
+ * Work out every move before anything changes for a classic vault (1.2.2 through 1.5.0 classic).
+ * Notes are matched by recording id when present in the API response, and fall back to frontmatter
+ * date and title so no old recording note is left stranded at the top level.
  */
 export async function planStructuredMigration(
 	app: App,
@@ -82,11 +102,16 @@ export async function planStructuredMigration(
 	timeZone?: string,
 ): Promise<MigrationPlan> {
 	const root = normalizePath(settings.folder.trim() || "HeyPocket") || "HeyPocket";
-	const meetingsRoot = `${root}/${MEETINGS_FOLDER}`;
+	const base = dataRoot(root);
+	const meetingsRoot = `${base}/${MEETINGS_FOLDER}`;
+	const archivePrefix = `${base}/${ARCHIVE_FOLDER}`;
+	const legacyArchivePrefix = `${root}/${ARCHIVE_FOLDER}`;
 	const byId = new Map(recordings.map((recording) => [recording.id.trim(), recording]));
 	const scoped = await indexNotes(markdownFilesInFolder(app, root), app);
 	const moved = await notesFromIndex(app, noteIndex, [...byId.keys()], scoped);
-	const notes = [...scoped, ...moved].filter((note) => !isUnder(note.path, `${root}/${ARCHIVE_FOLDER}`));
+	const notes = [...scoped, ...moved].filter(
+		(note) => !isUnder(note.path, archivePrefix) && !isUnder(note.path, legacyArchivePrefix),
+	);
 	const taken = new Set<string>();
 	const isTaken = (path: string) => taken.has(path) || app.vault.getAbstractFileByPath(path) !== null;
 	const moves: MigrationMove[] = [];
@@ -94,21 +119,27 @@ export async function planStructuredMigration(
 	const seen = new Set<string>();
 	for (const note of [...notes].sort((a, b) => a.path.localeCompare(b.path))) {
 		const id = note.heypocketId.trim();
-		const recording = byId.get(id);
-		if (seen.has(id) || !recording || !isUnder(note.path, root) || isUnder(note.path, meetingsRoot)) {
+		if (seen.has(id) || !isUnder(note.path, root) || isUnder(note.path, meetingsRoot)) {
 			leftInPlace += 1;
 			continue;
 		}
 		seen.add(id);
-		const target = allocateRenderedPath(structuredNotePath(root, recordingTitle(recording), recordingLocalParts(recording, timeZone)), id, isTaken);
+		const recording = byId.get(id);
+		const desired = recording
+			? structuredNotePath(root, recordingTitle(recording), recordingLocalParts(recording, timeZone))
+			: (() => {
+					const fallback = fallbackTitleAndParts(app, note.path, timeZone);
+					return structuredNotePath(root, fallback.title, fallback.parts);
+				})();
+		const target = allocateRenderedPath(desired, id, isTaken);
 		taken.add(target);
 		moves.push({ id, from: note.path, to: target });
 	}
 
-	const archiveRoot = `${root}/${ARCHIVE_FOLDER}/Classic layout ${localDate(parseLocalParts(now.toISOString(), timeZone))}`;
+	const archiveRoot = `${archivePrefix}/Classic layout ${localDate(parseLocalParts(now.toISOString(), timeZone))}`;
 	const archive: { from: string; to: string }[] = [];
 	const mindMap = app.vault.getAbstractFileByPath(normalizePath(settings.mindMapFolder.trim() || `${root}/Mind Map`));
-	if (mindMap instanceof TFolder && mindMap.path !== root && !isUnder(root, mindMap.path)) {
+	if (mindMap instanceof TFolder && mindMap.path !== root && !isUnder(root, mindMap.path) && !isUnder(mindMap.path, base)) {
 		if (!containsMeetingNote(app, mindMap)) {
 			archive.push({ from: mindMap.path, to: `${archiveRoot}/${mindMap.name}` });
 		} else {
@@ -119,7 +150,7 @@ export async function planStructuredMigration(
 			}
 		}
 	}
-	for (const name of [BASES_FILE_NAME, PEOPLE_BASE_FILE_NAME, THREADS_BASE_FILE_NAME, TOPICS_BASE_FILE_NAME]) {
+	for (const name of [BASES_FILE_NAME, PEOPLE_BASE_FILE_NAME, THREADS_BASE_FILE_NAME, TOPICS_BASE_FILE_NAME, MEETINGS_BASE_FILE_NAME]) {
 		const file = app.vault.getAbstractFileByPath(`${root}/${name}`);
 		if (file instanceof TFile) archive.push({ from: file.path, to: `${archiveRoot}/${name}` });
 	}
@@ -129,11 +160,58 @@ export async function planStructuredMigration(
 }
 
 /**
- * Run a plan. Files move with a plain rename, so Obsidian never asks about each one, and every
- * link to a moved file is then rewritten to its new place. A move that fails is reported and
- * skipped. Nothing is ever deleted.
+ * Plan the 1.5.0 structured -> 1.6.0 visual workspace move: tuck Meetings, Transcripts, Series,
+ * Projects, People, and Archive into All data/ and archive the old top-level HeyPocket Meetings.base.
  */
-export async function applyStructuredMigration(app: App, plan: MigrationPlan): Promise<MigrationResult> {
+export function planVisualWorkspaceUpgrade(
+	app: App,
+	settings: Pick<MigrationSettings, "folder">,
+	now: Date,
+	timeZone?: string,
+): MigrationPlan {
+	const root = normalizePath(settings.folder.trim() || "HeyPocket") || "HeyPocket";
+	const base = dataRoot(root);
+	const archiveRoot = `${base}/${ARCHIVE_FOLDER}/Previous layout ${localDate(parseLocalParts(now.toISOString(), timeZone))}`;
+	const archive: { from: string; to: string }[] = [];
+	const moves: MigrationMove[] = [];
+	let meetingNotes = 0;
+
+	const legacyFolders = [MEETINGS_FOLDER, TRANSCRIPTS_FOLDER, SERIES_FOLDER, PROJECTS_FOLDER, PEOPLE_FOLDER, ARCHIVE_FOLDER];
+	for (const name of legacyFolders) {
+		const fromPath = normalizePath(`${root}/${name}`);
+		const toPath = normalizePath(`${base}/${name}`);
+		const folder = app.vault.getAbstractFileByPath(fromPath);
+		if (!(folder instanceof TFolder)) continue;
+		const folderFiles = filesInFolder(app, folder.path);
+		if (name === MEETINGS_FOLDER) meetingNotes += folderFiles.filter((f) => f.extension === "md").length;
+		if (!app.vault.getAbstractFileByPath(toPath)) {
+			// Whole-folder rename moves the entire tree atomically and leaves no empty legacy folder.
+			archive.push({ from: fromPath, to: toPath });
+		} else {
+			for (const file of folderFiles) {
+				const rel = file.path.slice(fromPath.length + 1);
+				moves.push({ id: "", from: file.path, to: normalizePath(`${toPath}/${rel}`) });
+			}
+		}
+	}
+
+	for (const name of [MEETINGS_BASE_FILE_NAME, BASES_FILE_NAME, PEOPLE_BASE_FILE_NAME, TOPICS_BASE_FILE_NAME]) {
+		const file = app.vault.getAbstractFileByPath(`${root}/${name}`);
+		if (file instanceof TFile) archive.push({ from: file.path, to: `${archiveRoot}/${name}` });
+	}
+
+	return { moves, leftInPlace: 0, meetingNotes, archive, archiveRoot };
+}
+
+/**
+ * Run a plan. Files and folders move with a plain rename, so Obsidian never asks about each one,
+ * and every link to a moved file is then rewritten to its new place. Nothing is ever deleted.
+ */
+export async function applyStructuredMigration(
+	app: App,
+	plan: MigrationPlan,
+	noteIndex?: NoteIndex,
+): Promise<MigrationResult> {
 	const errors: string[] = [];
 	let archived = 0;
 	let moved = 0;
@@ -157,9 +235,15 @@ export async function applyStructuredMigration(app: App, plan: MigrationPlan): P
 			await ensureFolder(app, parentFolder(item.to));
 			await app.vault.rename(node, item.to);
 			if (node instanceof TFolder) {
-				for (const [from, to] of destinations) if (from.startsWith(item.from + "/")) done.set(from, to);
+				for (const [from, to] of destinations) {
+					if (from.startsWith(item.from + "/")) {
+						done.set(from, to);
+						noteIndex?.rename(from, to);
+					}
+				}
 			} else {
 				done.set(item.from, item.to);
+				noteIndex?.rename(item.from, item.to);
 			}
 			archived += 1;
 		} catch (error) {
@@ -173,6 +257,7 @@ export async function applyStructuredMigration(app: App, plan: MigrationPlan): P
 			await ensureFolder(app, parentFolder(move.to));
 			await app.vault.rename(file, move.to);
 			done.set(move.from, move.to);
+			noteIndex?.rename(move.from, move.to);
 			moved += 1;
 		} catch (error) {
 			errors.push(`${move.from}: ${errorMessage(error)}`);
@@ -249,36 +334,36 @@ export class StructuredMigrationModal extends Modal {
 		app: App,
 		private readonly load: () => Promise<MigrationPlan>,
 		private readonly confirm: (plan: MigrationPlan) => Promise<void>,
-		private readonly apiKey: string,
+		private readonly secretToRedact = "",
 	) {
 		super(app);
 	}
 
 	onOpen(): void {
-		this.titleEl.setText("Switch to structured notes");
-		this.contentEl.createEl("p", { text: "Checking your notes. Nothing changes until you confirm." });
+		if (requireApiVersion("1.5.1")) this.setTitle("Switch to visual workspace");
+		const { contentEl } = this;
+		contentEl.empty();
+		contentEl.createEl("p", { text: "Checking your notes and HeyPocket recordings..." });
 		void this.load()
 			.then((plan) => {
 				this.plan = plan;
-				this.render();
+				this.renderPlan();
 			})
-			.catch((error: unknown) => {
-				this.contentEl.empty();
-				this.contentEl.createEl("p", { text: `Could not prepare the switch: ${redact(errorMessage(error), this.apiKey)}` });
+			.catch((error) => {
+				contentEl.empty();
+				const message = redact(errorMessage(error), this.secretToRedact);
+				contentEl.createEl("p", { text: `Could not prepare the switch: ${message}` });
+				new Setting(contentEl).addButton((button) => button.setButtonText("Close").onClick(() => this.close()));
 			});
 	}
 
-	onClose(): void {
-		this.contentEl.empty();
-	}
-
-	private render(): void {
+	private renderPlan(): void {
 		const plan = this.plan;
 		if (!plan) return;
 		const { contentEl } = this;
 		contentEl.empty();
 		contentEl.createEl("p", {
-			text: `Meeting notes move into the meetings folder, by year and month, named by local date and time. Links to them keep working. Your own text, extra properties, and checked items stay as they are.`,
+			text: "Meeting notes move into the meetings folder, by year and month, named by local date and time. Links to them keep working. Your own text, extra properties, and checked items stay as they are.",
 		});
 		const list = contentEl.createEl("ul");
 		list.createEl("li", { text: `${plan.meetingNotes} meeting notes found` });
@@ -289,11 +374,11 @@ export class StructuredMigrationModal extends Modal {
 			contentEl.createEl("p", { text: "Examples:" });
 			const samples = contentEl.createEl("ul");
 			for (const move of plan.moves.slice(0, 5)) {
-				samples.createEl("li").createEl("code", { text: `${move.from} → ${move.to}` });
+				samples.createEl("li").createEl("code", { text: `${move.from} -> ${move.to}` });
 			}
 		}
 		contentEl.createEl("p", {
-			text: "After the switch, a full sync rewrites each note in the new format. Series, project, and people notes are created from your meetings. Nothing is deleted.",
+			text: "After the switch, a full sync rewrites each note in the new format and builds the threads view and visual maps. Nothing is deleted.",
 		});
 		new Setting(contentEl)
 			.addButton((button) =>
@@ -303,7 +388,7 @@ export class StructuredMigrationModal extends Modal {
 					.onClick(() => {
 						button.setDisabled(true);
 						this.close();
-						new Notice("Switching to structured notes. This can take a minute for a large vault.");
+						new Notice("Updating vault to the visual workspace. This can take a minute for a large vault.");
 						void this.confirm(plan);
 					}),
 			)
@@ -312,7 +397,9 @@ export class StructuredMigrationModal extends Modal {
 }
 
 export function migrationNotice(result: MigrationResult): void {
-	const parts = [`moved ${result.moved} notes`, `archived ${result.archived} older items`];
-	const tail = result.errors.length > 0 ? ` ${result.errors.length} could not move: ${result.errors[0] ?? ""}` : "";
-	new Notice(`HeyPocket switched to structured notes: ${parts.join(", ")}.${tail}`, 10000);
+	const tail = result.errors.length > 0 ? ` (${result.errors.length} could not move: ${result.errors[0] ?? ""})` : "";
+	new Notice(
+		`HeyPocket Sync updated your vault to the new visual workspace. Previous hub files were archived under All data/Archive.${tail}`,
+		10000,
+	);
 }

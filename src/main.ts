@@ -18,16 +18,22 @@ import {
 	formatStatusBar,
 	type SyncStatusKind,
 	DEFAULT_PEOPLE_MIN_MEETINGS,
-	MEETINGS_BASE_FILE_NAME,
-	renderMeetingsBase,
+	mergeGraphColorGroups,
 } from "./core";
-import { emptyStructuredState, runStructuredSync, type StructuredSyncState } from "./structured-sync";
+import {
+	emptyStructuredState,
+	rebuildVisualMapsFromVault,
+	runStructuredSync,
+	writeStructuredBasesViews,
+	type StructuredSyncState,
+} from "./structured-sync";
 import {
 	StructuredMigrationModal,
 	applyStructuredMigration,
 	listAllRecordings,
 	migrationNotice,
 	planStructuredMigration,
+	planVisualWorkspaceUpgrade,
 	type MigrationPlan,
 } from "./migration";
 import { HeyPocketSettingTab, secretStore } from "./settings";
@@ -97,6 +103,9 @@ export interface HeyPocketSettings {
 
 export type NoteLayout = "classic" | "structured";
 
+/** Workspace schema version: 2 = 1.6.0 All data/ + visual workspace layout. */
+export const CURRENT_WORKSPACE_VERSION = 2;
+
 export const DEFAULT_SETTINGS: HeyPocketSettings = {
 	apiKeySecretName: "",
 	apiKey: "",
@@ -144,6 +153,8 @@ export default class HeyPocketSyncPlugin extends Plugin {
 	private noteIndex = new NoteIndex();
 	/** What the structured sync remembers between runs. Saved with the settings. */
 	private structuredState: StructuredSyncState = emptyStructuredState();
+	/** Persisted workspace schema version so the 1.6.0 auto-restructure runs once and never loops. */
+	private workspaceVersion = CURRENT_WORKSPACE_VERSION;
 	private readonly saveIndexSoon = debounce(() => void this.persistNoteIndex(), 2000, true);
 	private syncing = false;
 	private unloaded = false;
@@ -196,6 +207,20 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			},
 		});
 		this.addCommand({
+			id: "rebuild-visual-maps",
+			name: "Rebuild HeyPocket visual maps",
+			callback: () => {
+				void this.rebuildVisualMaps();
+			},
+		});
+		this.addCommand({
+			id: "apply-graph-colors",
+			name: "Apply HeyPocket graph colors",
+			callback: () => {
+				void this.applyGraphColors();
+			},
+		});
+		this.addCommand({
 			id: "rebuild-mind-map",
 			name: "Rebuild HeyPocket Mind Map",
 			callback: () => {
@@ -244,13 +269,20 @@ export default class HeyPocketSyncPlugin extends Plugin {
 
 	async loadSettings(): Promise<void> {
 		const data = (await this.loadData()) as
-			| (Partial<HeyPocketSettings> & { noteIndex?: unknown; structuredState?: unknown })
+			| (Partial<HeyPocketSettings> & { noteIndex?: unknown; structuredState?: unknown; workspaceVersion?: unknown })
 			| null;
 		this.noteIndex = new NoteIndex(data?.noteIndex);
 		this.structuredState = readStructuredState(data?.structuredState);
+		const freshInstall = data === null || data === undefined;
+		this.workspaceVersion = freshInstall
+			? CURRENT_WORKSPACE_VERSION
+			: typeof data.workspaceVersion === "number" && Number.isFinite(data.workspaceVersion)
+				? Math.floor(data.workspaceVersion)
+				: 1;
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, data ?? {});
 		delete (this.settings as { noteIndex?: unknown }).noteIndex;
 		delete (this.settings as { structuredState?: unknown }).structuredState;
+		delete (this.settings as { workspaceVersion?: unknown }).workspaceVersion;
 		this.settings.apiKey = typeof this.settings.apiKey === "string" ? this.settings.apiKey : "";
 		this.settings.apiKeySecretName =
 			typeof this.settings.apiKeySecretName === "string" ? this.settings.apiKeySecretName : "";
@@ -285,9 +317,8 @@ export default class HeyPocketSyncPlugin extends Plugin {
 			DEFAULT_SETTINGS.actionItemsRollupPath,
 		);
 		this.settings.linkDailyNotes = this.settings.linkDailyNotes === true;
-		// New installs get the mind map, Graph View links, and Bases views on. A vault that already
-		// has saved settings keeps exactly what it had: a value it never saved stays off.
-		const freshInstall = data === null || data === undefined;
+		// New installs get the visual workspace, Bases views, and action items rollup on. A vault that
+		// already has saved settings keeps its API key and settings, then auto-upgrades once.
 		this.settings.enableBasesView = freshInstall ? DEFAULT_SETTINGS.enableBasesView : data.enableBasesView === true;
 		// New installs start on the structured layout, which keeps one action items note. A vault that
 		// already has settings keeps its layout and every choice it made until you switch.
@@ -325,12 +356,13 @@ export default class HeyPocketSyncPlugin extends Plugin {
 		this.scheduleAutoSync();
 	}
 
-	private storedData(): HeyPocketSettings & { noteIndex: Record<string, string>; structuredState: StructuredSyncState } {
+	private storedData(): HeyPocketSettings & { noteIndex: Record<string, string>; structuredState: StructuredSyncState; workspaceVersion: number } {
 		return {
 			...this.settings,
 			apiKey: this.settings.apiKeySecretName.trim() ? "" : this.settings.apiKey,
 			noteIndex: this.noteIndex.toJSON(),
 			structuredState: this.structuredState,
+			workspaceVersion: this.workspaceVersion,
 		};
 	}
 
@@ -382,6 +414,9 @@ export default class HeyPocketSyncPlugin extends Plugin {
 		this.syncing = true;
 		this.renderStatus("syncing");
 		try {
+			if (this.workspaceVersion < CURRENT_WORKSPACE_VERSION) {
+				await this.upgradeToVisualWorkspace(apiKey, false);
+			}
 			const shared = {
 				apiKey,
 				folder: this.settings.folder,
@@ -456,15 +491,8 @@ export default class HeyPocketSyncPlugin extends Plugin {
 		}
 		if (this.settings.layout === "structured") {
 			const root = normalizePath(this.settings.folder.trim() || DEFAULT_SETTINGS.folder);
-			const path = normalizePath(root + "/" + MEETINGS_BASE_FILE_NAME);
-			try {
-				const file = this.app.vault.getAbstractFileByPath(path);
-				if (file instanceof TFile) await this.app.vault.modify(file, renderMeetingsBase(root));
-				else await this.app.vault.create(path, renderMeetingsBase(root));
-				new Notice("HeyPocket Bases view updated.");
-			} catch (error) {
-				new Notice("HeyPocket Bases view failed: " + (error instanceof Error ? error.message : "unknown error"));
-			}
+			const errors = await writeStructuredBasesViews(this.app, root);
+			new Notice(errors[0] ? `HeyPocket Bases view failed: ${errors[0]}` : "HeyPocket Bases views updated.");
 			return;
 		}
 		const hubViews = this.settings.enableMindMap && this.settings.mindMapGraphLinks;
@@ -531,12 +559,94 @@ export default class HeyPocketSyncPlugin extends Plugin {
 		).open();
 	}
 
+	async rebuildVisualMaps(): Promise<void> {
+		if (this.settings.layout !== "structured") {
+			new Notice("Visual maps are part of the structured visual workspace. Run sync now to upgrade your vault.");
+			return;
+		}
+		const errors = await rebuildVisualMapsFromVault(this.app, this.settings);
+		new Notice(errors[0] ? `HeyPocket visual maps failed: ${errors[0]}` : "HeyPocket visual maps updated.");
+	}
+
+	async applyGraphColors(): Promise<void> {
+		const configPath = normalizePath(`${this.app.vault.configDir}/graph.json`);
+		try {
+			let existing: unknown = {};
+			if (await this.app.vault.adapter.exists(configPath)) {
+				const raw = await this.app.vault.adapter.read(configPath);
+				if (raw.trim()) existing = JSON.parse(raw) as unknown;
+			}
+			const root = normalizePath(this.settings.folder.trim() || DEFAULT_SETTINGS.folder);
+			const { config, added, updated } = mergeGraphColorGroups(existing, root);
+			await this.app.vault.adapter.write(configPath, JSON.stringify(config, null, 2) + "\n");
+			const parts: string[] = [];
+			if (added > 0) parts.push(`added ${added}`);
+			if (updated > 0) parts.push(`updated ${updated}`);
+			new Notice(
+				parts.length > 0
+					? `HeyPocket Graph colors applied: ${parts.join(", ")} color ${added + updated === 1 ? "group" : "groups"}.`
+					: "HeyPocket Graph colors are already up to date.",
+			);
+		} catch (error) {
+			new Notice(`Could not update Graph colors: ${error instanceof Error ? error.message : "unknown error"}`);
+		}
+	}
+
+	/**
+	 * Automatically restructure an upgraded classic or 1.5.0 structured vault into the 1.6.0
+	 * All data/ + visual workspace layout once. Never breaks saved API keys or deletes user data.
+	 */
+	async upgradeToVisualWorkspace(apiKey: string, rebuildAfterMove: boolean): Promise<void> {
+		if (this.workspaceVersion >= CURRENT_WORKSPACE_VERSION) return;
+		const now = new Date();
+		const root = normalizePath(this.settings.folder.trim() || DEFAULT_SETTINGS.folder);
+		if (this.settings.layout === "classic") {
+			let recordings: Awaited<ReturnType<typeof listAllRecordings>> = [];
+			if (apiKey.trim()) {
+				try {
+					recordings = await listAllRecordings(apiKey, this.abort.signal);
+				} catch {
+					// If the API is temporarily unreachable, skip restructuring on this run so it retries cleanly.
+					return;
+				}
+			}
+			const plan = await planStructuredMigration(this.app, this.settings, recordings, this.noteIndex, now);
+			const result = await applyStructuredMigration(this.app, plan, this.noteIndex);
+			this.settings.layout = "structured";
+			this.settings.enableBasesView = true;
+			this.settings.enableActionItemsRollup = true;
+			this.workspaceVersion = CURRENT_WORKSPACE_VERSION;
+			this.structuredState = { ...emptyStructuredState(), migrationPending: true };
+			await this.saveSettings();
+			if (result.moved > 0 || result.archived > 0) migrationNotice(result);
+			if (rebuildAfterMove && apiKey.trim()) {
+				await this.sync({ force: false, reason: "startup" });
+			}
+			return;
+		}
+
+		// Existing 1.5.0 structured vault: move raw folders into All data/ and archive HeyPocket Meetings.base.
+		const plan = planVisualWorkspaceUpgrade(this.app, this.settings, now);
+		const result = await applyStructuredMigration(this.app, plan, this.noteIndex);
+		this.settings.enableBasesView = true;
+		this.settings.enableActionItemsRollup = true;
+		this.workspaceVersion = CURRENT_WORKSPACE_VERSION;
+		await this.saveSettings();
+		if (rebuildAfterMove) {
+			await writeStructuredBasesViews(this.app, root);
+			await rebuildVisualMapsFromVault(this.app, this.settings);
+		}
+		if (result.moved > 0 || result.archived > 0) migrationNotice(result);
+	}
+
 	/** Move notes, archive the older generated notes, switch the layout, then rewrite every note. */
 	async runMigration(plan: MigrationPlan): Promise<void> {
 		if (this.syncing || this.settings.layout !== "classic") return;
-		const result = await applyStructuredMigration(this.app, plan);
+		const result = await applyStructuredMigration(this.app, plan, this.noteIndex);
 		this.settings.layout = "structured";
+		this.settings.enableBasesView = true;
 		this.settings.enableActionItemsRollup = true;
+		this.workspaceVersion = CURRENT_WORKSPACE_VERSION;
 		this.structuredState = { ...emptyStructuredState(), migrationPending: true };
 		await this.saveSettings();
 		migrationNotice(result);

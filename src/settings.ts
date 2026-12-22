@@ -270,9 +270,33 @@ export class HeyPocketSettingTab extends PluginSettingTab {
 				rows: [
 					{
 						id: "layout-structured",
-						name: "Structured notes",
-						desc: "One note per meeting in Meetings, by year and month, named by local date and time. Decisions and action items come first. Recurring meetings get a series note, names that recur in meeting titles get a project note, and people you meet often get a people note. One action items note lists what is overdue, what is yours, and what is with others.",
+						name: "Visual workspace",
+						desc: "Top-level views keep HeyPocket Threads, Action Items, Relationship Map, and Overview Tree front and center. Raw meeting notes, transcripts, hubs, and Recordings tables stay tucked inside All data/.",
 						apply: () => {},
+					},
+					{
+						id: "rebuild-visual-maps",
+						name: "Visual maps",
+						desc: "Rebuild HeyPocket Relationship Map.canvas and HeyPocket Overview Tree.canvas from your synced meeting notes.",
+						apply: (setting) => {
+							setting.addButton((button) =>
+								button.setButtonText("Rebuild visual maps").onClick(() => {
+									void this.plugin.rebuildVisualMaps();
+								}),
+							);
+						},
+					},
+					{
+						id: "apply-graph-colors",
+						name: "Obsidian Graph View colors",
+						desc: "Merge HeyPocket color groups (Projects green, Series yellow, People purple, Meetings grey, Action Items blue) into Graph View without touching your existing color groups. Optional Graph filter to hide raw meetings: -path:\"HeyPocket/All data/Meetings\".",
+						apply: (setting) => {
+							setting.addButton((button) =>
+								button.setButtonText("Apply HeyPocket graph colors").onClick(() => {
+									void this.plugin.applyGraphColors();
+								}),
+							);
+						},
 					},
 					{
 						id: "layout-classic",
@@ -951,11 +975,11 @@ const CLASSIC_ONLY_ROWS = new Set([
 ]);
 
 /** Options only the structured layout uses. */
-const STRUCTURED_ONLY_ROWS = new Set(["layout-structured", "people-min-meetings", "people-hide", "project-aliases", "project-ignore"]);
+const STRUCTURED_ONLY_ROWS = new Set(["layout-structured", "rebuild-visual-maps", "apply-graph-colors", "people-min-meetings", "people-hide", "project-aliases", "project-ignore"]);
 
 const STRUCTURED_DESCRIPTIONS: Record<string, string> = {
-	"enable-bases-view": "Write HeyPocket Meetings.base in the notes folder: every meeting with its date, type, series, projects, and people. Turn this off to leave the file alone.",
-	"include-transcript": "Write each transcript to its own note under Transcripts, linked from the meeting note, so meeting notes stay short. Off by default.",
+	"enable-bases-view": "Write HeyPocket Threads.base at the top level (Threads and Key People views), and tuck the raw Recordings and People tables under All data/. Turn this off to leave base files alone.",
+	"include-transcript": "Write each transcript to its own note under All data/Transcripts, linked from the meeting note, so meeting notes stay short. Off by default.",
 	"action-items-rollup": "One note with every open action item: overdue first, then yours, then everyone else's. Check an item there and the next sync checks it in its meeting note.",
 };
 

@@ -125,8 +125,8 @@ describe("file names and paths", () => {
 
 	it("builds Meetings/YYYY/YYYY-MM/YYYY-MM-DD HHmm Title.md in local time", () => {
 		const parts = parseLocalParts("2026-12-01T03:15:00Z", CHICAGO);
-		expect(structuredNotePath("HeyPocket", "1:1 Maya", parts)).toBe("HeyPocket/Meetings/2026/2026-11/2026-11-30 2115 1-1 Maya.md");
-		expect(structuredNotePath("HeyPocket", "Notes", undefined)).toBe("HeyPocket/Meetings/Undated/Notes.md");
+		expect(structuredNotePath("HeyPocket", "1:1 Maya", parts)).toBe("HeyPocket/All data/Meetings/2026/2026-11/2026-11-30 2115 1-1 Maya.md");
+		expect(structuredNotePath("HeyPocket", "Notes", undefined)).toBe("HeyPocket/All data/Meetings/Undated/Notes.md");
 	});
 });
 
@@ -385,7 +385,7 @@ describe("link rewriting after a move", () => {
 describe("transcript file name", () => {
 	it("mirrors the meetings tree with a transcript suffix", () => {
 		expect(transcriptPathFor("HeyPocket", "HeyPocket/Meetings/2026/2026-12/2026-12-08 1000 Orion review.md")).toBe(
-			"HeyPocket/Transcripts/2026/2026-12/2026-12-08 1000 Orion review transcript.md",
+			"HeyPocket/All data/Transcripts/2026/2026-12/2026-12-08 1000 Orion review transcript.md",
 		);
 	});
 });

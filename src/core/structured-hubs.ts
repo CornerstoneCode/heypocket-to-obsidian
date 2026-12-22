@@ -1,7 +1,9 @@
 import { MANAGED_BLOCK_END, MANAGED_BLOCK_START } from "./types";
 import { mergeOwned, taskTitleKey } from "./merge";
 import { parseLocalParts } from "./filename";
+import { yamlString } from "./note";
 import {
+	dataRoot,
 	localDate,
 	wikiLink,
 	renderContextLines,
@@ -256,9 +258,106 @@ export function renderStructuredHubBlock(kind: HubKind, name: string, meetings: 
 	return lines.join("\n");
 }
 
+export const STRUCTURED_HUB_OWNED_KEYS = [
+	"heypocket_hub",
+	"source",
+	"thread_kind",
+	"recording_count",
+	"last_meeting",
+	"key_people",
+	"top_threads",
+	"open_action_items",
+] as const;
+
+export interface StructuredHubMeta {
+	kind: HubKind;
+	recordingCount: number;
+	lastMeeting?: string;
+	keyPeople?: readonly string[];
+	topThreads?: readonly string[];
+	openActionItems: number;
+	threadKind?: string;
+}
+
+export function renderStructuredHubFrontmatterLines(meta: StructuredHubMeta): string[] {
+	const lines: string[] = [`heypocket_hub: ${meta.kind}`, "source: heypocket"];
+	if (meta.threadKind) lines.push(`thread_kind: ${yamlString(meta.threadKind)}`);
+	lines.push(`recording_count: ${meta.recordingCount}`);
+	if (meta.lastMeeting) lines.push(`last_meeting: ${yamlString(meta.lastMeeting)}`);
+	if (meta.keyPeople && meta.keyPeople.length > 0) {
+		lines.push("key_people:", ...meta.keyPeople.map((item) => `  - ${yamlString(item)}`));
+	}
+	if (meta.topThreads && meta.topThreads.length > 0) {
+		lines.push("top_threads:", ...meta.topThreads.map((item) => `  - ${yamlString(item)}`));
+	}
+	lines.push(`open_action_items: ${meta.openActionItems}`);
+	return lines;
+}
+
+export function computeStructuredHubMeta(
+	kind: HubKind,
+	name: string,
+	meetings: readonly MeetingRecord[],
+	ownerName = "",
+): StructuredHubMeta {
+	const sorted = [...meetings].sort((a, b) => b.when.localeCompare(a.when) || a.path.localeCompare(b.path));
+	const lastMeeting = sorted.find((m) => m.date)?.date;
+	const owner = ownerName.trim().toLowerCase();
+	if (kind === "person") {
+		const lower = name.toLowerCase();
+		let openActionItems = 0;
+		const threadCounts = new Map<string, number>();
+		for (const m of sorted) {
+			for (const t of m.tasks) if (!t.done && t.owner.toLowerCase() === lower) openActionItems += 1;
+			if (m.series) threadCounts.set(m.series, (threadCounts.get(m.series) ?? 0) + 1);
+			for (const p of m.projects) threadCounts.set(p, (threadCounts.get(p) ?? 0) + 1);
+		}
+		const topThreads = [...threadCounts.entries()]
+			.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+			.slice(0, 5)
+			.map(([thread]) => thread);
+		return {
+			kind,
+			recordingCount: sorted.length,
+			...(lastMeeting ? { lastMeeting } : {}),
+			...(topThreads.length > 0 ? { topThreads } : {}),
+			openActionItems,
+		};
+	}
+
+	let openActionItems = 0;
+	const peopleCounts = new Map<string, number>();
+	for (const m of sorted) {
+		for (const t of m.tasks) if (!t.done && t.label) openActionItems += 1;
+		for (const person of new Set(m.attendees)) {
+			if (person.toLowerCase() === owner) continue;
+			peopleCounts.set(person, (peopleCounts.get(person) ?? 0) + 1);
+		}
+	}
+	const keyPeople = [...peopleCounts.entries()]
+		.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+		.slice(0, 6)
+		.map(([person]) => person);
+	return {
+		kind,
+		threadKind: kind === "project" ? "Project" : "Series",
+		recordingCount: sorted.length,
+		...(lastMeeting ? { lastMeeting } : {}),
+		...(keyPeople.length > 0 ? { keyPeople } : {}),
+		openActionItems,
+	};
+}
+
 /** A new hub note. Text you add below the block is never touched. */
-export function renderStructuredHubNote(kind: HubKind, block: string): string {
-	return ["---", `heypocket_hub: ${kind}`, "source: heypocket", "---", block, "", ""].join("\n");
+export function renderStructuredHubNote(kind: HubKind, block: string, meta?: StructuredHubMeta): string {
+	const fm = meta ? renderStructuredHubFrontmatterLines(meta) : [`heypocket_hub: ${kind}`, "source: heypocket"];
+	return ["---", ...fm, "---", block, "", ""].join("\n");
+}
+
+/** Update an existing hub note's owned frontmatter and managed block, keeping user text and extra properties. */
+export function updateStructuredHubNote(content: string, block: string, meta: StructuredHubMeta): string {
+	const withFm = mergeOwned(content, STRUCTURED_HUB_OWNED_KEYS, () => renderStructuredHubFrontmatterLines(meta));
+	return replaceOrAppendBlock(withFm, block);
 }
 
 /** Put the block in an existing note: replace the old block, or add one at the end. */
@@ -382,7 +481,7 @@ export function checkTasksInNote(content: string, titles: ReadonlySet<string>): 
 // Bases
 
 export function renderMeetingsBase(root: string): string {
-	const meetings = [root, MEETINGS_FOLDER].filter((part) => part.length > 0).join("/");
+	const meetings = [dataRoot(root), MEETINGS_FOLDER].filter((part) => part.length > 0).join("/");
 	return [
 		"filters:",
 		"  and:",
@@ -431,6 +530,139 @@ export function renderMeetingsBase(root: string): string {
 		"      - property: series",
 		"        direction: ASC",
 		"      - property: date",
+		"        direction: DESC",
+		"",
+	].join("\n");
+}
+
+/**
+ * Top-level HeyPocket Threads.base for the 1.6.0 visual workspace.
+ * Summarizes Projects and Recurring Series with Transcripts count, Latest meeting, Key people,
+ * and Open items, plus a quick Key People table view right alongside them.
+ */
+export function renderStructuredThreadsBase(root: string): string {
+	const folder = dataRoot(root).replace(/'/g, "''");
+	return [
+		"filters:",
+		"  and:",
+		"    - 'file.ext == \"md\"'",
+		"    - or:",
+		`        - 'file.inFolder("${folder}")'`,
+		"        - 'source == \"heypocket\"'",
+		"    - or:",
+		"        - 'heypocket_hub == \"project\"'",
+		"        - 'heypocket_hub == \"series\"'",
+		"        - 'heypocket_hub == \"person\"'",
+		"properties:",
+		"  file.name:",
+		"    displayName: Thread",
+		"  note.thread_kind:",
+		"    displayName: Kind",
+		"  note.recording_count:",
+		"    displayName: Transcripts",
+		"  note.last_meeting:",
+		"    displayName: Latest meeting",
+		"  note.key_people:",
+		"    displayName: Key people",
+		"  note.top_threads:",
+		"    displayName: Threads",
+		"  note.open_action_items:",
+		"    displayName: Open items",
+		"views:",
+		"  - type: table",
+		"    name: All Threads",
+		"    filters:",
+		"      or:",
+		"        - 'heypocket_hub == \"project\"'",
+		"        - 'heypocket_hub == \"series\"'",
+		"    order:",
+		"      - file.name",
+		"      - thread_kind",
+		"      - recording_count",
+		"      - last_meeting",
+		"      - key_people",
+		"      - open_action_items",
+		"    sort:",
+		"      - property: recording_count",
+		"        direction: DESC",
+		"  - type: table",
+		"    name: Recent Threads",
+		"    filters:",
+		"      or:",
+		"        - 'heypocket_hub == \"project\"'",
+		"        - 'heypocket_hub == \"series\"'",
+		"    order:",
+		"      - file.name",
+		"      - thread_kind",
+		"      - recording_count",
+		"      - last_meeting",
+		"      - key_people",
+		"      - open_action_items",
+		"    sort:",
+		"      - property: last_meeting",
+		"        direction: DESC",
+		"  - type: table",
+		"    name: Key People",
+		"    filters:",
+		"      and:",
+		"        - 'heypocket_hub == \"person\"'",
+		"    order:",
+		"      - file.name",
+		"      - recording_count",
+		"      - top_threads",
+		"      - open_action_items",
+		"      - last_meeting",
+		"    sort:",
+		"      - property: recording_count",
+		"        direction: DESC",
+		"",
+	].join("\n");
+}
+
+/** Raw People table tucked under All data/HeyPocket People.base. */
+export function renderStructuredPeopleBase(root: string): string {
+	const folder = dataRoot(root).replace(/'/g, "''");
+	return [
+		"filters:",
+		"  and:",
+		"    - 'file.ext == \"md\"'",
+		"    - 'heypocket_hub == \"person\"'",
+		"    - or:",
+		`        - 'file.inFolder("${folder}")'`,
+		"        - 'source == \"heypocket\"'",
+		"properties:",
+		"  file.name:",
+		"    displayName: Person",
+		"  note.recording_count:",
+		"    displayName: Transcripts",
+		"  note.top_threads:",
+		"    displayName: Threads",
+		"  note.open_action_items:",
+		"    displayName: Open items",
+		"  note.last_meeting:",
+		"    displayName: Latest meeting",
+		"views:",
+		"  - type: table",
+		"    name: All People",
+		"    order:",
+		"      - file.name",
+		"      - recording_count",
+		"      - top_threads",
+		"      - open_action_items",
+		"      - last_meeting",
+		"    sort:",
+		"      - property: recording_count",
+		"        direction: DESC",
+		"  - type: table",
+		"    name: Recent People",
+		"    order:",
+		"      - file.name",
+		"      - recording_count",
+		"      - top_threads",
+		"      - open_action_items",
+		"      - last_meeting",
+		"    sort:",
+		"      - property: last_meeting",
 		"        direction: DESC",
 		"",
 	].join("\n");
